@@ -25,31 +25,46 @@ from typing import Optional
 from engine.pk_engine import compute_pediatric_dose
 from engine.uncertainty import dose_uncertainty_interval
 
+_VANCO_SOURCE = (
+    "Rybak MJ et al., Am J Health Syst Pharm 2020;77:835-864. PMID 32191793. "
+    "Recommendations 17 and 25: an AUC target of 400 mg·h/L (but potentially up to "
+    "600 mg·h/L assuming an MIC of ≤1 mg/L); doses every 6–8 h from 3 months of age "
+    "and every 8–48 h in neonates and infants up to 3 months."
+)
+_VANCO_COMMON = {
+    "drug": "vancomycin",
+    "metric": "auc24",
+    "units": "mg·h/L",
+    "low": 400.0,
+    "high": 600.0,
+    "aim": 500.0,
+    "aim_note": "The guideline names 400 as the target and 600 as the upper limit.",
+    "infusion_h": 1.0,
+    "source": _VANCO_SOURCE,
+    "assumptions": (
+        "MIC assumed 1 mg/L (broth microdilution), so AUC24/MIC equals AUC24 (Rybak 2020).",
+        "1-hour infusion assumed (not taken from the cited source).",
+    ),
+}
+_GENTA_ASSUMPTION_PEAK = (
+    "Peak modelled at the END of a 30-minute infusion (infusion time not taken from the "
+    "cited source); a peak drawn later will measure lower."
+)
+
 TARGETS = {
     "vancomycin_auc24": {
-        "drug": "vancomycin",
-        "metric": "auc24",
-        "units": "mg·h/L",
-        "low": 400.0,
-        "high": 600.0,
-        "aim": 500.0,
-        "age_group": "any",
-        "population": "neonates, infants and children",
-        "infusion_h": 1.0,
-        "intervals_h": (6.0, 8.0, 12.0, 24.0, 36.0, 48.0),
-        "source": (
-            "Rybak MJ et al., Am J Health Syst Pharm 2020;77:835-864. PMID 32191793. "
-            "Recommendations 17 and 25: an AUC target of 400 mg·h/L (but potentially up to "
-            "600 mg·h/L assuming an MIC of ≤1 mg/L); doses every 6–8 h from 3 months of age "
-            "and every 8–48 h in neonates and infants up to 3 months."
-        ),
-        "assumptions": (
-            "MIC assumed 1 mg/L (broth microdilution), so AUC24/MIC equals AUC24 (Rybak 2020).",
-            "Aimed at the window centre (AUC 500), a PaedScale choice that leaves room for "
-            "uncertainty on both sides; the guideline names 400 as the target and 600 as "
-            "the upper limit.",
-            "1-hour infusion assumed (not taken from the cited source).",
-        ),
+        **_VANCO_COMMON,
+        "age_group": "over_3mo",
+        "population": "children from 3 months of age",
+        "intervals_h": (6.0, 8.0, 12.0, 24.0),
+        "cited_intervals_h": (6.0, 8.0),
+    },
+    "vancomycin_auc24_infant": {
+        **_VANCO_COMMON,
+        "age_group": "infant_le_3mo",
+        "population": "neonates and infants up to 3 months",
+        "intervals_h": (8.0, 12.0, 24.0, 36.0, 48.0),
+        "cited_intervals_h": (8.0, 48.0),
     },
     "gentamicin_neonate": {
         "drug": "gentamicin",
@@ -58,21 +73,19 @@ TARGETS = {
         "low": 8.0,
         "high": 12.0,
         "aim": 10.0,
+        "aim_note": "",
         "trough_max": 1.0,
         "age_group": "neonate",
         "population": "neonates",
         "infusion_h": 0.5,
         "intervals_h": (24.0, 36.0, 48.0),
+        "cited_intervals_h": (24.0, 48.0),
         "source": (
             "Hollander EM et al., Antibiotics (Basel) 2023;12:810. PMID 37237713. "
             "Target trough ≤1 mg/L and peak 8–12 mg/L for neonates (single-centre targets). "
             "Intervals 24–48 h: Touw DJ et al., Clin Pharmacokinet 2009;48:71-88. PMID 19271781."
         ),
-        "assumptions": (
-            "Aimed at the window centre (peak 10 mg/L), a PaedScale choice.",
-            "Peak modelled at the END of a 30-minute infusion (infusion time not taken from the "
-            "cited source); a peak drawn later will measure lower.",
-        ),
+        "assumptions": (_GENTA_ASSUMPTION_PEAK,),
     },
     "gentamicin_child": {
         "drug": "gentamicin",
@@ -81,19 +94,21 @@ TARGETS = {
         "low": 15.0,
         "high": 20.0,
         "aim": 17.5,
+        "aim_note": "",
         "trough_max": 0.5,
         "age_group": "child",
         "population": "children beyond the neonatal period",
         "infusion_h": 0.5,
         "intervals_h": (24.0, 36.0, 48.0),
+        "cited_intervals_h": None,
         "source": (
             "Hollander EM et al., Antibiotics (Basel) 2023;12:810. PMID 37237713. "
             "Target trough ≤0.5 mg/L and peak 15–20 mg/L for children (single-centre targets)."
         ),
         "assumptions": (
-            "Aimed at the window centre (peak 17.5 mg/L), a PaedScale choice.",
-            "Peak modelled at the END of a 30-minute infusion (infusion time not taken from the "
-            "cited source); a peak drawn later will measure lower.",
+            _GENTA_ASSUMPTION_PEAK,
+            "24-hour (extended-interval) dosing assumed for children, lengthened only when the "
+            "trough limit requires it (interval not taken from the cited source).",
         ),
     },
 }
@@ -121,6 +136,8 @@ NEONATAL_PERIOD_DAYS = 28.0
 # A preterm infant past 28 days of life keeps the neonatal window until term + 4 weeks:
 # the pediatric window's higher peak was set in older children, not in immature infants.
 NEONATAL_WINDOW_UNTIL_PMA_WEEKS = 44.0
+YOUNG_INFANT_DAYS = 91.3            # "up to 3 months" (Rybak 2020 rec 25)
+YOUNG_INFANT_UNTIL_PMA_WEEKS = 53.0  # term + 13 weeks, used only when postnatal age is unknown
 
 
 # ---------------------------------------------------------------------------
@@ -195,6 +212,21 @@ def solve_regimen(*, cl_l_h: float, vd_l: float, weight_kg: float, target: dict,
     # Exposure is linear in dose: scale a unit dose to hit the aim.
     dose = aim / _exposure(1.0, tau, t_inf, cl_l_h, vd_l)[_AIM_METRIC[target["metric"]]]
     exposure = _exposure(dose, tau, t_inf, cl_l_h, vd_l)
+    cited = target.get("cited_intervals_h")
+    if cited and not (cited[0] <= tau <= cited[1]):
+        warnings.append(
+            f"Interval q{tau:g}h is outside the cited q{cited[0]:g}–{cited[1]:g}h range for "
+            f"{target['population']} (normal renal function); it follows from the predicted "
+            "clearance. Check it against the guideline and measured levels."
+        )
+    swing = exposure["peak_mg_l"] / exposure["trough_mg_l"]
+    if target.get("trough_max") is None and swing > 2.0 + 1e-9:
+        warnings.append(
+            f"Peak-to-trough swing is {swing:.1f}-fold at q{tau:g}h (peak "
+            f"{exposure['peak_mg_l']:.1f}, trough {exposure['trough_mg_l']:.1f} mg/L), more than "
+            "two-fold: the AUC is met but levels swing widely; consider continuous infusion and "
+            "check levels."
+        )
     daily = dose * 24.0 / tau
     return {
         "aim": aim,
@@ -215,39 +247,69 @@ def solve_regimen(*, cl_l_h: float, vd_l: float, weight_kg: float, target: dict,
 # ---------------------------------------------------------------------------
 # Engine-composed regimen
 # ---------------------------------------------------------------------------
-def _age_group(case: dict, pma_weeks: float) -> tuple[str, bool]:
-    """('neonate' | 'child', kept_by_pma). Within 28 days of life → neonate; past it, a
-    preterm infant below 44 weeks PMA keeps the neonatal window (kept_by_pma True)."""
+def _patient_groups(case: dict, pma_weeks: float) -> tuple[set[str], str]:
+    """Age groups the patient belongs to, and a note when PMA, not age, decided one.
+
+    Neonate vs child (gentamicin): within 28 days of life → neonate; past it, a preterm
+    infant below 44 weeks PMA keeps the neonatal window. Young infant vs older (vancomycin
+    intervals): up to 3 months of age.
+    """
     if case.get("postnatal_age_weeks") is not None:
         days = float(case["postnatal_age_weeks"]) * 7.0
     elif case.get("age_years") is not None:
         days = float(case["age_years"]) * 365.25
     else:
         days = None
+    note = ""
     if days is not None and days <= NEONATAL_PERIOD_DAYS:
-        return "neonate", False
-    if pma_weeks < NEONATAL_WINDOW_UNTIL_PMA_WEEKS:
-        return "neonate", days is not None
-    return "child", False
+        group = "neonate"
+    elif pma_weeks < NEONATAL_WINDOW_UNTIL_PMA_WEEKS:
+        group = "neonate"
+        note = (
+            f"Past 28 days of life but PMA {pma_weeks:.0f} weeks: the NEONATAL window is kept "
+            if days is not None else
+            f"Postnatal age not given: the NEONATAL window was chosen from PMA {pma_weeks:.0f} weeks, "
+        ) + (f"until {NEONATAL_WINDOW_UNTIL_PMA_WEEKS:.0f} weeks PMA (a PaedScale choice; the "
+             "source defines its groups by age).")
+    else:
+        group = "child"
+        if days is None:
+            note = (f"Postnatal age not given: the CHILD window was chosen from PMA "
+                    f"{pma_weeks:.0f} weeks (≥{NEONATAL_WINDOW_UNTIL_PMA_WEEKS:.0f}).")
+    young = (days <= YOUNG_INFANT_DAYS) if days is not None else (pma_weeks < YOUNG_INFANT_UNTIL_PMA_WEEKS)
+    return {group, "infant_le_3mo" if young else "over_3mo"}, note
 
 
-def _applies(target: dict, drug: str, group: str) -> bool:
-    return target["drug"] == drug and target["age_group"] in ("any", group)
+def _applies(target: dict, drug: str, groups: set[str]) -> bool:
+    return target["drug"] == drug and target["age_group"] in groups
+
+
+def _aim_assumption(target: dict, aim: Optional[float]) -> str:
+    if aim is None or aim == target["aim"]:
+        return (f"Aimed at the window centre ({_AIM_LABEL[target['metric']]} {target['aim']:g} "
+                f"{target['units']}), a PaedScale choice that leaves room for uncertainty on "
+                f"both sides. {target['aim_note']}").strip()
+    return (f"Aim {aim:g} {target['units']} chosen by the caller inside the cited window "
+            f"{target['low']:g}–{target['high']:g} {target['units']}.")
+
+
+_AIM_LABEL = {"auc24": "AUC", "peak": "peak"}
 
 
 def _result(*, available: bool, blocked: bool = False, reason: str = "", target_id=None,
-            target=None, warnings=None, **fields) -> dict:
+            target=None, warnings=None, assumptions=None, **fields) -> dict:
     """One result shape for every outcome, so callers never branch on missing keys."""
     out = {
         "available": available,
         "blocked": blocked,
         "block_reason": reason if blocked else "",
-        "reason": reason,
+        "reason": "" if blocked else reason,
         "label": LABEL,
         "method": METHOD,
         "target_id": target_id,
         "target": copy.deepcopy(target),
-        "assumptions": list(target["assumptions"]) if target else [],
+        "assumptions": list(assumptions if assumptions is not None else
+                            (target["assumptions"] if target else [])),
         "predicted_pk": None,
         "aim": None,
         "regimen": None,
@@ -300,22 +362,24 @@ def target_concentration_regimen(case: dict, target_id: Optional[str] = None, *,
                          "an uncited volume cannot drive the dose.")
     drug = (case.get("drug") or "").strip().lower()
     pk = compute_pediatric_dose(**case)
-    group, kept_by_pma = _age_group(case, pk.pma_weeks)
+    groups, age_note = _patient_groups(case, pk.pma_weeks)
     if target_id is not None:
         target = TARGETS.get(target_id)
-        if target is None or not _applies(target, drug, group):
+        if target is None or not _applies(target, drug, groups):
             raise ValueError(
-                f"Target '{target_id}' does not apply to {drug or 'this drug'} ({group}); "
+                f"Target '{target_id}' does not apply to {drug or 'this drug'} "
+                f"({', '.join(sorted(groups))}); "
                 f"known targets: {sorted(TARGETS)}."
             )
     else:
-        target_id = next((k for k, t in TARGETS.items() if _applies(t, drug, group)), None)
+        target_id = next((k for k, t in TARGETS.items() if _applies(t, drug, groups)), None)
         if target_id is None:
             return _result(available=False, reason=(
                 f"No cited target-concentration window for {drug or 'this drug'}; "
                 "use the label-matched engine dose."))
         target = TARGETS[target_id]
-    ids = dict(target_id=target_id, target=target)
+    assumptions = [_aim_assumption(target, aim), *target["assumptions"]]
+    ids = dict(target_id=target_id, target=target, assumptions=assumptions)
     if pk.blocked:
         return _result(available=False, blocked=True, reason=pk.block_reason, **ids)
     if not pk.cl_child_l_h > 0:
@@ -325,13 +389,9 @@ def target_concentration_regimen(case: dict, target_id: Optional[str] = None, *,
 
     weight = case["weight_kg"]
     warnings = list(pk.warnings)
-    if kept_by_pma and target["age_group"] == "neonate":
-        warnings.append(
-            f"Past 28 days of life but PMA {pk.pma_weeks:.0f} weeks: the NEONATAL window is kept "
-            f"until {NEONATAL_WINDOW_UNTIL_PMA_WEEKS:.0f} weeks PMA (a PaedScale choice; the "
-            "source defines its groups by age)."
-        )
-    warnings += [f"Assumption: {a}" for a in target["assumptions"]]
+    if age_note and target["age_group"] in ("neonate", "child"):
+        warnings.append(age_note)
+    warnings += [f"Assumption: {a}" for a in assumptions]
     if vd_l_per_kg is not None:
         vd, vd_basis = vd_l_per_kg * weight, f"pediatric {vd_l_per_kg} L/kg ({vd_source.strip()})"
     else:

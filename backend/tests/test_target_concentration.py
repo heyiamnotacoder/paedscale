@@ -246,3 +246,45 @@ def test_the_result_does_not_expose_the_shared_target_table():
     r = target_concentration_regimen(dict(VANCO, weight_kg=20.0, age_years=6.0))
     r["target"]["aim"] = 1.0
     assert TARGETS["vancomycin_auc24"]["aim"] == 500.0
+
+
+# --- intervals against the cited ranges ---------------------------------------------------
+def test_vancomycin_in_young_infants_uses_the_neonatal_interval_range():
+    # ≤3 months: Rybak rec 25 gives every 8–48 h, so q6h is never offered.
+    # CL 0.3, V 2.4 → t½ 5.55 h: no interval keeps the swing ≤2-fold, so the shortest (q8h).
+    r = solve_regimen(cl_l_h=0.3, vd_l=2.4, weight_kg=4.0, target=TARGETS["vancomycin_auc24_infant"])
+    assert r["regimen"]["interval_h"] == 8.0
+    assert any("swing" in w.lower() for w in r["warnings"]), r["warnings"]
+    infant = target_concentration_regimen(dict(VANCO, weight_kg=4.5, age_years=0.15))
+    assert infant["target_id"] == "vancomycin_auc24_infant"
+
+
+def test_an_interval_outside_the_cited_range_is_flagged():
+    # Older child, CL 0.3, V 6 → t½ 13.9 h → q12h, longer than the cited q6–8h.
+    r = solve_regimen(cl_l_h=0.3, vd_l=6.0, weight_kg=20.0, target=TARGETS["vancomycin_auc24"])
+    assert r["regimen"]["interval_h"] == 12.0
+    assert any("q6–8h" in w for w in r["warnings"]), r["warnings"]
+
+
+def test_an_explicit_long_interval_is_flagged_not_silently_accepted():
+    r = solve_regimen(cl_l_h=2.0, vd_l=14.0, weight_kg=20.0,
+                      target=TARGETS["vancomycin_auc24"], interval_h=48.0)
+    text = " ".join(r["warnings"])
+    assert "q6–8h" in text and "swing" in text.lower(), r["warnings"]
+
+
+def test_pma_alone_chooses_the_neonatal_window_and_says_so():
+    r = target_concentration_regimen(dict(GENTA, weight_kg=3.0, pma_weeks=43.0))
+    assert r["target_id"] == "gentamicin_neonate"
+    assert any("postnatal age not given" in w.lower() for w in r["warnings"]), r["warnings"]
+
+
+def test_a_caller_chosen_aim_replaces_the_window_centre_note():
+    r = target_concentration_regimen(dict(VANCO, weight_kg=20.0, age_years=6.0), aim=400.0)
+    text = " ".join(r["warnings"])
+    assert "AUC 500" not in text and "Aim 400" in text, r["warnings"]
+
+
+def test_the_pediatric_gentamicin_interval_is_listed_as_an_assumption():
+    r = target_concentration_regimen(dict(GENTA, weight_kg=18.0, age_years=5.0))
+    assert any("24-hour" in a for a in r["assumptions"]), r["assumptions"]
