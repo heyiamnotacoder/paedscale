@@ -604,6 +604,12 @@ def _normalize_case(case: dict) -> dict:
         c["calculator_mode"] = str(c.get("calculator_mode") or "").strip().lower() or "pediatric"
     if c["calculator_mode"] == "adult_hi":
         c["hepatic_impairment"] = True
+    # postnatal days → weeks for engine if provided
+    if c.get("postnatal_age_days") is not None and c.get("postnatal_age_weeks") is None:
+        try:
+            c["postnatal_age_weeks"] = float(c["postnatal_age_days"]) / 7.0
+        except (TypeError, ValueError):
+            pass
     if "renal_function_fraction" not in c:
         renal = renal_assessment_for_case(c)
         if renal is not None:
@@ -638,12 +644,6 @@ def _normalize_case(case: dict) -> dict:
             c["allergy_name_overlap_hint"] = hits
     except Exception:
         pass
-    # postnatal days → weeks for engine if provided
-    if c.get("postnatal_age_days") is not None and c.get("postnatal_age_weeks") is None:
-        try:
-            c["postnatal_age_weeks"] = float(c["postnatal_age_days"]) / 7.0
-        except (TypeError, ValueError):
-            pass
     return c
 
 
@@ -658,6 +658,13 @@ def _organ_function_flags(case: dict, applied_renal_frac: float | None = None) -
     renal = case.get("renal_assessment")
     if renal:
         flags.append(_renal_flag(renal, applied_renal_frac))
+    elif case.get("renal_impairment") and case.get("renal_function_fraction") is not None \
+            and float(case["renal_function_fraction"]) < 0.999:
+        frac = applied_renal_frac if applied_renal_frac is not None else case["renal_function_fraction"]
+        flags.append(
+            f"RENAL impairment: renal clearance scaled to {float(frac):.2f}x (fraction supplied "
+            "with the case, not estimated from labs). Reassess interval and TDM."
+        )
     elif case.get("renal_impairment"):
         flags.append(
             "RENAL impairment flagged but serum creatinine and/or height were not provided — "

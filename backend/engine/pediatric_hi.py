@@ -68,8 +68,7 @@ def pediatric_hi_should_run(case: dict, fm: Optional[dict] = None) -> bool:
 
 
 def _renal_stacked(case: dict) -> bool:
-    if case.get("renal_impairment"):
-        return True
+    """True only when a renal reduction was actually applied (OF < 1)."""
     try:
         frac = case.get("renal_function_fraction")
         if frac is not None and float(frac) < 0.999:

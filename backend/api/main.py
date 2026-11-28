@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+from dataclasses import asdict
 import queue
 import threading
 from typing import Literal
@@ -63,11 +64,10 @@ def _oracle_pk() -> dict:
         return json.load(f)["drugs"]
 
 
-def _renal_fraction(case: "Case") -> float:
-    """Renal organ-function modifier from labs vs the age-expected GFR. Same mapping as
-    agent._normalize_case; no labs or an abstained estimate → 1.0 (no silent reduction)."""
-    renal = renal_assessment_for_case(case.model_dump())
-    return renal.renal_function_fraction if renal else 1.0
+def _renal(case: "Case"):
+    """Renal assessment from labs vs the age-expected GFR (same mapping as
+    agent._normalize_case). None when no labs; abstained → OF 1.0 (no silent reduction)."""
+    return renal_assessment_for_case(case.model_dump())
 
 
 def _enforce_hi_gate(case: "Case") -> None:
@@ -287,6 +287,7 @@ def pk(case: Case):
     seed = oracle.get(case.drug.strip().lower())
     if not seed:
         raise HTTPException(404, f"'{case.drug}' not in eval oracle {sorted(oracle)}")
+    renal = _renal(case)
     r = compute_pediatric_dose(
         drug=case.drug, weight_kg=case.weight_kg,
         cl_adult_l_h=seed["cl_adult_l_h"], vd_adult_l=seed["vd_adult_l"],
@@ -295,11 +296,13 @@ def pk(case: Case):
         gestational_age_weeks=case.gestational_age_weeks,
         postnatal_age_weeks=case.postnatal_age_weeks,
         adult_dose_mg_per_day=seed.get("typical_adult_dose_mg_per_day"),
-        renal_function_fraction=_renal_fraction(case),
+        renal_function_fraction=renal.renal_function_fraction if renal else 1.0,
         hepatic_function_fraction=1.0,  # drug-specific; no automatic hepatic reduction
         route=case.route,
         oral_bioavailability=seed.get("oral_bioavailability", 1.0),
         toxic_dose_mg_per_kg_per_day=seed.get("toxic_dose_mg_per_kg_per_day"),
         effective_dose_mg_per_kg_per_day=seed.get("effective_dose_mg_per_kg_per_day"),
     )
-    return result_to_dict(r)
+    out = result_to_dict(r)
+    out["renal_assessment"] = asdict(renal) if renal else None
+    return out

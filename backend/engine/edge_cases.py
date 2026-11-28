@@ -149,10 +149,17 @@ def assess_edge_cases(
 
     # ---- illness / organ impairment ----
     if renal:
-        flags.append(
-            "RENAL impairment flagged — organ-function modifier applied to renal pathways; "
-            "reassess interval and TDM for renally cleared / NTI drugs."
-        )
+        if _frac_impaired("renal_function_fraction"):
+            flags.append(
+                "RENAL impairment flagged — organ-function modifier applied to renal pathways; "
+                "reassess interval and TDM for renally cleared / NTI drugs."
+            )
+        else:
+            flags.append(
+                "RENAL impairment flagged — NO renal clearance reduction was applied (no usable "
+                "creatinine-based estimate); reassess interval and TDM for renally cleared / "
+                "NTI drugs."
+            )
     if hepatic:
         flags.append(
             "HEPATIC impairment flagged — adjustment is drug-specific (hepatic extraction ratio / "

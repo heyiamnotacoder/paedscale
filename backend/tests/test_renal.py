@@ -125,9 +125,10 @@ def test_assumed_term_is_surfaced_for_under_twos():
 
 
 def test_postnatal_age_alone_does_not_crash():
-    r = assess_renal_function(weight_kg=3.6, height_cm=51, serum_creatinine_mg_dl=0.4,
-                              postnatal_age_weeks=2)
-    assert r.status == "estimated" and r.schwartz_k == pytest.approx(0.31)
+    # A 6-month-old with only postnatal age: PMA from an assumed term birth, surfaced.
+    r = assess_renal_function(weight_kg=7.5, height_cm=66, serum_creatinine_mg_dl=0.3,
+                              postnatal_age_weeks=26)
+    assert r.status == "estimated" and r.schwartz_k == pytest.approx(0.413)
     assert any("assumed term" in n.lower() for n in r.notes)
 
 
@@ -192,3 +193,96 @@ def test_pk_endpoint_applies_the_same_renal_adjustment():
     impaired = c.post("/pk", json={**base, "height_cm": 120, "serum_creatinine_mg_dl": 1.5}).json()
     ratio = impaired["recommended_dose_mg_per_day"] / normal["recommended_dose_mg_per_day"]
     assert ratio < 0.5, ratio   # vancomycin is mostly renal; OF 0.33 on that share
+
+
+# --- Review of the wiring commit: implausible inputs, KDIGO normal band, one age resolver ----
+
+@pytest.mark.parametrize("kwargs, reason", [
+    (dict(gestational_age_weeks=-5, postnatal_age_weeks=10), "gestational age"),
+    (dict(gestational_age_weeks=60, postnatal_age_weeks=10), "gestational age"),
+    (dict(postnatal_age_weeks=-2, age_years=3), "postnatal age"),
+    (dict(pma_weeks=42, age_years=1), "inconsistent"),
+    (dict(pma_weeks=10, postnatal_age_weeks=20), "inconsistent"),
+])
+def test_implausible_ages_abstain_with_the_right_reason(kwargs, reason):
+    r = assess_renal_function(weight_kg=8, height_cm=70, serum_creatinine_mg_dl=0.3, **kwargs)
+    assert r.status == "abstained" and r.renal_function_fraction == 1.0
+    text = " ".join(r.notes).lower()
+    assert reason in text and "preterm" not in text, r.notes
+
+
+def test_creatinine_that_looks_like_umol_per_l_abstains():
+    r = assess_renal_function(weight_kg=20, height_cm=120, serum_creatinine_mg_dl=50, age_years=6)
+    assert r.status == "abstained" and r.renal_function_fraction == 1.0
+    assert any("µmol/L" in n for n in r.notes)
+
+
+def test_implausible_height_abstains():
+    r = assess_renal_function(weight_kg=20, height_cm=5, serum_creatinine_mg_dl=0.5, age_years=6)
+    assert r.status == "abstained" and r.renal_function_fraction == 1.0
+
+
+def test_neonate_with_unknown_gestation_abstains():
+    # A 1.2 kg 1-week-old may well be preterm: the coefficient depends on GA, so do not guess.
+    r = assess_renal_function(weight_kg=1.2, height_cm=38, serum_creatinine_mg_dl=0.7,
+                              postnatal_age_weeks=1)
+    assert r.status == "abstained" and r.renal_function_fraction == 1.0
+    assert any("gestational age" in n.lower() for n in r.notes)
+
+
+def test_normal_egfr_from_age_two_is_not_cut():
+    # KDIGO 2012: eGFR >= 90 is the normal category (categories apply from age 2 y).
+    # 10 y, 32 kg, 138 cm, SCr 0.6 -> 0.413*138/0.6 = 95 -> treated as normal.
+    r = assess_renal_function(weight_kg=32, height_cm=138, serum_creatinine_mg_dl=0.6,
+                              age_years=10)
+    assert r.egfr_ml_min_1_73m2 == pytest.approx(95.0, abs=0.1)
+    assert r.renal_function_fraction == 1.0
+
+
+def test_no_augmented_clearance_note_for_ordinary_healthy_children():
+    r = assess_renal_function(weight_kg=5.0, height_cm=58, serum_creatinine_mg_dl=0.25,
+                              gestational_age_weeks=40, postnatal_age_weeks=8)
+    assert r.renal_function_fraction == 1.0
+    assert not any("augmented" in n.lower() for n in r.notes)
+
+
+def test_adults_are_out_of_scope():
+    r = assess_renal_function(weight_kg=70, height_cm=175, serum_creatinine_mg_dl=1.0,
+                              age_years=40)
+    assert r.status == "abstained" and r.renal_function_fraction == 1.0
+
+
+def test_dose_and_renal_assessment_use_the_same_pma_when_ga_and_age_years_are_given():
+    from engine.pk_engine import compute_pediatric_dose
+    # GA 30, 6 months old (age in years only). PMA must be 30 + 26 = 56 wk for both.
+    r = compute_pediatric_dose(drug="x", weight_kg=6, cl_adult_l_h=4.2, vd_adult_l=49,
+                               fm={"renal_gfr": 0.9}, gestational_age_weeks=30, age_years=0.5,
+                               adult_dose_mg_per_day=2000)
+    assert r.pma_weeks == pytest.approx(56.0)
+
+
+def test_agent_converts_postnatal_days_before_assessing_kidneys():
+    from agents.agent import _normalize_case
+
+    n = _normalize_case(_case(age_years=0.5, postnatal_age_days=14, gestational_age_weeks=40,
+                              weight_kg=3.8, height_cm=52, serum_creatinine_mg_dl=0.35))
+    assert n["renal_assessment"]["schwartz_k"] == pytest.approx(0.31)
+
+
+def test_pk_endpoint_returns_the_renal_assessment():
+    from fastapi.testclient import TestClient
+    from api.main import app
+
+    out = TestClient(app).post("/pk", json={
+        "drug": "vancomycin", "age_years": 6, "weight_kg": 20,
+        "height_cm": 120, "serum_creatinine_mg_dl": 1.5,
+    }).json()
+    assert out["renal_assessment"]["renal_function_fraction"] == pytest.approx(0.33, abs=0.01)
+
+
+def test_ticked_box_with_abstained_estimate_does_not_claim_a_reduction():
+    from engine.edge_cases import assess_edge_cases
+
+    out = assess_edge_cases({"drug": "vancomycin", "renal_impairment": True,
+                             "renal_function_fraction": 1.0})
+    assert not any("modifier applied" in f for f in out["flags"]), out["flags"]
