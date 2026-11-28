@@ -1,0 +1,63 @@
+"""
+Child-Pugh from labs is not computed for young infants.
+
+Total bilirubin is physiologically raised in newborns (Kemper 2022 AAP guideline) and the
+prothrombin time / INR is longer than adult values until about 6 months (Andrew 1987), so
+adult Child-Pugh points would inflate the class of a healthy baby's liver. Under 26 weeks
+postnatal the calculator abstains and a clinician-entered class is required.
+"""
+
+from engine.child_pugh import (
+    INFANT_CHILD_PUGH_FLAG,
+    hi_gate_error,
+    resolve_child_pugh,
+)
+
+# A healthy 1-week-old: bilirubin 9 mg/dL (3 points), albumin 3.0 (2), INR 1.6 (1),
+# no ascites, no encephalopathy -> adult scoring would say 8 = class B.
+NEWBORN_LABS = dict(bilirubin_mg_dl=9.0, albumin_g_dl=3.0, inr=1.6,
+                    ascites="none", encephalopathy="none")
+
+
+def _case(**kw):
+    c = {"drug": "midazolam", "calculator_mode": "pediatric", "hepatic_impairment": True,
+         "weight_kg": 3.4}
+    c.update(kw)
+    return c
+
+
+def test_newborn_labs_are_not_turned_into_a_child_pugh_class():
+    patch = resolve_child_pugh(_case(age_years=0.02, postnatal_age_weeks=1, **NEWBORN_LABS))
+    assert "child_pugh" not in patch
+    assert patch["child_pugh_calc_skipped"] == INFANT_CHILD_PUGH_FLAG
+
+
+def test_newborn_with_only_labs_is_asked_for_an_entered_class():
+    err = hi_gate_error(_case(age_years=0.02, postnatal_age_weeks=1, **NEWBORN_LABS))
+    assert err and "class" in err.lower() and "6 months" in err
+
+
+def test_entered_class_still_works_for_a_newborn():
+    case = _case(age_years=0.02, postnatal_age_weeks=1, child_pugh="B", **NEWBORN_LABS)
+    assert hi_gate_error(case) is None
+    patch = resolve_child_pugh(case)
+    assert patch["child_pugh"] == "B" and patch["child_pugh_source"] == "entered"
+    assert patch["child_pugh_calc_skipped"] == INFANT_CHILD_PUGH_FLAG
+
+
+def test_age_in_days_or_years_also_counts():
+    assert "child_pugh" not in resolve_child_pugh(_case(postnatal_age_days=10, **NEWBORN_LABS))
+    assert "child_pugh" not in resolve_child_pugh(_case(age_years=0.3, **NEWBORN_LABS))
+
+
+def test_older_child_is_still_calculated():
+    patch = resolve_child_pugh(_case(age_years=8, **NEWBORN_LABS))
+    assert patch["child_pugh"] == "B" and patch["child_pugh_source"] == "calculated"
+
+
+def test_agent_flag_explains_why_the_labs_were_not_scored():
+    from agents.agent import _normalize_case, _organ_function_flags
+
+    n = _normalize_case(_case(age_years=0.02, postnatal_age_weeks=1, child_pugh="B",
+                              **NEWBORN_LABS))
+    assert any(INFANT_CHILD_PUGH_FLAG in f for f in _organ_function_flags(n))

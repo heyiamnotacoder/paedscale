@@ -133,6 +133,44 @@ def compute_child_pugh(
     }
 
 
+# Young infants: total bilirubin is physiologically raised after birth (Kemper AR et al., AAP
+# hyperbilirubinemia guideline, Pediatrics 2022;150:e2022058859, PMID 35927462) and prothrombin
+# time / INR stay longer than adult values, reaching near-adult values by about 6 months
+# (Andrew M et al., Blood 1987;70:165-172, PMID 3593964). Adult Child-Pugh points would
+# therefore inflate a healthy infant's class, so the calculator abstains under 26 weeks.
+INFANT_LAB_SCORING_MIN_WEEKS = 26.0
+INFANT_CHILD_PUGH_FLAG = (
+    "Child-Pugh NOT calculated from labs: under 6 months, physiological jaundice and the "
+    "naturally longer INR of young infants would inflate adult Child-Pugh points. A "
+    "clinician-entered class is required."
+)
+INFANT_HI_GATE = (
+    "Hepatic-impairment cases under 6 months need a clinician-entered Child-Pugh class "
+    "(A/B/C): newborn bilirubin and INR are not scored with adult Child-Pugh points."
+)
+
+
+def _postnatal_weeks(case: dict) -> Optional[float]:
+    """Postnatal age in weeks from postnatal_age_weeks, postnatal_age_days or age_years."""
+    for key, scale in (("postnatal_age_weeks", 1.0), ("postnatal_age_days", 1 / 7.0),
+                       ("age_years", 52.0)):
+        raw = case.get(key)
+        if raw is None or raw == "":
+            continue
+        try:
+            v = float(raw) * scale
+        except (TypeError, ValueError):
+            continue
+        if v >= 0:
+            return v
+    return None
+
+
+def _young_infant(case: dict) -> bool:
+    pna = _postnatal_weeks(case)
+    return pna is not None and pna < INFANT_LAB_SCORING_MIN_WEEKS
+
+
 def resolve_child_pugh(case: dict) -> dict[str, Any]:
     """
     From a case dict, resolve Child-Pugh class.
@@ -153,7 +191,9 @@ def resolve_child_pugh(case: dict) -> dict[str, Any]:
         case.get("encephalopathy")
     )
 
-    if has_labs and has_signs:
+    if has_labs and _young_infant(case):
+        out["child_pugh_calc_skipped"] = INFANT_CHILD_PUGH_FLAG
+    elif has_labs and has_signs:
         try:
             r = compute_child_pugh(
                 bili,
@@ -250,8 +290,10 @@ def hi_gate_error(case: dict) -> Optional[str]:
         return str(e)
     if not hi_resolution_required(case):
         return None
-    if _has_entered_class(case) or _has_complete_labs(case):
+    if _has_entered_class(case):
         return None
+    if _has_complete_labs(case):
+        return INFANT_HI_GATE if _young_infant(case) else None
     return HI_GATE_INCOMPLETE
 
 

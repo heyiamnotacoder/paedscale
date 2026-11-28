@@ -684,6 +684,8 @@ def _organ_function_flags(case: dict, applied_renal_frac: float | None = None) -
             cp_txt = f"Child-Pugh {str(cp).upper()}{src_txt} noted; "
         else:
             cp_txt = ""
+        if case.get("child_pugh_calc_skipped"):
+            flags.append(f"HEPATIC impairment: {case['child_pugh_calc_skipped']}")
         flags.append(
             f"HEPATIC impairment: {cp_txt}dose adjustment is DRUG-SPECIFIC (depends on the drug's "
             "hepatic extraction ratio and metabolic pathway). No automatic clearance reduction was "

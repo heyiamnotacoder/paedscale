@@ -1439,7 +1439,7 @@ $("hepatic").addEventListener("change", checkOrgan);
 document.querySelectorAll('input[name="calculator-mode"]').forEach(r=>{
   r.addEventListener("change", applyCalculatorMode);
 });
-age.addEventListener("input", updateCpChildFlag);
+age.addEventListener("input", ()=>{ updateCpChildFlag(); updateCpPreview(); });
 applyCalculatorMode();
 
 /* ---------------- Child-Pugh enter vs calculate ---------------- */
@@ -1454,9 +1454,17 @@ function albPts(a){ return a>3.5?1:a>=2.8?2:3; }
 function inrPts(i){ return i<1.7?1:i<=2.3?2:3; }
 function ascitesPts(v){ return v==="none"?1:v==="mild"?2:3; }
 function encephPts(v){ return v==="none"?1:v==="1-2"?2:3; }
+const INFANT_CP_MSG = "Not calculated under 6 months: newborn jaundice and the naturally longer infant INR would inflate adult Child-Pugh points. Enter a class instead.";
+function infantUnder6m(){
+  const d = $("pna") ? parseFloat($("pna").value) : NaN;
+  const y = parseFloat(age.value);
+  const wk = Number.isFinite(d) && d >= 0 ? d/7 : (Number.isFinite(y) && y >= 0 ? y*52 : NaN);
+  return Number.isFinite(wk) && wk < 26;
+}
 function updateCpPreview(){
   const el = $("cp-preview");
   if(!el) return;
+  if(infantUnder6m()){ el.classList.remove("ready"); el.textContent = INFANT_CP_MSG; return; }
   const b = parseFloat($("bili").value), a = parseFloat($("albumin").value), i = parseFloat($("inr").value);
   const ascites = $("ascites").value, enceph = $("enceph").value;
   if(!Number.isFinite(b) || !Number.isFinite(a) || !Number.isFinite(i) || i<=0 || !ascites || !enceph){
@@ -1631,6 +1639,7 @@ $("form").addEventListener("submit", async (e)=>{
         formError("Child-Pugh class A, B, or C is required (or calculate from complete labs)."); return;
       }
     } else {
+      if(infantUnder6m()){ formError(INFANT_CP_MSG); return; }
       const b = parseFloat($("bili").value), al = parseFloat($("albumin").value), i = parseFloat($("inr").value);
       if(!Number.isFinite(b) || b<0 || !Number.isFinite(al) || al<0 || !Number.isFinite(i) || i<=0){
         formError("Complete labs are required: bilirubin, albumin, and INR."); return;
