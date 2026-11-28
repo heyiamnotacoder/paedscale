@@ -8,7 +8,8 @@ Run:  python3 -m pytest -q tests/test_target_concentration.py
 
 import pytest
 
-from engine.target_concentration import TARGETS, solve_regimen
+from engine.pk_engine import compute_pediatric_dose
+from engine.target_concentration import TARGETS, solve_regimen, target_concentration_regimen
 
 
 def test_auc_target_sets_the_daily_dose_from_clearance():
@@ -69,8 +70,6 @@ def test_auc_target_picks_the_longest_interval_that_keeps_the_swing_within_two_f
 
 
 # --- target_concentration_regimen: the engine-composed seam --------------------------------
-from engine.pk_engine import compute_pediatric_dose
-from engine.target_concentration import target_concentration_regimen
 
 VANCO = dict(drug="vancomycin", cl_adult_l_h=4.2, vd_adult_l=49.0, fm={"renal_gfr": 0.95},
              target_metric="auc", adult_dose_mg_per_day=2000.0)
@@ -288,3 +287,75 @@ def test_a_caller_chosen_aim_replaces_the_window_centre_note():
 def test_the_pediatric_gentamicin_interval_is_listed_as_an_assumption():
     r = target_concentration_regimen(dict(GENTA, weight_kg=18.0, age_years=5.0))
     assert any("24-hour" in a for a in r["assumptions"]), r["assumptions"]
+
+
+def test_aim_and_interval_are_checked_even_when_the_case_is_blocked():
+    blocked = dict(VANCO, weight_kg=20.0, age_years=6.0, fm={})
+    with pytest.raises(ValueError):
+        target_concentration_regimen(blocked, aim=900.0)
+    with pytest.raises(ValueError):
+        target_concentration_regimen(blocked, interval_h=0.5)
+
+
+def test_a_caller_interval_replaces_the_interval_assumption():
+    r = target_concentration_regimen(dict(GENTA, weight_kg=18.0, age_years=5.0), interval_h=8.0)
+    assert not any("24-hour" in a for a in r["assumptions"]), r["assumptions"]
+    assert any("q8h set by the caller" in a for a in r["assumptions"]), r["assumptions"]
+
+
+def test_the_vancomycin_interval_rule_and_a_pma_chosen_age_band_are_stated():
+    r = target_concentration_regimen(dict(VANCO, weight_kg=4.0, pma_weeks=48.0))
+    assert r["target_id"] == "vancomycin_auc24_infant"
+    assert any("two-fold" in a for a in r["assumptions"]), r["assumptions"]
+    assert any("postnatal age not given" in w.lower() for w in r["warnings"]), r["warnings"]
+
+
+def test_an_unmet_target_says_which_level_failed():
+    r = target_concentration_regimen(dict(GENTA, weight_kg=2.5, gestational_age_weeks=27.0,
+                                          postnatal_age_weeks=1.0, renal_function_fraction=0.15))
+    assert "trough" in r["warnings"][0].lower(), r["warnings"][0]
+
+
+def test_an_aim_on_the_window_edge_counts_as_met():
+    # Floating-point AUC 399.99999999999994 must not read as "not met" for the guideline's own 400.
+    r = solve_regimen(cl_l_h=0.11, vd_l=5.0, weight_kg=10.0,
+                      target=TARGETS["vancomycin_auc24"], aim=400.0)
+    assert r["target_attained"] is True
+    g = solve_regimen(cl_l_h=0.5, vd_l=2.0, weight_kg=3.0, target=TARGETS["gentamicin_neonate"], aim=8.0)
+    assert g["target_attained"] is True
+
+
+def test_conflicting_ages_are_refused():
+    with pytest.raises(ValueError):
+        target_concentration_regimen(dict(GENTA, weight_kg=18.0, age_years=5.0, postnatal_age_weeks=1.0))
+
+
+def test_age_and_pma_cut_offs_agree_at_the_boundaries():
+    # A term baby at 4 weeks (28 days, PMA 44) is a neonate either way;
+    # at 13 weeks (PMA 53) a young infant either way.
+    by_age = target_concentration_regimen(dict(GENTA, weight_kg=4.0, postnatal_age_weeks=4.0,
+                                               gestational_age_weeks=40.0))
+    by_pma = target_concentration_regimen(dict(GENTA, weight_kg=4.0, pma_weeks=44.0))
+    assert by_age["target_id"] == by_pma["target_id"] == "gentamicin_neonate"
+    v_age = target_concentration_regimen(dict(VANCO, weight_kg=5.5, postnatal_age_weeks=13.0,
+                                              gestational_age_weeks=40.0))
+    v_pma = target_concentration_regimen(dict(VANCO, weight_kg=5.5, pma_weeks=53.0))
+    assert v_age["target_id"] == v_pma["target_id"] == "vancomycin_auc24_infant"
+
+
+def test_an_explicit_interval_that_breaks_the_trough_limit_is_flagged():
+    # CL 0.1, V 1.5 at q24h: trough = 10 × e^(−0.0667 × 23.5) = 2.09 mg/L > 1.
+    r = solve_regimen(cl_l_h=0.1, vd_l=1.5, weight_kg=2.5, target=TARGETS["gentamicin_neonate"],
+                      interval_h=24.0)
+    assert r["predicted_exposure"]["trough_mg_l"] == pytest.approx(2.09, abs=0.01)
+    assert r["target_attained"] is False
+    assert any("trough" in w.lower() and "2.09" in w for w in r["warnings"]), r["warnings"]
+
+
+@pytest.mark.parametrize("bad", [dict(interval_h=float("nan")), dict(interval_h=float("inf")),
+                                 dict(weight_kg=0.0), dict(weight_kg=-5.0)])
+def test_non_physical_inputs_are_refused(bad):
+    args = dict(cl_l_h=2.0, vd_l=14.0, weight_kg=20.0, target=TARGETS["vancomycin_auc24"])
+    args.update(bad)
+    with pytest.raises(ValueError):
+        solve_regimen(**args)

@@ -45,6 +45,10 @@ _VANCO_COMMON = {
         "MIC assumed 1 mg/L (broth microdilution), so AUC24/MIC equals AUC24 (Rybak 2020).",
         "1-hour infusion assumed (not taken from the cited source).",
     ),
+    "interval_assumption": (
+        "Interval: the longest one that keeps the peak-to-trough swing within two-fold "
+        "(a PaedScale choice), from the cited range for the age band."
+    ),
 }
 _GENTA_ASSUMPTION_PEAK = (
     "Peak modelled at the END of a 30-minute infusion (infusion time not taken from the "
@@ -86,6 +90,10 @@ TARGETS = {
             "Intervals 24–48 h: Touw DJ et al., Clin Pharmacokinet 2009;48:71-88. PMID 19271781."
         ),
         "assumptions": (_GENTA_ASSUMPTION_PEAK,),
+        "interval_assumption": (
+            "Interval: the shortest of 24/36/48 h that lets the aimed peak fall to the trough "
+            "limit (Sawchuk & Zaske 1976)."
+        ),
     },
     "gentamicin_child": {
         "drug": "gentamicin",
@@ -105,10 +113,10 @@ TARGETS = {
             "Hollander EM et al., Antibiotics (Basel) 2023;12:810. PMID 37237713. "
             "Target trough ≤0.5 mg/L and peak 15–20 mg/L for children (single-centre targets)."
         ),
-        "assumptions": (
-            _GENTA_ASSUMPTION_PEAK,
+        "assumptions": (_GENTA_ASSUMPTION_PEAK,),
+        "interval_assumption": (
             "24-hour (extended-interval) dosing assumed for children, lengthened only when the "
-            "trough limit requires it (interval not taken from the cited source).",
+            "trough limit requires it (interval not taken from the cited source)."
         ),
     },
 }
@@ -135,9 +143,11 @@ ADULT_SCALED_VOLUME_WARNING = (
 NEONATAL_PERIOD_DAYS = 28.0
 # A preterm infant past 28 days of life keeps the neonatal window until term + 4 weeks:
 # the pediatric window's higher peak was set in older children, not in immature infants.
-NEONATAL_WINDOW_UNTIL_PMA_WEEKS = 44.0
-YOUNG_INFANT_DAYS = 91.3            # "up to 3 months" (Rybak 2020 rec 25)
-YOUNG_INFANT_UNTIL_PMA_WEEKS = 53.0  # term + 13 weeks, used only when postnatal age is unknown
+NEONATAL_WINDOW_UNTIL_PMA_WEEKS = 44.0   # term + 28 days
+YOUNG_INFANT_DAYS = 91.0                 # "up to 3 months" (Rybak 2020 rec 25): 13 weeks
+YOUNG_INFANT_UNTIL_PMA_WEEKS = 53.0      # term + 13 weeks, used only when postnatal age is unknown
+# Floating-point slack when checking a level against a window edge.
+_EDGE = 1e-9
 
 
 # ---------------------------------------------------------------------------
@@ -155,16 +165,24 @@ def _exposure(dose_mg: float, tau: float, t_inf: float, cl: float, vd: float) ->
 
 
 _AIM_METRIC = {"auc24": "auc24_mg_h_l", "peak": "peak_mg_l"}
+_AIM_LABEL = {"auc24": "AUC", "peak": "peak"}
+
+
+def _in_window(x: float, low: float, high: float) -> bool:
+    return low * (1 - _EDGE) <= x <= high * (1 + _EDGE)
+
+
+def _trough_ok(target: dict, exposure: dict) -> bool:
+    cap = target.get("trough_max")
+    return cap is None or exposure["trough_mg_l"] <= cap * (1 + _EDGE)
 
 
 def _attained(target: dict, exposure: dict) -> bool:
-    ok = target["low"] <= exposure[_AIM_METRIC[target["metric"]]] <= target["high"]
-    if target.get("trough_max") is not None:
-        ok = ok and exposure["trough_mg_l"] <= target["trough_max"]
-    return ok
+    aimed = exposure[_AIM_METRIC[target["metric"]]]
+    return _in_window(aimed, target["low"], target["high"]) and _trough_ok(target, exposure)
 
 
-def _choose_interval(target: dict, k: float, t_inf: float, aim: float) -> tuple[float, list[str]]:
+def _choose_interval(target: dict, k: float, t_inf: float, aim: float) -> float:
     """Pick the dosing interval from the target's allowed intervals.
 
     Peak + trough target: the shortest interval long enough for the aimed peak to fall to
@@ -175,17 +193,24 @@ def _choose_interval(target: dict, k: float, t_inf: float, aim: float) -> tuple[
     allowed = sorted(target["intervals_h"])
     if target.get("trough_max") is None:
         fits = [tau for tau in allowed if tau <= t_inf + math.log(2) / k]
-        return (fits[-1] if fits else allowed[0]), []
-    needed = t_inf + math.log(aim / target["trough_max"]) / k
-    for tau in allowed:
-        if tau >= needed:
-            return tau, []
-    longest = allowed[-1]
-    return longest, [
-        f"The trough limit needs an interval of about {needed:.0f} h, longer than the longest "
-        f"allowed interval ({longest:.0f} h): q{longest:.0f}h is used and the trough target is "
-        "NOT met. Clearance this low needs TDM before the second dose."
-    ]
+        return fits[-1] if fits else allowed[0]
+    needed = _interval_for_trough(target, k, t_inf, aim)
+    return next((tau for tau in allowed if tau >= needed), allowed[-1])
+
+
+def _interval_for_trough(target: dict, k: float, t_inf: float, aim: float) -> float:
+    return t_inf + math.log(aim / target["trough_max"]) / k
+
+
+def _check_inputs(target: dict, *, interval_h: Optional[float], aim: Optional[float]) -> float:
+    """Validate a caller's interval and aim against the target; return the aim to use."""
+    aim = target["aim"] if aim is None else float(aim)
+    if not (target["low"] <= aim <= target["high"]):
+        raise ValueError(f"Aim {aim} lies outside the cited window {target['low']}–{target['high']}.")
+    if interval_h is not None and not (math.isfinite(interval_h) and interval_h > target["infusion_h"]):
+        raise ValueError(f"Interval {interval_h} h must be finite and longer than the "
+                         f"{target['infusion_h']} h infusion.")
+    return aim
 
 
 def solve_regimen(*, cl_l_h: float, vd_l: float, weight_kg: float, target: dict,
@@ -196,19 +221,14 @@ def solve_regimen(*, cl_l_h: float, vd_l: float, weight_kg: float, target: dict,
     end-of-infusion peak at steady state (Sawchuk & Zaske 1976). `interval_h` None picks
     one (see _choose_interval); `aim` None uses the target's aim, and must lie in the window.
     """
-    if not (cl_l_h > 0 and vd_l > 0):
-        raise ValueError(f"Clearance and volume must be positive (CL={cl_l_h}, V={vd_l}).")
-    aim = target["aim"] if aim is None else float(aim)
-    if not (target["low"] <= aim <= target["high"]):
-        raise ValueError(f"Aim {aim} lies outside the cited window {target['low']}–{target['high']}.")
+    if not all(math.isfinite(x) and x > 0 for x in (cl_l_h, vd_l, weight_kg)):
+        raise ValueError(f"Clearance, volume and weight must be positive "
+                         f"(CL={cl_l_h}, V={vd_l}, WT={weight_kg}).")
+    aim = _check_inputs(target, interval_h=interval_h, aim=aim)
     k = cl_l_h / vd_l
     t_inf = target["infusion_h"]
     warnings: list[str] = []
-    tau = interval_h
-    if tau is None:
-        tau, warnings = _choose_interval(target, k, t_inf, aim)
-    elif tau <= t_inf:
-        raise ValueError(f"Interval {tau} h must be longer than the {t_inf} h infusion.")
+    tau = _choose_interval(target, k, t_inf, aim) if interval_h is None else float(interval_h)
     # Exposure is linear in dose: scale a unit dose to hit the aim.
     dose = aim / _exposure(1.0, tau, t_inf, cl_l_h, vd_l)[_AIM_METRIC[target["metric"]]]
     exposure = _exposure(dose, tau, t_inf, cl_l_h, vd_l)
@@ -219,10 +239,17 @@ def solve_regimen(*, cl_l_h: float, vd_l: float, weight_kg: float, target: dict,
             f"{target['population']} (normal renal function); it follows from the predicted "
             "clearance. Check it against the guideline and measured levels."
         )
-    swing = exposure["peak_mg_l"] / exposure["trough_mg_l"]
-    if target.get("trough_max") is None and swing > 2.0 + 1e-9:
+    if not _trough_ok(target, exposure):
         warnings.append(
-            f"Peak-to-trough swing is {swing:.1f}-fold at q{tau:g}h (peak "
+            f"Predicted trough {exposure['trough_mg_l']:.2f} mg/L at q{tau:g}h exceeds the "
+            f"{target['trough_max']:g} mg/L limit; the trough rule needs about "
+            f"{_interval_for_trough(target, k, t_inf, aim):.0f} h. Clearance this low needs TDM "
+            "before the second dose."
+        )
+    swing = exposure["peak_mg_l"] / exposure["trough_mg_l"]
+    if target.get("trough_max") is None and swing > 2.0 * (1 + _EDGE):
+        warnings.append(
+            f"Peak-to-trough swing is {swing:.2f}-fold at q{tau:g}h (peak "
             f"{exposure['peak_mg_l']:.1f}, trough {exposure['trough_mg_l']:.1f} mg/L), more than "
             "two-fold: the AUC is met but levels swing widely; consider continuous infusion and "
             "check levels."
@@ -247,41 +274,53 @@ def solve_regimen(*, cl_l_h: float, vd_l: float, weight_kg: float, target: dict,
 # ---------------------------------------------------------------------------
 # Engine-composed regimen
 # ---------------------------------------------------------------------------
-def _patient_groups(case: dict, pma_weeks: float) -> tuple[set[str], str]:
-    """Age groups the patient belongs to, and a note when PMA, not age, decided one.
-
-    Neonate vs child (gentamicin): within 28 days of life → neonate; past it, a preterm
-    infant below 44 weeks PMA keeps the neonatal window. Young infant vs older (vancomycin
-    intervals): up to 3 months of age.
-    """
-    if case.get("postnatal_age_weeks") is not None:
-        days = float(case["postnatal_age_weeks"]) * 7.0
-    elif case.get("age_years") is not None:
-        days = float(case["age_years"]) * 365.25
-    else:
-        days = None
-    note = ""
-    if days is not None and days <= NEONATAL_PERIOD_DAYS:
-        group = "neonate"
-    elif pma_weeks < NEONATAL_WINDOW_UNTIL_PMA_WEEKS:
-        group = "neonate"
-        note = (
-            f"Past 28 days of life but PMA {pma_weeks:.0f} weeks: the NEONATAL window is kept "
-            if days is not None else
-            f"Postnatal age not given: the NEONATAL window was chosen from PMA {pma_weeks:.0f} weeks, "
-        ) + (f"until {NEONATAL_WINDOW_UNTIL_PMA_WEEKS:.0f} weeks PMA (a PaedScale choice; the "
-             "source defines its groups by age).")
-    else:
-        group = "child"
-        if days is None:
-            note = (f"Postnatal age not given: the CHILD window was chosen from PMA "
-                    f"{pma_weeks:.0f} weeks (≥{NEONATAL_WINDOW_UNTIL_PMA_WEEKS:.0f}).")
-    young = (days <= YOUNG_INFANT_DAYS) if days is not None else (pma_weeks < YOUNG_INFANT_UNTIL_PMA_WEEKS)
-    return {group, "infant_le_3mo" if young else "over_3mo"}, note
+def _postnatal_days(case: dict) -> Optional[float]:
+    weeks = case.get("postnatal_age_weeks")
+    years = case.get("age_years")
+    if weeks is not None and years is not None and abs(float(weeks) - float(years) * 52.18) > 1.0:
+        raise ValueError(f"Conflicting ages: postnatal_age_weeks={weeks} but age_years={years}.")
+    if weeks is not None:
+        return float(weeks) * 7.0
+    return float(years) * 365.25 if years is not None else None
 
 
-def _applies(target: dict, drug: str, groups: set[str]) -> bool:
-    return target["drug"] == drug and target["age_group"] in groups
+def _age_band(days: Optional[float], pma_weeks: float, *, max_days: float, max_pma: float,
+              names: tuple[str, str]) -> tuple[str, str]:
+    """(band, note). Within `max_days` of life → young band. Past it, or with no postnatal
+    age, PMA ≤ `max_pma` keeps the young band; the note says when PMA decided it."""
+    young, old = names
+    if days is not None and days <= max_days:
+        return young, ""
+    band = young if pma_weeks <= max_pma else old
+    if days is None:
+        return band, (f"Postnatal age not given: the {band.replace('_', ' ')} band was chosen from "
+                      f"PMA {pma_weeks:.0f} weeks (cut-off {max_pma:.0f} weeks, a PaedScale choice).")
+    if band == young:
+        return band, (f"Past {max_days:.0f} days of life but PMA {pma_weeks:.0f} weeks: the "
+                      f"{young.replace('_', ' ')} band is kept until {max_pma:.0f} weeks PMA "
+                      "(a PaedScale choice; the source defines its groups by age).")
+    return band, ""
+
+
+def _patient_bands(case: dict, pma_weeks: float) -> dict[str, tuple[str, str]]:
+    """Each age axis a target can use → (band, note). Gentamicin windows use neonate/child;
+    vancomycin interval ranges use infant (≤3 months) / older."""
+    days = _postnatal_days(case)
+    return {
+        "neonatal": _age_band(days, pma_weeks, max_days=NEONATAL_PERIOD_DAYS,
+                              max_pma=NEONATAL_WINDOW_UNTIL_PMA_WEEKS, names=("neonate", "child")),
+        "infancy": _age_band(days, pma_weeks, max_days=YOUNG_INFANT_DAYS,
+                             max_pma=YOUNG_INFANT_UNTIL_PMA_WEEKS,
+                             names=("infant_le_3mo", "over_3mo")),
+    }
+
+
+def _applies(target: dict, drug: str, bands: dict) -> bool:
+    return target["drug"] == drug and target["age_group"] in {b for b, _ in bands.values()}
+
+
+def _age_note(target: dict, bands: dict) -> str:
+    return next((note for band, note in bands.values() if band == target["age_group"]), "")
 
 
 def _aim_assumption(target: dict, aim: Optional[float]) -> str:
@@ -291,9 +330,6 @@ def _aim_assumption(target: dict, aim: Optional[float]) -> str:
                 f"both sides. {target['aim_note']}").strip()
     return (f"Aim {aim:g} {target['units']} chosen by the caller inside the cited window "
             f"{target['low']:g}–{target['high']:g} {target['units']}.")
-
-
-_AIM_LABEL = {"auc24": "AUC", "peak": "peak"}
 
 
 def _result(*, available: bool, blocked: bool = False, reason: str = "", target_id=None,
@@ -362,34 +398,38 @@ def target_concentration_regimen(case: dict, target_id: Optional[str] = None, *,
                          "an uncited volume cannot drive the dose.")
     drug = (case.get("drug") or "").strip().lower()
     pk = compute_pediatric_dose(**case)
-    groups, age_note = _patient_groups(case, pk.pma_weeks)
+    bands = _patient_bands(case, pk.pma_weeks)
     if target_id is not None:
         target = TARGETS.get(target_id)
-        if target is None or not _applies(target, drug, groups):
+        if target is None or not _applies(target, drug, bands):
             raise ValueError(
                 f"Target '{target_id}' does not apply to {drug or 'this drug'} "
-                f"({', '.join(sorted(groups))}); "
+                f"({', '.join(sorted(b for b, _ in bands.values()))}); "
                 f"known targets: {sorted(TARGETS)}."
             )
     else:
-        target_id = next((k for k, t in TARGETS.items() if _applies(t, drug, groups)), None)
+        target_id = next((k for k, t in TARGETS.items() if _applies(t, drug, bands)), None)
         if target_id is None:
             return _result(available=False, reason=(
                 f"No cited target-concentration window for {drug or 'this drug'}; "
                 "use the label-matched engine dose."))
         target = TARGETS[target_id]
-    assumptions = [_aim_assumption(target, aim), *target["assumptions"]]
+    _check_inputs(target, interval_h=interval_h, aim=aim)
+    interval_note = (f"Interval q{interval_h:g}h set by the caller." if interval_h is not None
+                     else target["interval_assumption"])
+    assumptions = [_aim_assumption(target, aim), *target["assumptions"], interval_note]
     ids = dict(target_id=target_id, target=target, assumptions=assumptions)
     if pk.blocked:
         return _result(available=False, blocked=True, reason=pk.block_reason, **ids)
     if not pk.cl_child_l_h > 0:
         return _result(available=False, blocked=True, **ids, reason=(
-            "SAFETY STOP — predicted clearance is zero; no regimen can reach a steady state. "
+            "SAFETY STOP — predicted clearance is zero or negative; no regimen can reach a steady state. "
             "Dose by measured levels only."))
 
     weight = case["weight_kg"]
     warnings = list(pk.warnings)
-    if age_note and target["age_group"] in ("neonate", "child"):
+    age_note = _age_note(target, bands)
+    if age_note:
         warnings.append(age_note)
     warnings += [f"Assumption: {a}" for a in assumptions]
     if vd_l_per_kg is not None:
@@ -424,8 +464,15 @@ def target_concentration_regimen(case: dict, target_id: Optional[str] = None, *,
             f"reference daily dose ({adult:.0f} mg) — check before ordering."
         )
     if not solved["target_attained"]:
-        warnings.insert(0, "TARGET NOT MET — the predicted levels at this regimen fall outside "
-                           "the cited window; dose by measured levels (TDM) from the first dose.")
+        ex = solved["predicted_exposure"]
+        aimed = _AIM_LABEL[target["metric"]]
+        failed = [f"{aimed} {ex[_AIM_METRIC[target['metric']]]:.1f} {target['units']} (window "
+                  f"{target['low']:g}–{target['high']:g})"] if not _in_window(
+            ex[_AIM_METRIC[target["metric"]]], target["low"], target["high"]) else []
+        if not _trough_ok(target, ex):
+            failed.append(f"trough {ex['trough_mg_l']:.2f} mg/L (limit {target['trough_max']:g})")
+        warnings.insert(0, f"TARGET NOT MET — predicted {'; '.join(failed)} at this regimen; "
+                           "dose by measured levels (TDM) from the first dose.")
     return _result(
         available=True, **ids, warnings=warnings,
         predicted_pk={
