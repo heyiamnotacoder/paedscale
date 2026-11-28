@@ -57,12 +57,13 @@ def test_unreachable_trough_takes_the_longest_interval_and_says_so():
     assert any("trough" in w.lower() and "48" in w for w in r["warnings"]), r["warnings"]
 
 
-def test_auc_target_picks_the_shortest_interval_not_shorter_than_the_half_life():
-    # CL 0.3 L/h, V 2.4 L → t½ = ln2 × 8 = 5.55 h → q6h. Slower: V 4 L → t½ 9.24 h → q12h.
+def test_auc_target_picks_the_longest_interval_that_keeps_the_swing_within_two_fold():
+    # Peak/trough swing = 2^((τ − T)/t½), so ≤ 2-fold needs τ ≤ T + t½ (1-h infusion).
+    # CL 0.3 L/h, V 2.4 L → t½ 5.55 h → τ ≤ 6.55 → q6h. V 4 L → t½ 9.24 h → τ ≤ 10.24 → q8h.
     fast = solve_regimen(cl_l_h=0.3, vd_l=2.4, weight_kg=4.0, target=TARGETS["vancomycin_auc24"])
     slow = solve_regimen(cl_l_h=0.3, vd_l=4.0, weight_kg=4.0, target=TARGETS["vancomycin_auc24"])
     assert fast["regimen"]["interval_h"] == 6.0
-    assert slow["regimen"]["interval_h"] == 12.0
+    assert slow["regimen"]["interval_h"] == 8.0
     # Daily dose does not depend on the interval for an AUC target: 500 × 0.3 = 150 mg.
     assert slow["regimen"]["daily_dose_mg"] == pytest.approx(150.0)
 
@@ -78,12 +79,13 @@ GENTA = dict(drug="gentamicin", cl_adult_l_h=5.4, vd_adult_l=17.5, fm={"renal_gf
 
 
 def test_regimen_uses_the_engine_clearance_and_carries_the_decision_support_label():
-    case = dict(VANCO, weight_kg=20.0, age_years=6.0)
-    cl = compute_pediatric_dose(**case).cl_child_l_h
-    r = target_concentration_regimen(case)
+    # Worked by hand: CL = 4.2 × (20/70)^0.75 × (0.95 × MF + 0.05), MF(PMA 352 wk) = 0.99889
+    # → 1.6396 L/h; AUC 500 → 819.8 mg/day.
+    r = target_concentration_regimen(dict(VANCO, weight_kg=20.0, age_years=6.0))
     assert r["available"] is True and r["blocked"] is False
     assert r["target_id"] == "vancomycin_auc24"
-    assert r["regimen"]["daily_dose_mg"] == pytest.approx(500.0 * cl)
+    assert r["predicted_pk"]["cl_l_h"] == pytest.approx(1.6396, abs=1e-4)
+    assert r["regimen"]["daily_dose_mg"] == pytest.approx(819.8, abs=0.1)
     assert "DECISION SUPPORT ONLY" in r["label"] and "TDM" in r["label"]
     assert "PMID 32191793" in r["target"]["source"]
 
@@ -94,6 +96,15 @@ def test_gentamicin_target_follows_the_neonatal_period():
     child = target_concentration_regimen(dict(GENTA, weight_kg=18.0, age_years=5.0))
     assert neonate["target_id"] == "gentamicin_neonate"
     assert child["target_id"] == "gentamicin_child"
+
+
+def test_a_preterm_infant_keeps_the_neonatal_window_until_44_weeks_pma():
+    # 28 wk GA + 6 wk postnatal = PMA 34 wk: past 28 days of life, but still neonatal-age
+    # physiology. The pediatric window (peak 15–20) must not be applied.
+    preterm = target_concentration_regimen(dict(GENTA, weight_kg=1.6, gestational_age_weeks=28.0,
+                                                postnatal_age_weeks=6.0))
+    assert preterm["target_id"] == "gentamicin_neonate"
+    assert any("44 weeks" in w for w in preterm["warnings"]), preterm["warnings"]
 
 
 def test_a_drug_without_a_cited_target_abstains():
@@ -173,9 +184,65 @@ def test_a_regimen_above_the_adult_daily_dose_is_flagged():
 
 
 def test_renal_impairment_lowers_the_target_regimen_through_clearance():
-    # fm renal 0.95: halving renal function leaves 0.95 × 0.5 + 0.05 = 0.525 of clearance.
+    # fm renal 0.95, MF 0.99889: (0.95 × 0.5 × MF + 0.05) / (0.95 × MF + 0.05) = 0.52503.
     base = dict(VANCO, weight_kg=20.0, age_years=6.0)
     normal = target_concentration_regimen(base)
     half = target_concentration_regimen(dict(base, renal_function_fraction=0.5))
     ratio = half["regimen"]["daily_dose_mg"] / normal["regimen"]["daily_dose_mg"]
-    assert ratio == pytest.approx(0.525, rel=1e-3)  # renal MF at 6 yr is ~1, not exactly 1
+    assert ratio == pytest.approx(0.52503, abs=1e-5)
+
+
+def test_zero_clearance_is_a_safety_stop_not_a_crash():
+    r = target_concentration_regimen(dict(GENTA, weight_kg=18.0, age_years=5.0,
+                                          renal_function_fraction=0.0))
+    assert r["blocked"] is True and r["regimen"] is None
+    assert "clearance" in r["block_reason"].lower()
+
+
+def test_an_interval_not_longer_than_the_infusion_is_refused():
+    with pytest.raises(ValueError):
+        solve_regimen(cl_l_h=0.5, vd_l=2.0, weight_kg=3.0,
+                      target=TARGETS["gentamicin_neonate"], interval_h=0.25)
+
+
+def test_the_regimen_is_iv_only():
+    with pytest.raises(ValueError):
+        target_concentration_regimen(dict(VANCO, weight_kg=20.0, age_years=6.0,
+                                          route="oral", oral_bioavailability=0.1))
+
+
+def test_target_assumptions_are_surfaced_as_flags():
+    r = target_concentration_regimen(dict(VANCO, weight_kg=20.0, age_years=6.0))
+    text = " ".join(r["warnings"])
+    assert "MIC" in text and "1 mg/L" in text            # PD-target assumption
+    assert "400" in text and "centre" in text            # the aim is a stated choice
+    assert r["assumptions"], r
+
+
+def test_an_aim_inside_the_cited_window_can_be_chosen_and_one_outside_is_refused():
+    # Aim 400 with CL 2 L/h → 800 mg/day.
+    r = solve_regimen(cl_l_h=2.0, vd_l=14.0, weight_kg=20.0,
+                      target=TARGETS["vancomycin_auc24"], interval_h=6.0, aim=400.0)
+    assert r["regimen"]["daily_dose_mg"] == pytest.approx(800.0)
+    with pytest.raises(ValueError):
+        solve_regimen(cl_l_h=2.0, vd_l=14.0, weight_kg=20.0,
+                      target=TARGETS["vancomycin_auc24"], interval_h=6.0, aim=700.0)
+
+
+def test_an_unmet_target_is_flagged_prominently():
+    r = target_concentration_regimen(dict(GENTA, weight_kg=2.5, gestational_age_weeks=27.0,
+                                          postnatal_age_weeks=1.0, renal_function_fraction=0.15))
+    assert r["target_attained"] is False
+    assert any(w.startswith("TARGET NOT MET") for w in r["warnings"]), r["warnings"]
+
+
+def test_a_regimen_below_the_effective_bound_is_flagged():
+    case = dict(VANCO, weight_kg=20.0, age_years=6.0, effective_dose_mg_per_kg_per_day=80.0)
+    r = target_concentration_regimen(case)
+    assert any("BELOW the minimum effective" in w for w in r["warnings"]), r["warnings"]
+
+
+def test_the_result_does_not_expose_the_shared_target_table():
+    r = target_concentration_regimen(dict(VANCO, weight_kg=20.0, age_years=6.0))
+    r["target"]["aim"] = 1.0
+    assert TARGETS["vancomycin_auc24"]["aim"] == 500.0
