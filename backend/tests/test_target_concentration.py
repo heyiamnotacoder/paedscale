@@ -359,3 +359,39 @@ def test_non_physical_inputs_are_refused(bad):
     args.update(bad)
     with pytest.raises(ValueError):
         solve_regimen(**args)
+
+
+@pytest.mark.parametrize("bad", [dict(weight_kg=float("nan")), dict(age_years=float("nan")),
+                                 dict(weight_kg=-3.0)])
+def test_non_physical_patient_inputs_are_refused_by_the_composed_call(bad):
+    case = dict(VANCO, weight_kg=20.0, age_years=6.0)
+    case.update(bad)
+    with pytest.raises(ValueError):
+        target_concentration_regimen(case)
+
+
+def test_rounded_ages_that_agree_are_not_called_conflicting():
+    r = target_concentration_regimen(dict(VANCO, weight_kg=10.0, age_years=1.0, postnatal_age_weeks=50.0))
+    assert r["available"] is True
+
+
+def test_the_vancomycin_infant_band_follows_age_when_age_is_known():
+    # Former 28-week preterm at 17 weeks (PMA 45): past 3 months of age → the older band (q6–8h).
+    r = target_concentration_regimen(dict(VANCO, weight_kg=4.0, gestational_age_weeks=28.0,
+                                          postnatal_age_weeks=17.0))
+    assert r["target_id"] == "vancomycin_auc24"
+
+
+def test_the_apis_whole_year_age_beside_a_postnatal_age_is_accepted():
+    # The API always sends age_years (0 = first year of life, whole years possible).
+    neo = target_concentration_regimen(dict(GENTA, weight_kg=3.2, age_years=0.0, postnatal_age_weeks=3.0,
+                                            gestational_age_weeks=38.0))
+    assert neo["target_id"] == "gentamicin_neonate"
+    one = target_concentration_regimen(dict(VANCO, weight_kg=10.0, age_years=1.0, postnatal_age_weeks=60.0))
+    assert one["available"] is True
+
+
+def test_the_interval_note_does_not_contradict_an_out_of_range_flag():
+    r = target_concentration_regimen(dict(VANCO, weight_kg=20.0, age_years=6.0, renal_function_fraction=0.3))
+    assert r["regimen"]["interval_h"] == 12.0
+    assert not any("from the cited range" in a for a in r["assumptions"]), r["assumptions"]
