@@ -475,18 +475,23 @@ _TARGET_TOOL_KEYS = tuple(next(t for t in TOOLS if t["name"] == "compute_target_
 _CONCORDANCE_BAND = (0.67, 1.5)
 
 
-# The number stated as the volume, in L/kg, right after "Vd" or "volume (of distribution)":
-# "Vd 0.3 L/kg (range 0.2-1.4)" states 0.3; "Vd 1.2 L" and "CL 0.4 L/h/kg" state none.
-_VD_STATED = re.compile(r"\b(?:V\s?d|Vss|volume(?:\s+of\s+distribution)?)\b[^\d;]{0,25}?"
-                        r"(\d+(?:\.\d+)?)\s*L\s*/\s*kg\b", re.IGNORECASE)
+# The number stated as the volume, in L/kg, right after "Vd" or "volume (of distribution)"
+# with at most "=", ":", "was", "of" or "is" between: "Vd = 0.3 ± 0.1 L/kg" states 0.3, while
+# "Vd 1.2 L", "Vd up to 1.4 L/kg", "Vd/F 2 L/kg" and "volume 0.4 L/kg/h" state none.
+_VD_STATED = re.compile(
+    r"\b(?:V\s?d|Vss|volume(?:\s+of\s+distribution)?)(?!\s*/)\s*(?:=|:|\bwas\b|\bof\b|\bis\b)?\s*"
+    r"(\d+(?:\.\d+)?)(?:\s*(?:±|\+/-)\s*\d+(?:\.\d+)?)?\s*L\s*/\s*kg\b(?!\s*/)", re.IGNORECASE)
+# A pediatric Vd claim must say which children it is about.
+_PEDIATRIC = re.compile(r"neonat|newborn|preterm|infant|child|paediatric|pediatric|adolescent",
+                        re.IGNORECASE)
 
 
 def _vd_citation_problem(citations: list, index, vd_l_per_kg) -> Optional[str]:
     """Why dossier citation `index` cannot support a pediatric Vd of `vd_l_per_kg`, or None.
 
-    The citation's own source must name a PMID, PMCID or DOI, and its claim must state this
-    value in L/kg as the volume (not an adult one): the model points at a retrieved finding,
-    it does not pick one.
+    The citation's own source must name a PMID, PMCID or DOI, and its claim must name a
+    pediatric population and state this value in L/kg as the volume: the model points at a
+    retrieved finding, it does not pick one. Unusual wording is refused (fail closed).
     """
     if not _is_finite_number(vd_l_per_kg):
         return f"vd_l_per_kg must be a number (got {vd_l_per_kg!r})."
@@ -500,9 +505,8 @@ def _vd_citation_problem(citations: list, index, vd_l_per_kg) -> Optional[str]:
         return f"Dossier citation {index}'s source names no PMID, PMCID or DOI."
     claim = str(c.get("claim", ""))
     stated = [float(x) for x in _VD_STATED.findall(claim)]
-    if re.search(r"\badult", claim, re.IGNORECASE) or \
-            not any(abs(v - vd_l_per_kg) < 0.005 for v in stated):
-        return (f"Dossier citation {index} does not report a volume of {vd_l_per_kg:g} L/kg "
+    if not _PEDIATRIC.search(claim) or not any(abs(v - vd_l_per_kg) < 0.005 for v in stated):
+        return (f"Dossier citation {index} does not report a pediatric Vd of {vd_l_per_kg:g} L/kg "
                 f"(its claim: '{claim}').")
     return None
 

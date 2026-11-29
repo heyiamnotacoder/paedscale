@@ -183,10 +183,18 @@ def test_only_the_number_stated_as_the_pediatric_vd_in_l_per_kg_counts():
                       ("adult Vd 0.25 L/kg", 0.25),
                       ("Neonatal gentamicin Vd 1.2 L (mean weight 3 kg)", 1.2),
                       ("Vd 0.7 L/kg in children aged 1 year", 1.0),
-                      ("CL 0.4 L/h/kg; Vd 0.7 L/kg", 0.4)):
+                      ("CL 0.4 L/h/kg; Vd 0.7 L/kg", 0.4),
+                      ("Vd 0.25 L/kg in healthy volunteers", 0.25),
+                      ("Vd in rats 0.3 L/kg", 0.3),
+                      ("infant volume 0.4 L/kg/h", 0.4),
+                      ("Vd and CL were 0.1 L/kg/h and 0.3 L/kg in children", 0.1),
+                      ("Vd up to 1.4 L/kg in children", 1.4),
+                      ("Vd increased by 0.3 L/kg in neonates", 0.3),
+                      ("Vd/F 2.0 L/kg in children", 2.0)):
         assert _vd_citation_problem(cite(claim), 0, vd), (claim, vd)
     for claim, vd in (("pediatric Vd 0.3 L/kg; CL 1.2 mL/min/kg", 0.3),
                       ("Neonatal volume of distribution 0.45 L/kg", 0.45),
-                      ("Vd = 0.62 L/kg (preterm)", 0.62)):
+                      ("Vd = 0.62 L/kg (preterm)", 0.62),
+                      ("In neonates Vd was 0.3 ± 0.1 L/kg", 0.3)):
         assert _vd_citation_problem(cite(claim), 0, vd) is None, (claim, vd)
     assert _vd_citation_problem({"0": cite("Vd 0.3 L/kg")[0]}, 0, 0.3)  # not a list: refused
