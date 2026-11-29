@@ -151,7 +151,9 @@ def assess_edge_cases(
     # ---- illness / organ impairment ----
     if renal:
         estimate = case.get("renal_assessment") or {}
-        if renal_reduction_applied(case.get("renal_function_fraction")):
+        if estimate.get("safety_stop"):
+            why = "creatinine SAFETY STOP, so no dose was calculated"
+        elif renal_reduction_applied(case.get("renal_function_fraction")):
             why = "organ-function modifier applied to renal pathways"
         elif case.get("renal_function_fraction_supplied"):
             why = "the renal fraction supplied with the case was used, so NO renal reduction was applied"

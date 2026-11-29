@@ -551,7 +551,31 @@ def test_an_abstained_lab_estimate_is_not_shown_as_a_value():
 
 def test_a_non_numeric_supplied_fraction_falls_back_to_the_labs():
     from agents.agent import _organ_function_flags
-    for bad in ("", "abc", -1):
+    for bad in ("", "abc"):
         c = _supplied(3.0, bad)
         assert abs(c["renal_function_fraction"] - 0.18) < 0.01, bad
         _organ_function_flags(c, None)
+
+
+def test_a_supplied_fraction_above_one_never_raises_the_dose():
+    from agents.agent import _normalize_case, _organ_function_flags
+    c = _normalize_case({"drug": "vancomycin", "age_years": 6, "weight_kg": 20,
+                         "renal_impairment": True, "renal_function_fraction": 1.5})
+    assert c["renal_function_fraction"] == 1.0
+    assert "capped" in " ".join(_organ_function_flags(c, 1.0))
+
+
+def test_an_ignored_supplied_fraction_is_flagged():
+    from agents.agent import _organ_function_flags
+    for bad in ("abc", -1):
+        flags = " ".join(_organ_function_flags(_supplied(3.0, bad), None))
+        assert "ignored" in flags, bad
+    zero = _supplied(None, 0)   # 0 may mean "no kidney function": floor it, never a full dose
+    assert zero["renal_function_fraction"] == 0.1
+    assert "floor" in " ".join(_organ_function_flags(zero, 0.1))
+
+
+def test_edge_case_wording_on_a_safety_stop_with_a_supplied_fraction():
+    from engine.edge_cases import assess_edge_cases
+    flags = " ".join(assess_edge_cases(_supplied(44, 1.0))["flags"])
+    assert "was used" not in flags

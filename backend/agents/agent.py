@@ -24,7 +24,7 @@ from engine.pk_cache import CACHE as PK_CACHE
 from engine.uncertainty import dose_uncertainty_interval
 from engine.pk_engine import compute_pediatric_dose, result_to_dict
 from engine.ages import age_refusal, non_negative, postnatal_weeks_from_case, resolve_case_ages
-from engine.renal import renal_assessment_for_case, renal_reduction_applied
+from engine.renal import OF_FLOOR, renal_assessment_for_case, renal_reduction_applied
 from skills import load_skill, list_skills
 
 ORCHESTRATOR_MODEL = os.environ.get("ORCHESTRATOR_MODEL", "claude-opus-4-8")
@@ -629,7 +629,9 @@ def _normalize_case(case: dict) -> dict:
     if renal is not None:
         c["renal_assessment"] = asdict(renal)
         c["estimated_gfr_ml_min_1_73m2"] = renal.egfr_ml_min_1_73m2
-    supplied = non_negative(c.pop("renal_function_fraction", None))
+    supplied, input_note = _supplied_renal_fraction(c.pop("renal_function_fraction", None))
+    if input_note:
+        c["renal_fraction_input_note"] = input_note
     lab_frac = renal.renal_function_fraction if renal else 1.0
     if supplied:
         c["renal_function_fraction_supplied"] = supplied
@@ -688,6 +690,8 @@ def _organ_function_flags(case: dict, applied_renal_frac: float | None = None) -
             "GFR was NOT estimated and NO clearance reduction was applied. Provide height + "
             "serum creatinine for a Schwartz-based estimate; reassess interval and TDM."
         )
+    if case.get("renal_fraction_input_note"):
+        flags.append(case["renal_fraction_input_note"])
     if case.get("hepatic_impairment"):
         cp = case.get("child_pugh")
         src = case.get("child_pugh_source")
@@ -720,6 +724,27 @@ def _organ_function_flags(case: dict, applied_renal_frac: float | None = None) -
     return flags
 
 
+def _supplied_renal_fraction(raw) -> tuple[Optional[float], Optional[str]]:
+    """A supplied renal fraction made safe to use, and a note when it was changed or ignored.
+
+    Never above 1 (the starting dose is never raised for kidney function), never below the
+    engine floor; blank means not supplied; anything else unusable is ignored, with a note.
+    """
+    if raw is None or raw == "":
+        return None, None
+    value = non_negative(raw)
+    if value is None:
+        return None, (f"RENAL function: the renal fraction supplied with the case ({raw!r}) "
+                      "was ignored because it is not a number from 0 to 1.")
+    if value > 1.0:
+        return 1.0, (f"RENAL function: the supplied renal fraction {value:g} was capped at "
+                     "1.0; the starting dose is never raised for kidney function.")
+    if value < OF_FLOOR:
+        return OF_FLOOR, (f"RENAL function: the supplied renal fraction {value:g} was raised "
+                          f"to the engine floor of {OF_FLOOR:g}; dose by TDM.")
+    return value, None
+
+
 def _supplied_renal_flag(case: dict, supplied: float, renal: dict | None,
                          applied_renal_frac: float | None) -> str:
     """RENAL flag when the case supplied its own renal fraction, set beside the labs."""
@@ -743,7 +768,7 @@ def _supplied_renal_flag(case: dict, supplied: float, renal: dict | None,
                f"({egfr}); check which is right.")
     else:
         why = f"fraction supplied with the case; the creatinine estimate agrees ({egfr})."
-    return f"{head}: {why} {notes}{tail}".replace("  ", " ")
+    return f"{head}: {why} {notes}".rstrip() + tail
 
 
 def _renal_flag(renal: dict, applied_renal_frac: float | None = None) -> str:
