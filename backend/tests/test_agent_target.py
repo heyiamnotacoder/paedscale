@@ -44,7 +44,7 @@ def test_a_wrong_target_or_uncited_volume_comes_back_as_a_tool_error():
     assert "error" in tool({"target_id": "gentamicin_neonate"})
     assert "error" in tool({"vd_l_per_kg": 0.3})
     state["last_dossier"]["citations"] = [{"claim": "pediatric Vd 0.3 L/kg", "source": "PMID: 12345678"}]
-    ok = tool({"vd_l_per_kg": 0.3, "vd_source": "Example popPK, PMID 12345678"})
+    ok = tool({"vd_l_per_kg": 0.3, "vd_citation": 0})
     assert any("supplied by the agent" in w for w in ok["warnings"]), ok["warnings"]
     assert ok["predicted_pk"]["vd_l"] == 6.0
 
@@ -121,8 +121,8 @@ def test_tool_inputs_that_break_the_maths_come_back_as_errors_not_crashes():
     _build_compute(case, state)({"drug": "vancomycin", "weight_kg": 20.0, "age_years": 6.0})
     tool = _build_target_regimen(state)
     for bad in ({"interval_h": 1e6}, {"interval_h": 1e300},
-                {"vd_l_per_kg": 1e-9, "vd_source": "PMID 12345678"}, {"vd_l_per_kg": True},
-                {"vd_l_per_kg": 5.0, "vd_source": "PMID 12345678"}):
+                {"vd_l_per_kg": 1e-9, "vd_citation": 0}, {"vd_l_per_kg": True, "vd_citation": 0},
+                {"vd_l_per_kg": 5.0, "vd_citation": 0}):
         out = tool(bad)
         assert "error" in out, (bad, out)
 
@@ -130,19 +130,25 @@ def test_tool_inputs_that_break_the_maths_come_back_as_errors_not_crashes():
 def test_a_pediatric_volume_needs_a_pmid_or_doi():
     case, state = _child("gentamicin"), _state(GENTA_DOSSIER)
     _build_compute(case, state)({"drug": "gentamicin", "weight_kg": 20.0, "age_years": 6.0})
-    assert "error" in _build_target_regimen(state)({"vd_l_per_kg": 0.3, "vd_source": "trust me"})
+    state["last_dossier"]["citations"] = [{"claim": "Vd", "source": "trust me"}]
+    assert "error" in _build_target_regimen(state)({"vd_l_per_kg": 0.3, "vd_citation": 0})
 
 
-def test_a_pediatric_volume_must_cite_a_source_from_the_retrieved_dossier():
-    # The regex cannot tell a real PMID from an invented one; the retrieval dossier can.
+def test_a_pediatric_volume_must_point_at_a_retrieved_dossier_citation():
+    # The model cannot write its own source: it picks a citation the retrieval subagent returned.
+    touw = "Touw DJ. Clin Pharmacokinet. 2009;48(2):71-88. PMID: 19271781."
     case, state = _child("gentamicin"), _state(dict(GENTA_DOSSIER, citations=[
-        {"claim": "pediatric gentamicin Vd", "source": "https://pubmed.ncbi.nlm.nih.gov/19271781/"}]))
+        {"claim": "adult CL", "source": "openFDA label"},
+        {"claim": "pediatric gentamicin Vd", "source": touw}]))
     _build_compute(case, state)({"drug": "gentamicin", "weight_kg": 20.0, "age_years": 6.0})
     tool = _build_target_regimen(state)
-    out = tool({"vd_l_per_kg": 1.5, "vd_source": "PMID 99999"})
-    assert "error" in out and "dossier" in out["error"], out
-    ok = tool({"vd_l_per_kg": 0.4, "vd_source": "Touw 2009, PMID 19271781"})
-    assert ok.get("available") is True, ok
+    for bad in ({"vd_l_per_kg": 0.4}, {"vd_l_per_kg": 0.4, "vd_citation": 2},
+                {"vd_l_per_kg": 0.4, "vd_citation": -1}, {"vd_l_per_kg": 0.4, "vd_citation": True},
+                {"vd_l_per_kg": 0.4, "vd_citation": 0},  # a citation without a PMID or DOI
+                {"vd_l_per_kg": 0.4, "vd_source": "PMID 99999999"}):
+        assert "error" in tool(bad), bad
+    ok = tool({"vd_l_per_kg": 0.4, "vd_citation": 1})
+    assert ok["available"] is True and touw in ok["predicted_pk"]["vd_basis"], ok["predicted_pk"]
 
 
 def test_a_discordant_daily_dose_in_mg_is_flagged_too():
@@ -152,24 +158,3 @@ def test_a_discordant_daily_dose_in_mg_is_flagged_too():
     rec = attach_target_regimen({"blocked": False, "final_dose_mg_per_day": 300.0}, state)
     warns, alerts = rec["target_regimen"]["warnings"], rec["target_regimen"]["alerts"]
     assert warns[0].startswith("DISCORDANT") and alerts[0] == warns[0], warns
-
-
-def test_every_id_in_a_volume_citation_must_have_been_retrieved():
-    case, state = _child("gentamicin"), _state(dict(GENTA_DOSSIER, citations=[
-        {"claim": "Vd", "source": "PMID 19271781"},
-        {"claim": "x", "source": "doi:10.1016/S0140-6736(20)30183-5"}]))
-    _build_compute(case, state)({"drug": "gentamicin", "weight_kg": 20.0, "age_years": 6.0})
-    tool = _build_target_regimen(state)
-    assert "error" in tool({"vd_l_per_kg": 0.4, "vd_source": "PMID 77777777 and PMID 19271781"})
-    assert "error" in tool({"vd_l_per_kg": 0.4, "vd_source": "doi 10.1016/S0140-6736(20)99999-9"})
-    assert tool({"vd_l_per_kg": 0.4, "vd_source": "10.1016/S0140-6736(20)30183-5"})["available"]
-
-
-def test_a_volume_source_with_any_unretrieved_number_is_refused():
-    case, state = _child("gentamicin"), _state(dict(GENTA_DOSSIER, citations=[
-        {"claim": "Vd", "source": "PMIDs 12345678, 23456789"}]))
-    _build_compute(case, state)({"drug": "gentamicin", "weight_kg": 20.0, "age_years": 6.0})
-    tool = _build_target_regimen(state)
-    for bad in ("PMIDs 12345678, 23456789, and 99999999", "PMID 12345678 (popPK), 99999999"):
-        assert "error" in tool({"vd_l_per_kg": 0.4, "vd_source": bad}), bad
-    assert tool({"vd_l_per_kg": 0.4, "vd_source": "Touw 2009;48:71-88, PMID 12345678"})["available"]

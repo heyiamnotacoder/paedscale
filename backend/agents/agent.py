@@ -14,8 +14,6 @@ import json
 import math
 from typing import Optional
 import os
-import re
-from urllib.parse import unquote
 
 from anthropic import Anthropic
 
@@ -23,8 +21,7 @@ import retrieval
 from engine.formulation import attach_administration
 from engine.pk_cache import CACHE as PK_CACHE
 from engine.uncertainty import dose_uncertainty_interval
-from engine.target_concentration import (DOI_PATTERN, TARGETS, add_alert, citation_ids,
-                                         target_concentration_regimen)
+from engine.target_concentration import TARGETS, add_alert, target_concentration_regimen
 from engine.pk_engine import (
     compute_pediatric_dose,
     estimate_gfr_bedside_schwartz,
@@ -79,7 +76,8 @@ Engine vs guideline (validated limits — act on them):
 - Michaelis–Menten / null adult CL (e.g. phenytoin): do NOT invent linear CL; guideline-only or D.
 - Titration drugs with no adult mg/day: no false precision; guideline/titrate language, not fake CSS.
 - Cited exposure target (vancomycin AUC, gentamicin peak/trough): after compute, call
-  compute_target_regimen (pass vd_l_per_kg + vd_source only from a retrieved pediatric Vd).
+  compute_target_regimen (pass vd_l_per_kg only with vd_citation, the index of the dossier
+  citation that reports that pediatric Vd).
   It is a TDM-confirmed STARTING regimen, decision support only; report its flags."""
 
 TOOLS = [
@@ -158,7 +156,9 @@ TOOLS = [
                 "interval_h": {"type": "number"},
                 "vd_l_per_kg": {"type": "number",
                                 "description": "Pediatric Vd from a retrieved source only."},
-                "vd_source": {"type": "string", "description": "PMID or DOI for vd_l_per_kg, as listed in the retrieved dossier's citations."},
+                "vd_citation": {"type": "integer",
+                                "description": "Index (from 0) of the retrieved dossier citation "
+                                               "that reports vd_l_per_kg; required with it."},
             },
         },
     },
@@ -479,23 +479,21 @@ def _target_regimen_for(state: dict, args: dict) -> dict:
         return {"error": "Call compute_pediatric_dose successfully first: the target regimen "
                          "uses its predicted clearance and volume."}
     opts = {k: args[k] for k in _TARGET_TOOL_KEYS if args.get(k) is not None}
+    if "vd_source" in args:
+        return {"error": "vd_source is not accepted: pass vd_citation, the index of the "
+                         "retrieved dossier citation that reports the pediatric Vd."}
+    index = opts.pop("vd_citation", None)
     if opts.get("vd_l_per_kg") is not None:
-        # Cite-or-abstain: a pattern check cannot tell a real PMID from an invented one, so a
-        # pediatric volume must cite a source the retrieval subagent actually returned.
-        dossier = state.get("last_dossier") or {}
-        retrieved = set().union(*(citation_ids(str(c.get("source", "")) if isinstance(c, dict)
-                                               else str(c))
-                                  for c in dossier.get("citations") or []))
-        source = unquote(str(opts.get("vd_source")))
-        cited = citation_ids(source)
-        # Fail closed on a number the parser did not read as a cited PMID (a list written in an
-        # unexpected form, say): it could name a source that was never retrieved.
-        stray = {n for n in re.findall(r"\b\d{5,9}\b", DOI_PATTERN.sub(" ", source))
-                 if f"pmid:{n}" not in cited}
-        if not cited or not cited <= retrieved or stray:
-            return {"error": "vd_source must cite only PMIDs or DOIs from the retrieved dossier's "
-                             "citations; otherwise leave vd_l_per_kg out and the adult-scaled "
-                             "volume is used and flagged."}
+        # Cite-or-abstain: the model cannot write a source of its own (an invented PMID looks
+        # like a real one); it can only point at a citation the retrieval subagent returned.
+        citations = (state.get("last_dossier") or {}).get("citations") or []
+        if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < len(citations):
+            return {"error": f"vd_l_per_kg needs vd_citation, the index of a retrieved dossier "
+                             f"citation (0–{len(citations) - 1}); with none, leave vd_l_per_kg "
+                             "out and the adult-scaled volume is used and flagged."}
+        c = citations[index]
+        opts["vd_source"] = (f"{c.get('source', '')} [dossier: {c.get('claim', '')}]"
+                             if isinstance(c, dict) else str(c))
     try:
         out = target_concentration_regimen(dict(engine_case), opts.pop("target_id", None),
                                            n_draws=AGENT_UNCERTAINTY_DRAWS, **opts)
