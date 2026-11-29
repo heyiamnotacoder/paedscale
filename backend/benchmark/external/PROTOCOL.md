@@ -515,3 +515,13 @@ This records a re-check of the frozen primary dataset against its abstracts, mad
    * A duplicate adult publication: ceftazidime 19802998 and 7030200 report the same eight volunteers and the same 111 mL/min, so that value is counted twice in the adult median.
    * Notes with no correction: ampicillin adult 2112643 (only a value under parenteral nutrition, reported as no different); ceftazidime adult 20065059 (a typical value at 53 kg fat-free mass, converted with the total weight); vancomycin 26079639 (weight^0.75 in the model, not stated as fixed); zidovudine 9559787 (a stated GA left null; zidovudine is not scored); four age ranges ending at 18 years.
 3. **Sensitivity analysis R1** (`recheck.py`, `output/recheck/results.json`, descriptive): the three missing flags added and ceftazidime 19802998 dropped (the next qualifying adult abstract is not screened in). HE1 stays 0.61 (0.50–0.79) and HE2 0.73 (0.60–0.88); E3 under 2 years stays 0.61, and E3 for all ages moves from 0.720 to 0.716. The primary result does not depend on these items.
+
+### Amendment 25 — 2026-11-29, after scoring of the extension (the outputs of commit 97fc575 and `output/recheck/` of commit 16c54e6 had been read)
+
+Corrections to Amendments 23 and 24 from a review of their commits. No number in any output changes.
+
+1. **Amendment 23.**
+   * Its header refers to "this amendment's commit": that is commit 97fc575.
+   * §1 says weight-linear scaling had the lowest error under 2 years "as it did in the primary set". In the primary set PaedScale was lowest (AAFE 1.83, weight-linear 1.90, allometry 3.01), so the two were close but weight-linear was not lowest; in the pooled set weight-linear was (2.19 against 2.27).
+   * The preamble's "10,000 BCa replicates" holds for every set except the two-drug extension, where the bootstrap falls back to percentile intervals (`ci_method: percentile`). With two drugs that interval only spans the two per-drug differences (milrinone −0.39, fentanyl +0.22 in log10) and is not a meaningful interval.
+2. **Amendment 24.** The re-read of the primary values was done on 2026-11-28, after primary scoring and before any extension record was read, as `dataset/source_recheck.json` is dated. The amendment, the corrections file's machine-readable form and the R1 analysis were written on 2026-11-29 after the extension was scored, and `output/recheck/results.json` was read before Amendment 24 was written.
