@@ -577,17 +577,14 @@ def _build_compute(case: dict, state: dict):
             # Prefer case route when model omits it.
             if "route" not in merged and case.get("route"):
                 merged["route"] = case["route"]
-            # The patient's covariates are authoritative: the model fills only what the case
-            # lacks (obesity is flag-only, so the weight is never rewritten).
+            # The patient's weight and ages come from the case only: the model may not rewrite
+            # the weight (obesity is flag-only) or supply a PMA/GA the case lacks, which would
+            # displace the patient's ages or hide the "assumed TERM" flag.
             for k in ("weight_kg", "age_years", "pma_weeks", "gestational_age_weeks",
                       "postnatal_age_weeks"):
+                merged.pop(k, None)
                 if case.get(k) is not None:
                     merged[k] = case[k]
-            # The engine prefers pma_weeks over GA + postnatal age, so a model PMA must not
-            # displace the patient's own GA and postnatal age.
-            if case.get("pma_weeks") is None and case.get("gestational_age_weeks") is not None \
-                    and case.get("postnatal_age_weeks") is not None:
-                merged.pop("pma_weeks", None)
             if "drug" not in merged and case.get("drug"):
                 merged["drug"] = case["drug"]
             dossier = state.get("last_dossier") or {}

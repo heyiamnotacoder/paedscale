@@ -165,3 +165,16 @@ def test_a_model_pma_cannot_override_the_patients_gestational_and_postnatal_age(
     _build_compute(case, state)({"drug": "gentamicin", "weight_kg": 1.0, "pma_weeks": 40.0})
     assert state["last_compute_case"].get("pma_weeks") is None
     assert _build_target_regimen(state)({})["predicted_pk"]["pma_weeks"] == 28.0
+
+
+def test_the_model_cannot_supply_any_age_the_case_does_not_have():
+    # Unknown gestation must stay "assumed TERM" and be said so (CLAUDE.md, PMA for under-2s).
+    for extra in ({"gestational_age_weeks": 26.0}, {"postnatal_age_weeks": 2.0}, {}):
+        case = _normalize_case(dict({"drug": "gentamicin", "age_years": 0.04, "weight_kg": 1.0},
+                                    **extra))
+        state = _state(GENTA_DOSSIER)
+        _build_compute(case, state)({"drug": "gentamicin", "weight_kg": 1.0, "pma_weeks": 40.0,
+                                     "gestational_age_weeks": 30.0})
+        used = state["last_compute_case"]
+        assert used.get("pma_weeks") is None, (extra, used)
+        assert used.get("gestational_age_weeks") == extra.get("gestational_age_weeks"), (extra, used)
