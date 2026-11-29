@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import copy
 import math
+import re
 from typing import Optional
 
 from engine.pk_engine import compute_pediatric_dose
@@ -147,6 +148,11 @@ NEONATAL_WINDOW_UNTIL_PMA_WEEKS = 44.0   # term + 28 days
 YOUNG_INFANT_DAYS = 91.0                 # "up to 3 months" (Rybak 2020 rec 25): 13 weeks
 YOUNG_INFANT_UNTIL_PMA_WEEKS = 53.0      # term + 13 weeks, used only when postnatal age is unknown
 _AGE_INPUTS = ("age_years", "pma_weeks", "gestational_age_weeks", "postnatal_age_weeks")
+# Sanity guards on caller inputs (not clinical limits): the longest cited interval is 48 h, and
+# pediatric vancomycin / aminoglycoside volumes sit well inside 0.1–1.5 L/kg.
+MAX_INTERVAL_H = 72.0
+VD_L_PER_KG_RANGE = (0.1, 1.5)
+_CITATION = re.compile(r"PMID[:\s]*\d{5,9}|\b10\.\d{4,9}/\S+", re.IGNORECASE)
 # Floating-point slack when checking a level against a window edge.
 _EDGE = 1e-9
 
@@ -219,9 +225,10 @@ def _check_inputs(target: dict, *, interval_h: Optional[float], aim: Optional[fl
     aim = target["aim"] if aim is None else float(aim)
     if not (target["low"] <= aim <= target["high"]):
         raise ValueError(f"Aim {aim} lies outside the cited window {target['low']}–{target['high']}.")
-    if interval_h is not None and not (math.isfinite(interval_h) and interval_h > target["infusion_h"]):
-        raise ValueError(f"Interval {interval_h} h must be finite and longer than the "
-                         f"{target['infusion_h']} h infusion.")
+    if interval_h is not None and not (
+            math.isfinite(interval_h) and target["infusion_h"] < interval_h <= MAX_INTERVAL_H):
+        raise ValueError(f"Interval {interval_h} h must be longer than the {target['infusion_h']} h "
+                         f"infusion and at most {MAX_INTERVAL_H:g} h.")
     return aim
 
 
@@ -258,7 +265,8 @@ def solve_regimen(*, cl_l_h: float, vd_l: float, weight_kg: float, target: dict,
             f"{_interval_for_trough(target, k, t_inf, aim):.0f} h. Clearance this low needs TDM "
             "before the second dose."
         )
-    swing = exposure["peak_mg_l"] / exposure["trough_mg_l"]
+    swing = (exposure["peak_mg_l"] / exposure["trough_mg_l"] if exposure["trough_mg_l"] > 0
+             else math.inf)
     if target.get("trough_max") is None and swing > 2.0 * (1 + _EDGE):
         warnings.append(
             f"Peak-to-trough swing is {swing:.2f}-fold at q{tau:g}h (peak "
@@ -298,7 +306,8 @@ def _postnatal_days(case: dict) -> Optional[float]:
             raise ValueError(f"Conflicting ages: postnatal_age_weeks={weeks} but age_years={years}.")
     if weeks is not None:
         return float(weeks) * 7.0
-    return float(years) * 365.25 if years is not None else None
+    # The API sends age_years=0 for the whole first year: alone it does not give the days.
+    return float(years) * 365.25 if years else None
 
 
 def _age_band(days: Optional[float], pma_weeks: float, *, max_days: float, max_pma: float,
@@ -421,9 +430,13 @@ def target_concentration_regimen(case: dict, target_id: Optional[str] = None, *,
             raise ValueError(f"{key} must be a non-negative number (got {v}).")
     if (case.get("route") or "iv").lower() != "iv":
         raise ValueError("Target-concentration regimens are solved for IV infusion only.")
-    if vd_l_per_kg is not None and not (vd_l_per_kg > 0 and (vd_source or "").strip()):
-        raise ValueError("vd_l_per_kg must be positive and come with vd_source: "
-                         "an uncited volume cannot drive the dose.")
+    if vd_l_per_kg is not None:
+        lo, hi = VD_L_PER_KG_RANGE
+        if not (isinstance(vd_l_per_kg, (int, float)) and lo <= vd_l_per_kg <= hi):
+            raise ValueError(f"vd_l_per_kg {vd_l_per_kg} is outside the plausible {lo}–{hi} L/kg.")
+        if not _CITATION.search(vd_source or ""):
+            raise ValueError("vd_l_per_kg needs a vd_source with a PMID or DOI: an uncited "
+                             "volume cannot drive the dose.")
     drug = (case.get("drug") or "").strip().lower()
     pk = compute_pediatric_dose(**case)
     bands = _patient_bands(case, pk.pma_weeks)
@@ -461,6 +474,8 @@ def target_concentration_regimen(case: dict, target_id: Optional[str] = None, *,
     warnings += [f"Assumption: {a}" for a in assumptions]
     if vd_l_per_kg is not None:
         vd, vd_basis = vd_l_per_kg * weight, f"pediatric {vd_l_per_kg} L/kg ({vd_source.strip()})"
+        warnings.append(f"Pediatric Vd {vd_l_per_kg} L/kg was supplied by the agent from "
+                        f"'{vd_source.strip()}': verify the citation before relying on the dose.")
     else:
         vd, vd_basis = pk.vd_child_l, "adult Vd scaled linearly by weight (engine)"
         if target["metric"] == "peak":

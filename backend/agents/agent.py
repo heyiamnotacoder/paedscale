@@ -464,7 +464,9 @@ def attach_parameter_uncertainty(rec: dict, state: dict) -> dict:
     return rec
 
 
-_TARGET_TOOL_KEYS = ("target_id", "aim", "interval_h", "vd_l_per_kg", "vd_source")
+_TARGET_TOOL_KEYS = tuple(next(t for t in TOOLS if t["name"] == "compute_target_regimen")
+                          ["input_schema"]["properties"])
+_CONCORDANCE_BAND = (0.67, 1.5)
 
 
 def _target_regimen_for(state: dict, args: dict) -> dict:
@@ -477,13 +479,13 @@ def _target_regimen_for(state: dict, args: dict) -> dict:
     try:
         out = target_concentration_regimen(dict(engine_case), opts.pop("target_id", None),
                                            n_draws=AGENT_UNCERTAINTY_DRAWS, **opts)
-    except (ValueError, TypeError) as e:
-        return {"error": str(e)}
+    except Exception as e:  # a tool error goes back to the model; it must never end the run
+        return {"error": f"{type(e).__name__}: {e}"}
     state["last_target_regimen"] = out
     return out
 
 
-def _build_target_regimen(case: dict, state: dict):
+def _build_target_regimen(state: dict):
     """compute_target_regimen tool handler (cite-or-abstain lives in the engine module)."""
     return lambda args: _target_regimen_for(state, args or {})
 
@@ -493,11 +495,12 @@ def attach_target_regimen(rec: dict, state: dict) -> dict:
 
     Uses the model's own compute_target_regimen result when there is one, else the default
     target for the drug and age, so a drug with a cited window always shows it. Dropped on a
-    blocked recommendation and for drugs without a cited window; a regimen that is itself a
-    SAFETY STOP is kept so its reason is shown.
+    blocked or grade-D recommendation and for drugs without a cited window; a regimen that is
+    itself a SAFETY STOP is kept so its reason is shown. A regimen outside the 0.67–1.5×
+    concordance band of the recommended dose is flagged.
     """
     reg = None
-    if not rec.get("blocked"):
+    if not rec.get("blocked") and str(rec.get("grade") or "").upper() != "D":
         reg = state.get("last_target_regimen")
         if reg is None and state.get("last_compute_case"):
             try:
@@ -506,6 +509,16 @@ def attach_target_regimen(rec: dict, state: dict) -> dict:
                 reg = None
         if not reg or "error" in reg or not (reg.get("available") or reg.get("blocked")):
             reg = None
+    final = rec.get("final_dose_mg_per_kg_per_day")
+    if reg and reg.get("regimen") and _is_finite_number(final) and final > 0:
+        reg = dict(reg, warnings=[w for w in reg["warnings"] if not w.startswith("DISCORDANT")])
+        ratio = reg["regimen"]["daily_dose_mg_per_kg"] / final
+        if not (_CONCORDANCE_BAND[0] <= ratio <= _CONCORDANCE_BAND[1]):
+            reg["warnings"].insert(0, (
+                f"DISCORDANT with the recommended dose: the target regimen gives "
+                f"{reg['regimen']['daily_dose_mg_per_kg']:.1f} mg/kg/day, {ratio:.2f}× the "
+                f"recommended {final:g} mg/kg/day (outside 0.67–1.5×). Check which one the "
+                "evidence supports."))
     rec["target_regimen"] = reg
     return rec
 
@@ -837,7 +850,7 @@ def run_case(case: dict, on_step=None, max_turns: int = 12) -> dict:
     messages = [{"role": "user", "content": user_msg}]
     local_tools = {
         "compute_pediatric_dose": _build_compute(case, state),
-        "compute_target_regimen": _build_target_regimen(case, state),
+        "compute_target_regimen": _build_target_regimen(state),
         "load_skill": lambda a: load_skill(a.get("name", "")),
         "assess_edge_cases": _assess_edge_cases,
     }

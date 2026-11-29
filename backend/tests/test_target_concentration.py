@@ -395,3 +395,13 @@ def test_the_interval_note_does_not_contradict_an_out_of_range_flag():
     r = target_concentration_regimen(dict(VANCO, weight_kg=20.0, age_years=6.0, renal_function_fraction=0.3))
     assert r["regimen"]["interval_h"] == 12.0
     assert not any("from the cited range" in a for a in r["assumptions"]), r["assumptions"]
+
+
+def test_age_zero_without_postnatal_weeks_lets_pma_decide():
+    # The API sends age_years=0 for the whole first year, so 0 alone says nothing about days:
+    # PMA 80 weeks (about 9 months) is past the neonatal window and past 3 months.
+    g = target_concentration_regimen(dict(GENTA, weight_kg=8.0, age_years=0.0, pma_weeks=80.0))
+    assert g["target_id"] == "gentamicin_child"
+    assert any("postnatal age not given" in w.lower() for w in g["warnings"]), g["warnings"]
+    v = target_concentration_regimen(dict(VANCO, weight_kg=8.0, age_years=0.0, pma_weeks=80.0))
+    assert v["target_id"] == "vancomycin_auc24"

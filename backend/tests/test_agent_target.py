@@ -23,27 +23,28 @@ def _child(drug="vancomycin"):
 def test_the_tool_solves_from_the_last_engine_call_and_is_json_safe():
     case, state = _child(), _state(VANCO_DOSSIER)
     _build_compute(case, state)({"drug": "vancomycin", "weight_kg": 20.0, "age_years": 6.0})
-    out = _build_target_regimen(case, state)({})
+    out = _build_target_regimen(state)({})
     assert out["available"] is True and out["target_id"] == "vancomycin_auc24"
     assert "DECISION SUPPORT ONLY" in out["label"]
     # 500 × 1.6396 L/h (worked in test_target_concentration) = 819.8 mg/day
     assert abs(out["regimen"]["daily_dose_mg"] - 819.8) < 0.2
     assert state["last_target_regimen"] == out
-    json.dumps(out)
+    json.dumps(out, allow_nan=False)
 
 
 def test_the_tool_refuses_before_the_engine_has_run():
-    out = _build_target_regimen(_child(), _state(VANCO_DOSSIER))({})
+    out = _build_target_regimen(_state(VANCO_DOSSIER))({})
     assert "error" in out and "compute_pediatric_dose" in out["error"]
 
 
 def test_a_wrong_target_or_uncited_volume_comes_back_as_a_tool_error():
     case, state = _child("gentamicin"), _state(GENTA_DOSSIER)
     _build_compute(case, state)({"drug": "gentamicin", "weight_kg": 20.0, "age_years": 6.0})
-    tool = _build_target_regimen(case, state)
+    tool = _build_target_regimen(state)
     assert "error" in tool({"target_id": "gentamicin_neonate"})
     assert "error" in tool({"vd_l_per_kg": 0.3})
     ok = tool({"vd_l_per_kg": 0.3, "vd_source": "Example popPK, PMID 12345678"})
+    assert any("supplied by the agent" in w for w in ok["warnings"]), ok["warnings"]
     assert ok["predicted_pk"]["vd_l"] == 6.0
 
 
@@ -51,7 +52,7 @@ def test_a_new_engine_call_clears_a_stale_regimen():
     case, state = _child(), _state(VANCO_DOSSIER)
     compute = _build_compute(case, state)
     compute({"drug": "vancomycin", "weight_kg": 20.0, "age_years": 6.0})
-    _build_target_regimen(case, state)({})
+    _build_target_regimen(state)({})
     compute({"drug": "vancomycin", "weight_kg": 20.0, "age_years": 6.0})
     assert state.get("last_target_regimen") is None
 
@@ -96,3 +97,36 @@ def test_run_case_attaches_the_regimen_to_the_final_recommendation():
                         "weight_kg": 3.4, "pma_weeks": 41})
     reg = out["recommendation"]["target_regimen"]
     assert reg["target_id"] == "vancomycin_auc24_infant" and reg["aim"] == 450
+
+
+def test_no_regimen_on_a_grade_d_recommendation():
+    case, state = _child(), _state(VANCO_DOSSIER)
+    _build_compute(case, state)({"drug": "vancomycin", "weight_kg": 20.0, "age_years": 6.0})
+    assert attach_target_regimen({"blocked": False, "grade": "D"}, state)["target_regimen"] is None
+
+
+def test_a_regimen_far_from_the_recommended_dose_is_flagged():
+    # The regimen is ~41 mg/kg/day (819.8 mg / 20 kg); 15 mg/kg/day is outside 0.67–1.5×.
+    case, state = _child(), _state(VANCO_DOSSIER)
+    _build_compute(case, state)({"drug": "vancomycin", "weight_kg": 20.0, "age_years": 6.0})
+    far = attach_target_regimen({"blocked": False, "final_dose_mg_per_kg_per_day": 15.0}, state)
+    assert any("recommended dose" in w.lower() for w in far["target_regimen"]["warnings"])
+    near = attach_target_regimen({"blocked": False, "final_dose_mg_per_kg_per_day": 40.0}, state)
+    assert not any("recommended dose" in w.lower() for w in near["target_regimen"]["warnings"])
+
+
+def test_tool_inputs_that_break_the_maths_come_back_as_errors_not_crashes():
+    case, state = _child(), _state(VANCO_DOSSIER)
+    _build_compute(case, state)({"drug": "vancomycin", "weight_kg": 20.0, "age_years": 6.0})
+    tool = _build_target_regimen(state)
+    for bad in ({"interval_h": 1e6}, {"interval_h": 1e300},
+                {"vd_l_per_kg": 1e-9, "vd_source": "PMID 12345678"},
+                {"vd_l_per_kg": 5.0, "vd_source": "PMID 12345678"}):
+        out = tool(bad)
+        assert "error" in out, (bad, out)
+
+
+def test_a_pediatric_volume_needs_a_pmid_or_doi():
+    case, state = _child("gentamicin"), _state(GENTA_DOSSIER)
+    _build_compute(case, state)({"drug": "gentamicin", "weight_kg": 20.0, "age_years": 6.0})
+    assert "error" in _build_target_regimen(state)({"vd_l_per_kg": 0.3, "vd_source": "trust me"})

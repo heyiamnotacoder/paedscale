@@ -1854,7 +1854,7 @@ function targetRegimenHtml(tr){
     const range = b ? ` (90% band ${fmtDose(b.p05)}–${fmtDose(b.p95)})` : "";
     return `Predicted ${name} ${fmtDose(ex[k])} ${unit}${range}`;
   }).join(" · ") + `</div>`;
-  const loud = (tr.warnings||[]).filter(w => /^(TARGET NOT MET|SAFETY STOP)|likely too LOW/.test(w));
+  const loud = (tr.warnings||[]).filter(w => /^(TARGET NOT MET|SAFETY STOP|DISCORDANT)|likely too LOW|BELOW the minimum effective|exceeds the adult reference/.test(w));
   if(loud.length) h += `<div class="pu-warn" role="alert">${loud.map(esc).join("<br>")}</div>`;
   const rest = (tr.warnings||[]).filter(w => !loud.includes(w));
   if(rest.length) h += `<ul class="tr-flags">${rest.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`;
