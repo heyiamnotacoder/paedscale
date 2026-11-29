@@ -471,7 +471,8 @@ def test_the_engines_below_effective_flag_is_an_alert_on_the_regimen_card():
                                           effective_dose_mg_per_kg_per_day=40.0))
     below = [a for a in r["alerts"] if "BELOW the minimum effective" in a]
     assert len(below) == 1 and "label-matched" in below[0] and "not this regimen" in below[0], below
-    assert not any(w.startswith("CALCULATED DOSE") for w in r["warnings"]), r["warnings"]
+    # The engine's own wording of the flag is replaced, not shown beside the restated one.
+    assert sum("BELOW the minimum effective" in w for w in r["warnings"]) == 1, r["warnings"]
 
 
 @pytest.mark.parametrize("text,expected", [
@@ -488,6 +489,9 @@ def test_the_engines_below_effective_flag_is_an_alert_on_the_regimen_card():
     ("doi:10.1093/jac/dkx123;PMID:12345678", {"doi:10.1093/jac/dkx123", "pmid:12345678"}),
     ("PMIDs: 12345678, 23456789", {"pmid:12345678", "pmid:23456789"}),
     ("PMID 12345678 and 99999999", {"pmid:12345678", "pmid:99999999"}),
+    ("PMIDs 12345678, 23456789, and 99999999", {"pmid:12345678", "pmid:23456789", "pmid:99999999"}),
+    ("PMID 19271781 and 20000 doses", {"pmid:19271781"}),
+    ("https://doi.org/10.1093%2Fjac%2Fdkx123", {"doi:10.1093/jac/dkx123"}),
 ])
 def test_citation_forms_are_normalised(text, expected):
     from engine.target_concentration import citation_ids
@@ -524,3 +528,10 @@ def test_postnatal_weeks_the_engine_could_not_use_are_an_alert():
                                           postnatal_age_weeks=20.0))
     assert r["predicted_pk"]["pma_weeks"] == 40.0
     assert any("postnatal_age_weeks" in a and "gestational_age_weeks" in a for a in r["alerts"]), r["alerts"]
+
+
+def test_postnatal_weeks_that_agree_with_the_age_raise_no_alert():
+    for age, weeks in ((0.4, 20.8), (2.0, 104.0)):
+        r = target_concentration_regimen(dict(VANCO, weight_kg=8.0, age_years=age,
+                                              postnatal_age_weeks=weeks))
+        assert not any("postnatal_age_weeks" in a for a in r["alerts"]), (age, r["alerts"])

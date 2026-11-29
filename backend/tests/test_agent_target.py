@@ -163,3 +163,13 @@ def test_every_id_in_a_volume_citation_must_have_been_retrieved():
     assert "error" in tool({"vd_l_per_kg": 0.4, "vd_source": "PMID 77777777 and PMID 19271781"})
     assert "error" in tool({"vd_l_per_kg": 0.4, "vd_source": "doi 10.1016/S0140-6736(20)99999-9"})
     assert tool({"vd_l_per_kg": 0.4, "vd_source": "10.1016/S0140-6736(20)30183-5"})["available"]
+
+
+def test_a_volume_source_with_any_unretrieved_number_is_refused():
+    case, state = _child("gentamicin"), _state(dict(GENTA_DOSSIER, citations=[
+        {"claim": "Vd", "source": "PMIDs 12345678, 23456789"}]))
+    _build_compute(case, state)({"drug": "gentamicin", "weight_kg": 20.0, "age_years": 6.0})
+    tool = _build_target_regimen(state)
+    for bad in ("PMIDs 12345678, 23456789, and 99999999", "PMID 12345678 (popPK), 99999999"):
+        assert "error" in tool({"vd_l_per_kg": 0.4, "vd_source": bad}), bad
+    assert tool({"vd_l_per_kg": 0.4, "vd_source": "Touw 2009;48:71-88, PMID 12345678"})["available"]

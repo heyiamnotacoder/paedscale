@@ -21,6 +21,7 @@ from __future__ import annotations
 import copy
 import math
 import re
+from urllib.parse import unquote
 from typing import Optional
 
 from engine.pk_engine import compute_pediatric_dose
@@ -152,12 +153,16 @@ _AGE_INPUTS = ("age_years", "pma_weeks", "gestational_age_weeks", "postnatal_age
 # pediatric vancomycin / aminoglycoside volumes sit well inside 0.1–1.5 L/kg.
 MAX_INTERVAL_H = 72.0
 VD_L_PER_KG_RANGE = (0.1, 1.5)
-# A PMID label may head a list ("PMIDs: 1, 2", "PMID 1 and 2"); a DOI runs to whitespace, a comma
-# or a semicolon, except the ";2-" inside a Wiley SICI DOI.
-_CITATION = re.compile(
-    r"\b(?:PMIDs?|PubMed)\s*[:#-]?\s*(\d{5,9}(?:\s*(?:,|;|&|and)\s*\d{5,9})*)\b"
-    r"|(?:pubmed\.ncbi\.nlm\.nih\.gov|ncbi\.nlm\.nih\.gov/pubmed)/(\d{5,9})\b"
-    r"|\b(10\.\d{4,9}/(?:[^\s,;\"'?#]|;(?=\d-))+)", re.IGNORECASE)
+TERM_GA_WEEKS = 40.0  # the engine's own assumption when gestational age is not given
+# A PMID label may head a list ("PMIDs: 1, 2, and 3"); a list item must end at punctuation, a
+# conjunction or the end, so "PMID 1 and 20000 doses" reads one PMID. A DOI runs to whitespace,
+# a comma or a semicolon, except the ";2-" inside a Wiley SICI DOI.
+_PMID_ITEM_END = r"(?=\s*(?:[,;.)\]]|&|and\b|$))"
+_PMID_LIST = (r"\b(?:PMIDs?|PubMed)\s*[:#-]?\s*(\d{5,9}\b(?:\s*(?:,\s*(?:and|&)?|;|&|and)\s*"
+              r"\d{5,9}\b" + _PMID_ITEM_END + r")*)")
+_PUBMED_URL = r"(?:pubmed\.ncbi\.nlm\.nih\.gov|ncbi\.nlm\.nih\.gov/pubmed)/(\d{5,9})\b"
+DOI_PATTERN = re.compile(r"\b(10\.\d{4,9}/(?:[^\s,;\"'?#]|;(?=\d-))+)")
+_CITATION = re.compile("|".join((_PMID_LIST, _PUBMED_URL, DOI_PATTERN.pattern)), re.IGNORECASE)
 # Floating-point slack when checking a level against a window edge.
 _EDGE = 1e-9
 
@@ -178,7 +183,7 @@ def citation_ids(text: Optional[str]) -> set[str]:
     Only the form is checked here; whether the source exists is for the caller to verify.
     """
     ids: set[str] = set()
-    for pmids, url_pmid, doi in _CITATION.findall(text or ""):
+    for pmids, url_pmid, doi in _CITATION.findall(unquote(text or "")):
         if pmids or url_pmid:
             ids.update(f"pmid:{p}" for p in re.findall(r"\d+", pmids or url_pmid))
         elif _trim_doi(doi):
@@ -520,7 +525,7 @@ def target_concentration_regimen(case: dict, target_id: Optional[str] = None, *,
         return _result(available=False, blocked=True, reason=pk.block_reason, **ids,
                        warnings=pk.warnings)
     if not pk.cl_child_l_h > 0:
-        return _result(available=False, blocked=True, **ids, reason=(
+        return _result(available=False, blocked=True, **ids, warnings=pk.warnings, reason=(
             "SAFETY STOP — predicted clearance is zero or negative; no regimen can reach a steady state. "
             "Dose by measured levels only."))
 
@@ -537,8 +542,9 @@ def target_concentration_regimen(case: dict, target_id: Optional[str] = None, *,
         add_alert(flags, f"The engine's label-matched dose (not this regimen) is "
                          f"{engine_dose:.2f} mg/kg/day, BELOW the minimum effective dose "
                          f"({effective} mg/kg/day): check the adult reference and clearance.")
-    if (case.get("postnatal_age_weeks") is not None and case.get("pma_weeks") is None
-            and case.get("gestational_age_weeks") is None):
+    weeks = case.get("postnatal_age_weeks")
+    if weeks is not None and abs(pk.pma_weeks - (TERM_GA_WEEKS + weeks)) > 2.0 and \
+            case.get("pma_weeks") is None and case.get("gestational_age_weeks") is None:
         add_alert(flags, f"Clearance was computed at PMA {pk.pma_weeks:g} weeks: the engine "
                          "uses postnatal_age_weeks only together with gestational_age_weeks, so "
                          f"the {case['postnatal_age_weeks']:g} weeks given were not used. Give "

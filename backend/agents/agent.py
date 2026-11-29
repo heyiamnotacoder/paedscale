@@ -14,6 +14,8 @@ import json
 import math
 from typing import Optional
 import os
+import re
+from urllib.parse import unquote
 
 from anthropic import Anthropic
 
@@ -21,7 +23,7 @@ import retrieval
 from engine.formulation import attach_administration
 from engine.pk_cache import CACHE as PK_CACHE
 from engine.uncertainty import dose_uncertainty_interval
-from engine.target_concentration import (TARGETS, add_alert, citation_ids,
+from engine.target_concentration import (DOI_PATTERN, TARGETS, add_alert, citation_ids,
                                          target_concentration_regimen)
 from engine.pk_engine import (
     compute_pediatric_dose,
@@ -484,8 +486,13 @@ def _target_regimen_for(state: dict, args: dict) -> dict:
         retrieved = set().union(*(citation_ids(str(c.get("source", "")) if isinstance(c, dict)
                                                else str(c))
                                   for c in dossier.get("citations") or []))
-        cited = citation_ids(opts.get("vd_source"))
-        if not cited or not cited <= retrieved:
+        source = unquote(str(opts.get("vd_source")))
+        cited = citation_ids(source)
+        # Fail closed on a number the parser did not read as a cited PMID (a list written in an
+        # unexpected form, say): it could name a source that was never retrieved.
+        stray = {n for n in re.findall(r"\b\d{5,9}\b", DOI_PATTERN.sub(" ", source))
+                 if f"pmid:{n}" not in cited}
+        if not cited or not cited <= retrieved or stray:
             return {"error": "vd_source must cite only PMIDs or DOIs from the retrieved dossier's "
                              "citations; otherwise leave vd_l_per_kg out and the adult-scaled "
                              "volume is used and flagged."}
