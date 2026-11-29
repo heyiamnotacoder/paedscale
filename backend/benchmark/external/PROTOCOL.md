@@ -464,3 +464,24 @@ This answers a two-axis review (coding standards and protocol fidelity) of the c
 7. **Departures, disclosed.**
    * While testing the screening command on 2026-11-28, one extension title was shown to an author before the passes began: cefazolin, PMID 38962872 (cardiopulmonary bypass). No other extension abstract, record or value has been read by an author.
    * While this amendment's code was being edited on 2026-11-29, the screening tool raised an error for about ten minutes (a new check in `trees.extension_drugs`, which the tool calls to route each drug); both passes paused and resumed with no record changed. The tool reads the inputs file only to route a drug to its tree and prints no engine input; the passes do not read each other's records, and the input changes in §2 do not alter what they are shown. Later edits were made in a separate working copy.
+
+### Amendment 22 — 2026-11-29, after scoring of the primary dataset; after both extension passes finished and the extension was adjudicated and frozen, before any extension prediction was made
+
+This records the extension's screening, adjudication and frozen dataset (Amendment 19 §4). Nothing in the primary analysis changes.
+
+1. **Passes.** Two blinded AI-assisted passes screened all 10 extension drugs (`extension/extraction/pass1/`, `pass2/`); both pass `check <pass> extension`. Both were interrupted several times by usage limits and resumed from their saved records; neither read the other's records. Agreement (`extension/dataset/agreement.json`): κ 0.95 over 276 abstracts both read, 3 decision and 8 value disagreements.
+2. **Adjudication** (`extension/extraction/adjudication.json`, one reason per item), applying the rules of Amendments 14 and 15 as in the primary dataset:
+   * Probenecid crossovers (cefotaxime 6275776, digoxin 1888643, adult): the usual-condition value is used (Amendment 15 §2), as pass 1 did.
+   * An abstract that names infusion as the study's own route is intravenous, not `route_unstated` (cefotaxime 28980166, fentanyl 9134513, sufentanil 2950809), as in the primary adjudication.
+   * Milrinone 16690639 is included: its model states no covariate, so its population mean clearance is the cohort's own, at an age fixed by the stated schedule (3 to 24 h, Amendment 15 §3). The other milrinone, digoxin and cefotaxime typical values that both passes excluded came from covariate models with only an enrolment range.
+   * Fentanyl 34877660: only the reference-genotype typical value is kept; a genotype subgroup is not an age group.
+   * The others settle flags or a second age group (cefotaxime 2921690, ceftriaxone 6088747 and 6280597, metronidazole 23587979).
+3. **Frozen dataset** (`extension/extraction/final/`, `extension/dataset/authors.json`). Under the protocol body a drug without a qualifying adult abstract is not scored. Four of the seven main-set drugs have none (cefazolin, ganciclovir, levofloxacin, sufentanil), and digoxin has no included pediatric study, so:
+   * the main extension set (`extension`) scores **2 drugs**: fentanyl (3 observations, all under 2 years) and milrinone (1, under 2 years);
+   * the E3 sensitivity set (`extension_all`) adds cefotaxime (6), ceftriaxone (3) and metronidazole (1): **5 drugs**, 14 observations, 13 under 2 years;
+   * the pooled set is the 15 scored primary drugs plus fentanyl and milrinone.
+   XE1, XE2, XS1, PE1 and PE2 are all descriptive (Amendment 21 §4). With two drugs the main extension result is a case series, not a test.
+4. **Departures, disclosed.**
+   * Amendment 21 was revised in place on 2026-11-29, before any extension record was read by the authors; its first paragraph says which sections changed, and the git history (commits d45bec1 and 3a24223) holds both versions.
+   * Commit 3a24223 committed by mistake a symbolic link at `external/abstracts` that pointed to the gitignored folder of abstract texts; it held a path and no text. Commit 71c4978 removed it, and `.gitignore` now ignores the abstracts paths as files too. Checking out 3a24223 deleted the local primary abstracts, which were re-fetched with `search restore` and matched their committed hashes.
+   * The adjudicator (an author, AI-assisted) read the two passes' records and the abstracts of the disputed items, and the two other milrinone abstracts named in §2, and no extension prediction.
