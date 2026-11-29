@@ -31,13 +31,17 @@ LABROO = ("literature: fentanyl metabolism by hepatic CYP3A4 (Labroo et al., Dru
 
 
 FIRST_AMENDMENT = 20
-E3_RENAL = "passes E3: eliminated predominantly unchanged in urine (fe above 0.5 of the dose)"
-E3_ENZYME = "passes E3: the non-renal route is CYP3A4, a mapped curve"
+# The operative E3 (Amendment 21 §3): its verdict and reason for each included drug.
+E3_RENAL = {"passes": True, "reason": "eliminated predominantly unchanged in urine (fe above 0.5 of the dose)"}
+E3_ENZYME = {"passes": True, "reason": "CYP3A4 is the principal non-renal route (cited literature, as the "
+                                       "label benchmark's E3 allows)"}
+E3_FAILS = {"passes": False, "reason": "fe is not above 0.5 of the dose and no CYP3A4 or UGT2B7 route is "
+                                       "named: E3 sensitivity set only"}
 
 
 def included(label, fe, quote, *, e3, enzyme=None, evidence=None, flags=(), notes="", quote_2=None):
-    """An included candidate. `quote_2` is the second label sentence a derived fe rests on.
-    `e3` is None when the drug fails the operative E3, else the reason it passes."""
+    """An included candidate. `quote_2` is the second label sentence a derived fe rests on;
+    `e3` is one of E3_RENAL, E3_ENZYME or E3_FAILS."""
     value = {"value": fe, "quote": quote, "flags": list(flags)}
     if quote_2:
         value["quote_2"] = quote_2
@@ -46,11 +50,10 @@ def included(label, fe, quote, *, e3, enzyme=None, evidence=None, flags=(), note
 
 
 def excluded(by, reason, *, label=None, quote=None, evidence=None):
+    """An excluded candidate: the criterion, the reason, and the label quote or other evidence."""
     return {"included": False, "label": label, "excluded_by": by, "reason": reason, "quote": quote,
             "evidence": evidence}
 
-
-NOT_E3 = None      # fails the operative E3: E3 sensitivity set only (Amendment 21)
 
 CANDIDATE_INPUTS = {
     "cefazolin": included("labels/cefazolin.json", 0.75,
@@ -78,7 +81,7 @@ CANDIDATE_INPUTS = {
         e3=E3_RENAL),
     "cefotaxime": included("external/extension/labels/cefotaxime.json", 0.28,
         "Approximately 20-36% of an intravenously administered dose of 14 C-cefotaxime is excreted by the kidney as unchanged cefotaxime",
-        e3=NOT_E3, notes="Non-renal fraction (desacetylation) is not CYP3A4 or UGT2B7, so it stays unattributed."),
+        e3=E3_FAILS, notes="Non-renal fraction (desacetylation) is not CYP3A4 or UGT2B7, so it stays unattributed."),
     "levofloxacin": included("external/extension/labels/levofloxacin.json", 0.87,
         "approximately 87% of an administered dose was recovered as unchanged drug in urine within 48 hours",
         e3=E3_RENAL, flags=["fe_after_oral"], notes="The label's only quantitative fe follows oral dosing."),
@@ -87,22 +90,23 @@ CANDIDATE_INPUTS = {
         quote_2="approximately 90% recovered within the first eight hours",
         e3=E3_RENAL, flags=["fe_after_oral", "fe_derived"],
         notes="The label's only quantitative fe follows oral dosing. Unchanged drug is 83% of the "
-              "urinary recovery, which is about 90% of the dose: fe = 0.83 x 0.90 (Amendment 21)."),
+              "urinary recovery, read as about 90% of the dose: fe = 0.83 x 0.90 (Amendment 21). The label "
+              "does not say whether the 90% is of the dose or of the urinary total (then fe = 0.83)."),
     "ceftriaxone": included("external/extension/labels/ceftriaxone.json", 0.50,
         "Thirty-three percent to 67% of a ceftriaxone dose was excreted in the urine as unchanged drug and the remainder was secreted in the bile",
-        e3=NOT_E3, notes="Non-renal fraction is biliary, not enzymatic, so it stays unattributed."),
+        e3=E3_FAILS, notes="Non-renal fraction is biliary, not enzymatic, so it stays unattributed."),
     "linezolid": excluded("E4", "The label states that clearance is nonlinear with dose.",
         label="external/extension/labels/linezolid.json",
         quote="A small degree of nonlinearity in clearance was observed with increasing doses of linezolid"),
     "metronidazole": included("external/extension/labels/metronidazole.json", 0.14,
         "unchanged metronidazole accounting for approximately 20% of the total",
         quote_2="The major route of elimination of metronidazole and its metabolites is via the urine (60 to 80% of the dose)",
-        e3=NOT_E3, flags=["fe_derived"],
+        e3=E3_FAILS, flags=["fe_derived"],
         notes="Unchanged drug is about 20% of urinary recovery, which is 60 to 80% of the dose "
               "(quote_2): fe = 0.20 × 0.70. Oxidation and glucuronidation are not attributed to a curve."),
 }
 
-ABOUT = ("PaedScale external validation, extension set (PROTOCOL.md Amendment 19). Engine inputs from "
+ABOUT = ("PaedScale external validation, extension set (PROTOCOL.md Amendments 19-21). Engine inputs from "
          "FDA label snapshots (paths relative to backend/benchmark/); every quote is checked by "
          "tests/test_external_extension.py. Harness only: never read by the product path.")
 
@@ -111,16 +115,17 @@ def main(amendment: int | None = None) -> None:
     """Write the inputs file. Once it exists, only a named amendment may rewrite it, and the
     file lists every amendment that wrote it."""
     assert set(CANDIDATE_INPUTS) == set(CANDIDATES)
-    amendments = [FIRST_AMENDMENT]
+    amendments = {FIRST_AMENDMENT}
     if os.path.exists(EXTENSION.inputs):
         if amendment is None:
             raise FileExistsError(f"{EXTENSION.inputs} exists: rewrite it only with --amendment N")
         with open(EXTENSION.inputs, encoding="utf-8") as f:
-            amendments = json.load(f).get("amendments") or [FIRST_AMENDMENT]
-        amendments = sorted(set(amendments) | {amendment})
+            amendments |= set(json.load(f).get("amendments") or [])
+    if amendment is not None:
+        amendments.add(amendment)
     os.makedirs(os.path.dirname(EXTENSION.inputs), exist_ok=True)
     with open(EXTENSION.inputs, "w", encoding="utf-8") as f:
-        json.dump({"_about": ABOUT, "amendments": amendments,
+        json.dump({"_about": ABOUT, "amendments": sorted(amendments),
                    "drugs": {k: CANDIDATE_INPUTS[k] for k in CANDIDATES}}, f, indent=1, ensure_ascii=False)
 
 

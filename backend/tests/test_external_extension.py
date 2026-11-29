@@ -208,7 +208,9 @@ def test_the_main_extension_analysis_keeps_drugs_that_pass_the_operative_e3():
     assert trees.extension_main_drugs() == ["cefazolin", "digoxin", "fentanyl", "ganciclovir",
                                             "levofloxacin", "milrinone", "sufentanil"]
     assert set(trees.extension_drugs()) - set(trees.extension_main_drugs()) == {"cefotaxime", "ceftriaxone", "metronidazole"}
-    assert all("e3" in inputs[d] for d in trees.extension_drugs())
+    for d in trees.extension_drugs():
+        e3 = inputs[d]["e3"]
+        assert e3["passes"] is (d in trees.extension_main_drugs()) and e3["reason"], d
 
 
 def test_tree_of_refuses_a_drug_in_neither_set():
@@ -231,20 +233,22 @@ def test_the_extension_inputs_file_is_never_rewritten_without_naming_an_amendmen
     make_extension_set.main(amendment=21)
     written = json.loads(path.read_text())
     assert written["amendments"] == [20, 21] and written["drugs"] == trees.EXTENSION.engine_inputs()
+    path.unlink()
+    make_extension_set.main(amendment=21)                 # a first write keeps the amendment too
+    assert json.loads(path.read_text())["amendments"] == [20, 21]
 
 
 def _freeze(ext, drug):
     """A frozen extension record for one drug with one excluded pediatric study."""
-    import json, os
-    os.makedirs(ext.final, exist_ok=True)
-    os.makedirs(ext.search, exist_ok=True)
-    os.makedirs(ext.dataset, exist_ok=True)
+    import json
+    from pathlib import Path
     study = {"pmid": "11", "decision": "exclude", "reason": "P1: oral", "flags": [], "observations": []}
-    json.dump({"drug": drug, "pass": "final", "pediatric": [study], "adult": []},
-              open(os.path.join(ext.final, f"{drug}.json"), "w"))
-    json.dump({"drug": drug, "pediatric": [{"pmid": "11", "year": "2001"}], "adult": []},
-              open(os.path.join(ext.search, f"{drug}.json"), "w"))
-    json.dump({"11": ["Smith J"]}, open(ext.authors, "w"))
+    files = {Path(ext.final, f"{drug}.json"): {"drug": drug, "pass": "final", "pediatric": [study], "adult": []},
+             Path(ext.search, f"{drug}.json"): {"drug": drug, "pediatric": [{"pmid": "11", "year": "2001"}], "adult": []},
+             Path(ext.authors): {"11": ["Smith J"]}}
+    for path, content in files.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(content))
 
 
 def test_the_e3_sensitivity_set_holds_every_screened_drug_and_pooling_only_the_main_set(monkeypatch, tmp_path):
@@ -289,3 +293,34 @@ def test_the_refactored_scorer_reproduces_the_committed_primary_observations():
     rows, _ = score.rows_for(score.load_dataset(trees.PRIMARY))
     committed = list(csv.DictReader(open(os.path.join(trees.PRIMARY.output, "observations.csv"), encoding="utf-8")))
     assert [score.csv_row(r) for r in rows] == committed
+
+
+def test_the_extension_set_alone_never_loads_the_primary_dataset(monkeypatch):
+    from benchmark.external import score
+    loaded = []
+    monkeypatch.setattr(score, "load_dataset", lambda tree=None: loaded.append(tree.name) or {})
+    score.datasets("extension")
+    assert loaded == ["extension"]
+
+
+def test_the_refactored_tools_rebuild_the_committed_primary_final_record(monkeypatch, tmp_path):
+    import os, shutil
+    from dataclasses import replace
+    from benchmark.external.curation import adjudicate
+    extraction = tmp_path / "extraction"
+    for p in ("pass1", "pass2"):
+        shutil.copytree(os.path.join(trees.PRIMARY.extraction, p), extraction / p)
+    shutil.copy(trees.PRIMARY.adjudication_log, extraction / "adjudication.json")
+    monkeypatch.setattr(trees, "PRIMARY", replace(trees.PRIMARY, extraction=str(extraction)))
+    assert adjudicate.main() == 0
+    committed = os.path.join(os.path.dirname(trees.PRIMARY.search), "extraction", "final")
+    assert sorted(os.listdir(extraction / "final")) == sorted(os.listdir(committed))
+    for fn in os.listdir(committed):
+        assert (extraction / "final" / fn).read_text() == open(os.path.join(committed, fn)).read(), fn
+
+
+def test_the_refactored_tools_recompute_the_committed_primary_agreement():
+    import json, os
+    from benchmark.external.curation import agreement
+    committed = json.load(open(os.path.join(trees.PRIMARY.dataset, "agreement.json"), encoding="utf-8"))
+    assert json.loads(json.dumps(agreement.main("pass1", "pass2"))) == committed

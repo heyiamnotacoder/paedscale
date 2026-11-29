@@ -285,11 +285,14 @@ def load_dataset(tree: trees.Tree | None = None) -> dict:
     return out
 
 
-ANALYSIS_SETS = ("primary", "extension", "extension_all", "pooled")
-DESCRIPTIVE = {"extension_all", "pooled"}      # Amendment 19 §5, Amendment 21: never confirmatory
+# Analysis set -> descriptive only (Amendment 19 §5, Amendment 21 §4). The first two are the
+# trees' own datasets and write to the tree's output folder; the others to output/<set>/.
+ANALYSIS_SETS = {"primary": False, "extension": False, "extension_all": True, "pooled": True}
+DESCRIPTIVE = {k for k, descriptive in ANALYSIS_SETS.items() if descriptive}
 
 
 def pool(a: dict, b: dict) -> dict:
+    """Two datasets as one; a drug in both is an error, never silently overwritten."""
     clash = set(a) & set(b)
     if clash:
         raise ValueError(f"drugs in both datasets: {sorted(clash)}")
@@ -298,12 +301,16 @@ def pool(a: dict, b: dict) -> dict:
 
 def datasets(name: str) -> dict:
     """The drugs of one analysis set (see the module docstring)."""
+    if name not in ANALYSIS_SETS:
+        raise SystemExit(f"unknown analysis set {name!r}: one of {', '.join(ANALYSIS_SETS)}")
     if name == "primary":
         return load_dataset(trees.PRIMARY)
     extension = load_dataset(trees.EXTENSION)
-    main = {k: v for k, v in extension.items() if k in trees.extension_main_drugs()}
-    return {"extension": main, "extension_all": extension,
-            "pooled": pool(load_dataset(trees.PRIMARY), main)}[name]
+    if name == "extension_all":
+        return extension
+    main_drugs = set(trees.extension_main_drugs())
+    main = {k: v for k, v in extension.items() if k in main_drugs}
+    return main if name == "extension" else pool(load_dataset(trees.PRIMARY), main)
 
 
 def output_dir(name: str) -> str:
@@ -458,12 +465,9 @@ def csv_row(r: dict) -> dict:
 def main(n_boot: int = 10000, out: str | None = None, dataset: str = "primary") -> dict:
     import csv
     from benchmark.run import provenance
-    if dataset not in ANALYSIS_SETS:
-        raise SystemExit(f"unknown analysis set {dataset!r}: one of {', '.join(ANALYSIS_SETS)}")
     ds = datasets(dataset)
     out = out or output_dir(dataset)
     res, rows = analyze(ds, n_boot, descriptive=dataset in DESCRIPTIVE)
-    res["analysis_set"] = dataset
     res["provenance"] = provenance(n_boot)
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, "results.json"), "w", encoding="utf-8") as f:

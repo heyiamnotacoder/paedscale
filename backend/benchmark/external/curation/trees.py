@@ -60,7 +60,9 @@ def by_name(name: str) -> Tree:
     return {"primary": PRIMARY, "extension": EXTENSION}[name]
 
 
-CURVE_SOURCE_DRUGS = {"morphine"}          # UGT2B7 curve source (Anand 2008): never screened
+# Curve-source drugs never screened. Midazolam, the CYP3A4 curve source, is not in this set
+# because the label benchmark already excludes it (its E1), so it is never an included drug.
+CURVE_SOURCE_DRUGS = {"morphine"}          # UGT2B7 curve source (Anand 2008)
 
 
 def primary_drugs() -> list[str]:
@@ -81,7 +83,7 @@ def extension_drugs() -> list[str]:
 def extension_main_drugs() -> list[str]:
     """The extension drugs of the main analysis: those passing the operative E3 (Amendment 21)."""
     inputs = EXTENSION.engine_inputs()
-    return [k for k in extension_drugs() if inputs[k]["e3"]]
+    return [k for k in extension_drugs() if inputs[k]["e3"]["passes"]]
 
 
 def tree_of(drug: str) -> Tree:

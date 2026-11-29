@@ -1,5 +1,5 @@
 {
- "_about": "PaedScale external validation, extension set (PROTOCOL.md Amendment 19). Engine inputs from FDA label snapshots (paths relative to backend/benchmark/); every quote is checked by tests/test_external_extension.py. Harness only: never read by the product path.",
+ "_about": "PaedScale external validation, extension set (PROTOCOL.md Amendments 19-21). Engine inputs from FDA label snapshots (paths relative to backend/benchmark/); every quote is checked by tests/test_external_extension.py. Harness only: never read by the product path.",
  "amendments": [
   20,
   21
@@ -15,7 +15,10 @@
    },
    "nonrenal_enzyme": null,
    "enzyme_evidence": null,
-   "e3": "passes E3: eliminated predominantly unchanged in urine (fe above 0.5 of the dose)",
+   "e3": {
+    "passes": true,
+    "reason": "eliminated predominantly unchanged in urine (fe above 0.5 of the dose)"
+   },
    "notes": "Label: 'excreted unchanged in the urine'. Longest collection (24 h), range midpoint."
   },
   "digoxin": {
@@ -28,7 +31,10 @@
    },
    "nonrenal_enzyme": null,
    "enzyme_evidence": null,
-   "e3": "passes E3: eliminated predominantly unchanged in urine (fe above 0.5 of the dose)",
+   "e3": {
+    "passes": true,
+    "reason": "eliminated predominantly unchanged in urine (fe above 0.5 of the dose)"
+   },
    "notes": "Non-renal fraction: label says metabolism is not CYP-dependent, so it stays unattributed."
   },
   "fentanyl": {
@@ -45,7 +51,10 @@
    },
    "nonrenal_enzyme": "cyp3a4",
    "enzyme_evidence": "literature: fentanyl metabolism by hepatic CYP3A4 (Labroo et al., Drug Metab Dispos 1997;25:1072-80, PMID 9311623)",
-   "e3": "passes E3: the non-renal route is CYP3A4, a mapped curve",
+   "e3": {
+    "passes": true,
+    "reason": "CYP3A4 is the principal non-renal route (cited literature, as the label benchmark's E3 allows)"
+   },
    "notes": "Unchanged drug is under 10% of the urinary recovery, which is 75% of the dose: fe is under 0.075 and is scored at the midpoint of [0, 0.075] (Amendment 21)."
   },
   "alfentanil": {
@@ -68,7 +77,10 @@
    },
    "nonrenal_enzyme": "cyp3a4",
    "enzyme_evidence": "literature: CYP3A4 N-dealkylation of fentanyl and sufentanil (Tateishi et al., Anesth Analg 1996;82:167-72, PMID 8712396)",
-   "e3": "passes E3: the non-renal route is CYP3A4, a mapped curve",
+   "e3": {
+    "passes": true,
+    "reason": "CYP3A4 is the principal non-renal route (cited literature, as the label benchmark's E3 allows)"
+   },
    "notes": "The label does not say the unchanged 2% is recovered in urine (Amendment 21)."
   },
   "ganciclovir": {
@@ -81,7 +93,10 @@
    },
    "nonrenal_enzyme": null,
    "enzyme_evidence": null,
-   "e3": "passes E3: eliminated predominantly unchanged in urine (fe above 0.5 of the dose)",
+   "e3": {
+    "passes": true,
+    "reason": "eliminated predominantly unchanged in urine (fe above 0.5 of the dose)"
+   },
    "notes": ""
   },
   "cefotaxime": {
@@ -94,7 +109,10 @@
    },
    "nonrenal_enzyme": null,
    "enzyme_evidence": null,
-   "e3": null,
+   "e3": {
+    "passes": false,
+    "reason": "fe is not above 0.5 of the dose and no CYP3A4 or UGT2B7 route is named: E3 sensitivity set only"
+   },
    "notes": "Non-renal fraction (desacetylation) is not CYP3A4 or UGT2B7, so it stays unattributed."
   },
   "levofloxacin": {
@@ -109,7 +127,10 @@
    },
    "nonrenal_enzyme": null,
    "enzyme_evidence": null,
-   "e3": "passes E3: eliminated predominantly unchanged in urine (fe above 0.5 of the dose)",
+   "e3": {
+    "passes": true,
+    "reason": "eliminated predominantly unchanged in urine (fe above 0.5 of the dose)"
+   },
    "notes": "The label's only quantitative fe follows oral dosing."
   },
   "milrinone": {
@@ -126,8 +147,11 @@
    },
    "nonrenal_enzyme": null,
    "enzyme_evidence": null,
-   "e3": "passes E3: eliminated predominantly unchanged in urine (fe above 0.5 of the dose)",
-   "notes": "The label's only quantitative fe follows oral dosing. Unchanged drug is 83% of the urinary recovery, which is about 90% of the dose: fe = 0.83 x 0.90 (Amendment 21)."
+   "e3": {
+    "passes": true,
+    "reason": "eliminated predominantly unchanged in urine (fe above 0.5 of the dose)"
+   },
+   "notes": "The label's only quantitative fe follows oral dosing. Unchanged drug is 83% of the urinary recovery, read as about 90% of the dose: fe = 0.83 x 0.90 (Amendment 21). The label does not say whether the 90% is of the dose or of the urinary total (then fe = 0.83)."
   },
   "ceftriaxone": {
    "included": true,
@@ -139,7 +163,10 @@
    },
    "nonrenal_enzyme": null,
    "enzyme_evidence": null,
-   "e3": null,
+   "e3": {
+    "passes": false,
+    "reason": "fe is not above 0.5 of the dose and no CYP3A4 or UGT2B7 route is named: E3 sensitivity set only"
+   },
    "notes": "Non-renal fraction is biliary, not enzymatic, so it stays unattributed."
   },
   "linezolid": {
@@ -163,7 +190,10 @@
    },
    "nonrenal_enzyme": null,
    "enzyme_evidence": null,
-   "e3": null,
+   "e3": {
+    "passes": false,
+    "reason": "fe is not above 0.5 of the dose and no CYP3A4 or UGT2B7 route is named: E3 sensitivity set only"
+   },
    "notes": "Unchanged drug is about 20% of urinary recovery, which is 60 to 80% of the dose (quote_2): fe = 0.20 × 0.70. Oxidation and glucuronidation are not attributed to a curve."
   }
  }

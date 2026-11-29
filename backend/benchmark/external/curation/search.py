@@ -29,7 +29,6 @@ EXTERNAL = os.path.dirname(HERE)
 SEARCH_DIR = trees.PRIMARY.search
 ABSTRACT_DIR = trees.PRIMARY.abstracts
 
-CURVE_SOURCE_DRUGS = trees.CURVE_SOURCE_DRUGS
 SEARCH_TERM = {"piperacillin_tazobactam": "piperacillin[tiab]",
                "penicillin_g": '(benzylpenicillin[tiab] OR "penicillin G"[tiab])',
                "acyclovir": "(acyclovir[tiab] OR aciclovir[tiab])",              # Amendment 2
