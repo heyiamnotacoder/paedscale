@@ -207,9 +207,15 @@ def assess_renal_function(
             )
         if age_y < KDIGO_MIN_AGE_YEARS:
             notes.append(
-                "Under 2 y the comparison is with Rhodin's measured-GFR scale, on which bedside "
-                "Schwartz reads about 12% low, so a normal infant can show ~0.9x: conservative."
+                "Under 2 y the comparison is with Rhodin's measured-GFR scale, which bedside "
+                "Schwartz was not calibrated against; a normal infant can read slightly below "
+                "1x, which errs towards a lower dose."
             )
+        notes.append(
+            "Schwartz 2009 was derived in children with CKD (measured GFR mostly 15-75) using "
+            "enzymatic, IDMS-traceable creatinine; Jaffe creatinine and GFR near or above "
+            "normal are less reliable."
+        )
 
     egfr = k * h / scr
     bsa = mosteller_bsa_m2(h, wt)
@@ -220,11 +226,6 @@ def assess_renal_function(
     else:
         raw, basis = ratio, "GFR / expected for weight and age (Rhodin 2009)"
     frac = max(OF_FLOOR, min(1.0, raw))
-    notes.append(
-        "Schwartz 2009 was derived in children with CKD (measured GFR mostly 15-75) using "
-        "enzymatic, IDMS-traceable creatinine; Jaffe creatinine and GFR near or above normal "
-        "are less reliable."
-    )
     if age_y >= KDIGO_MIN_AGE_YEARS and egfr >= ARC_EGFR:
         notes.append(
             f"eGFR ~{egfr:.0f} mL/min/1.73m^2 (>= {ARC_EGFR:.0f}): possible AUGMENTED renal "

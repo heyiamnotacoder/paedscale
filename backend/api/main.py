@@ -286,7 +286,7 @@ def pk(case: Case):
     # Unusable ages are the caller's fault (400); anything the engine raises after this is a bug.
     ages = resolve_ages(case.age_years, case.pma_weeks, case.gestational_age_weeks,
                         postnatal_weeks_from_case(case.model_dump()))
-    if ages.pma_weeks is None or (ages.problem and case.pma_weeks is None):
+    if ages.problem:
         raise HTTPException(400, f"Cannot resolve postmenstrual age: {ages.problem}.")
     r = compute_pediatric_dose(
         drug=case.drug, weight_kg=case.weight_kg,

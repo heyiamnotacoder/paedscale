@@ -155,18 +155,24 @@ INFANT_HI_GATE = (
 )
 
 
-def _young_infant(case: dict) -> bool:
-    """Under 26 weeks postnatal, or under 66 weeks PMA (26 weeks corrected age).
+def _lab_scoring_block(case: dict) -> Optional[tuple[str, str]]:
+    """Why Child-Pugh must not be scored from labs, as (flag, gate message), else None.
 
-    Unusable or missing ages count as young: refuse to score rather than fail open.
+    Blocks under 26 weeks postnatal or under 66 weeks PMA (26 weeks corrected age), and
+    whenever the ages are missing, unusable or inconsistent: refuse rather than fail open.
     """
     ages = resolve_ages(case.get("age_years"), case.get("pma_weeks"),
                         case.get("gestational_age_weeks"), postnatal_weeks_from_case(case))
-    if ages.pma_weeks is None:
-        return True
-    if ages.postnatal_age_weeks is not None and ages.postnatal_age_weeks < INFANT_LAB_SCORING_MIN_WEEKS:
-        return True
-    return ages.pma_weeks < INFANT_LAB_SCORING_MIN_PMA_WEEKS
+    if ages.problem:
+        return (f"Child-Pugh labs NOT scored: the child's ages cannot be used ({ages.problem}). "
+                "Check the ages, or enter a Child-Pugh class.",
+                f"Hepatic-impairment case with unusable ages ({ages.problem}): correct the "
+                "ages or enter a Child-Pugh class (A/B/C).")
+    pna = ages.postnatal_age_weeks
+    if (pna is not None and pna < INFANT_LAB_SCORING_MIN_WEEKS) or (
+            ages.pma_weeks < INFANT_LAB_SCORING_MIN_PMA_WEEKS):
+        return INFANT_CHILD_PUGH_FLAG, INFANT_HI_GATE
+    return None
 
 
 def resolve_child_pugh(case: dict) -> dict[str, Any]:
@@ -174,7 +180,8 @@ def resolve_child_pugh(case: dict) -> dict[str, Any]:
     From a case dict, resolve Child-Pugh class.
 
     Priority:
-      0. Infant under 6 months (corrected): labs are NOT scored (child_pugh_calc_skipped)
+      0. Infant under 6 months (corrected), or unusable ages: labs are NOT scored
+         (child_pugh_calc_skipped says why)
       1. If all calc labs present → compute (source=calculated), may override blank class
       2. Else if child_pugh A/B/C entered → source=entered
       3. Else no class
@@ -190,8 +197,9 @@ def resolve_child_pugh(case: dict) -> dict[str, Any]:
         case.get("encephalopathy")
     )
 
-    if has_labs and _young_infant(case):
-        out["child_pugh_calc_skipped"] = INFANT_CHILD_PUGH_FLAG
+    block = _lab_scoring_block(case) if has_labs else None
+    if block:
+        out["child_pugh_calc_skipped"] = block[0]
     elif has_labs and has_signs:
         try:
             r = compute_child_pugh(
@@ -291,8 +299,9 @@ def hi_gate_error(case: dict) -> Optional[str]:
         return None
     if _has_entered_class(case):
         return None
-    if _young_infant(case):
-        return INFANT_HI_GATE
+    block = _lab_scoring_block(case)
+    if block:
+        return block[1]
     if _has_complete_labs(case):
         return None
     return HI_GATE_INCOMPLETE

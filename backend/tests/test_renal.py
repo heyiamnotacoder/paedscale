@@ -337,12 +337,49 @@ def test_age_and_postnatal_age_that_disagree_abstain():
     assert r.status == "abstained" and any("inconsistent" in n for n in r.notes)
 
 
-def test_dose_warns_when_explicit_pma_disagrees_with_other_ages():
+def test_dose_refuses_when_explicit_pma_disagrees_with_other_ages():
+    # A 10-week-old entered with PMA 80 would be dosed as a much older baby: refuse, don't warn.
+    import pytest
     from engine.pk_engine import compute_pediatric_dose
-    r = compute_pediatric_dose(drug="x", weight_kg=3, cl_adult_l_h=4.2, vd_adult_l=49,
-                               fm={"renal_gfr": 0.9}, pma_weeks=10, postnatal_age_weeks=20,
-                               adult_dose_mg_per_day=2000)
-    assert any("inconsistent" in w for w in r.warnings)
+    with pytest.raises(ValueError, match="inconsistent"):
+        compute_pediatric_dose(drug="x", weight_kg=5, cl_adult_l_h=4.2, vd_adult_l=49,
+                               fm={"renal_gfr": 0.9}, age_years=0.2, pma_weeks=80,
+                               postnatal_age_weeks=40, adult_dose_mg_per_day=2000)
+
+
+def test_pk_endpoint_refuses_an_explicit_pma_that_disagrees_with_the_ages():
+    from fastapi.testclient import TestClient
+    from api.main import app
+
+    res = TestClient(app).post("/pk", json={"drug": "vancomycin", "age_years": 0.2,
+                                            "weight_kg": 5, "postnatal_age_weeks": 40,
+                                            "pma_weeks": 80})
+    assert res.status_code == 400 and "inconsistent" in res.json()["detail"]
+
+
+def test_ckd_derivation_note_is_only_on_the_bedside_schwartz_estimate():
+    neonate = assess_renal_function(weight_kg=3.8, height_cm=52, serum_creatinine_mg_dl=0.35,
+                                    gestational_age_weeks=39, postnatal_age_weeks=2)
+    child = assess_renal_function(weight_kg=20, height_cm=120, serum_creatinine_mg_dl=1.5,
+                                  age_years=6)
+    assert not any("children with CKD" in n for n in neonate.notes)
+    assert any("children with CKD" in n for n in child.notes)
+
+
+def test_infant_calibration_note_states_no_unsourced_number():
+    r = assess_renal_function(weight_kg=8, height_cm=70, serum_creatinine_mg_dl=0.3,
+                              age_years=1.5)
+    note = next(n for n in r.notes if "Rhodin" in n and "scale" in n)
+    assert "12%" not in note and "0.9x" not in note
+
+
+def test_supplied_renal_fraction_does_not_skip_the_creatinine_safety_stop():
+    from agents.agent import _normalize_case
+    c = _normalize_case({"drug": "vancomycin", "age_years": 6, "weight_kg": 20,
+                         "height_cm": 120, "serum_creatinine_mg_dl": 44,
+                         "renal_function_fraction": 0.8})
+    assert c["renal_assessment"]["safety_stop"] is True
+    assert c["renal_function_fraction"] == 0.8
 
 
 def test_assumed_term_warning_is_always_surfaced():

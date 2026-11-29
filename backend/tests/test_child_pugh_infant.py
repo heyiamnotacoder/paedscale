@@ -96,11 +96,21 @@ def test_flag_wording_when_a_class_was_entered():
 
 
 
-def test_unusable_ages_refuse_to_score_rather_than_fail_open():
-    for ages in (dict(age_years=0.1, gestational_age_weeks=19),
-                 dict(age_years=0.3, postnatal_age_weeks="")):
+def test_unusable_or_conflicting_ages_refuse_to_score_rather_than_fail_open():
+    # Older children, so only the age check (not the under-6-months rule) can stop the score.
+    for ages in (dict(age_years=3, gestational_age_weeks=19),
+                 dict(age_years=3, postnatal_age_weeks=-2),
+                 dict(age_years=0.2, postnatal_age_weeks=40),
+                 dict(age_years=3, pma_weeks=80, postnatal_age_weeks=40)):
         patch = resolve_child_pugh(_case(**ages, **NEWBORN_LABS))
         assert "child_pugh" not in patch, ages
+        assert "age" in patch["child_pugh_calc_skipped"].lower(), ages
+        assert patch["child_pugh_calc_skipped"] != INFANT_CHILD_PUGH_FLAG, ages
+
+
+def test_gate_names_the_age_problem_not_the_newborn_rule():
+    msg = hi_gate_error(_case(age_years=3, gestational_age_weeks=19, **NEWBORN_LABS))
+    assert msg and "gestational age" in msg and "newborn" not in msg
 
 
 def test_flag_does_not_overstate_the_infant_inr():

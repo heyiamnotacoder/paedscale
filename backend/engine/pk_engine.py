@@ -96,22 +96,17 @@ def _resolve_pma_weeks(
 
     A child < 2 yr with no gestational age is assumed term and the warning is ALWAYS returned
     (CLAUDE.md: assume term AND surface it). Raises ValueError (with the reason) when no
-    usable PMA can be formed, or when the ages disagree and no explicit PMA settles it.
-    An explicit pma_weeks is authoritative: a disagreement then only adds a warning.
+    usable PMA can be formed or the ages disagree, even with an explicit pma_weeks: a PMA
+    that is too high for the child's real age would over-dose.
     """
     ages = resolve_ages(age_years, pma_weeks, gestational_age_weeks, postnatal_age_weeks)
-    if ages.pma_weeks is None or (ages.problem and pma_weeks is None):
+    if ages.problem:
         raise ValueError(f"Cannot resolve postmenstrual age: {ages.problem}.")
     warnings: list[str] = []
     if ages.assumed_term:
         warnings.append(
             "PMA not supplied for a child < 2 yr — assumed TERM gestation (40 wk). "
             "For a preterm infant this understates immaturity and OVER-estimates the dose."
-        )
-    if ages.problem:
-        warnings.append(
-            f"AGE INPUTS: {ages.problem}. The dose used the explicit postmenstrual age "
-            f"{ages.pma_weeks:g} wk; check the ages before using this dose."
         )
     return ages.pma_weeks, warnings
 

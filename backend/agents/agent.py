@@ -622,11 +622,12 @@ def _normalize_case(case: dict) -> dict:
         pna = postnatal_weeks_from_case(c)
         if pna is not None:
             c["postnatal_age_weeks"] = pna
+    # Always assessed, so a supplied fraction cannot bypass the creatinine safety stop.
+    renal = renal_assessment_for_case(c)
+    if renal is not None:
+        c["renal_assessment"] = asdict(renal)
+        c["estimated_gfr_ml_min_1_73m2"] = renal.egfr_ml_min_1_73m2
     if "renal_function_fraction" not in c:
-        renal = renal_assessment_for_case(c)
-        if renal is not None:
-            c["renal_assessment"] = asdict(renal)
-            c["estimated_gfr_ml_min_1_73m2"] = renal.egfr_ml_min_1_73m2
         c["renal_function_fraction"] = renal.renal_function_fraction if renal else 1.0
     if "hepatic_function_fraction" not in c:
         c["hepatic_function_fraction"] = 1.0  # drug-specific; note instead of flat modifier

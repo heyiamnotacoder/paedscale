@@ -37,8 +37,9 @@ def non_negative(x) -> Optional[float]:
     return v if math.isfinite(v) and v >= 0 else None
 
 
-def postnatal_weeks_from_case(case: dict) -> Optional[float]:
-    """postnatal_age_weeks, else postnatal_age_days / 7 (raw; validated by resolve_ages)."""
+def postnatal_weeks_from_case(case: dict) -> object:
+    """postnatal_age_weeks, else postnatal_age_days / 7. Raw: may be a non-number, which
+    resolve_ages then reports, so callers must pass the result through resolve_ages."""
     if case.get("postnatal_age_weeks") not in (None, ""):
         return case["postnatal_age_weeks"]
     days = case.get("postnatal_age_days")
