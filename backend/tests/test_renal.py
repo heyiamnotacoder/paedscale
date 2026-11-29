@@ -486,8 +486,8 @@ def test_supplied_fraction_is_not_credited_to_the_labs_but_the_labs_are_shown():
         c = _normalize_case({"drug": "vancomycin", "age_years": 6, "weight_kg": 20,
                              "height_cm": 120, "serum_creatinine_mg_dl": scr,
                              "renal_impairment": True, "renal_function_fraction": supplied})
-        assert c["renal_function_fraction"] == supplied
-        flags = " ".join(_organ_function_flags(c, supplied))
+        assert abs(c["renal_function_fraction"] - min(supplied, float(labs_say[:-1]))) < 0.01
+        flags = " ".join(_organ_function_flags(c, c["renal_function_fraction"]))
         assert "supplied" in flags and labs_say in flags, flags
         assert "were not provided" not in flags
 
@@ -526,3 +526,32 @@ def test_a_null_supplied_fraction_falls_back_to_the_labs():
                          "height_cm": 120, "serum_creatinine_mg_dl": 2.0,
                          "renal_impairment": True, "renal_function_fraction": None})
     assert 0.2 < c["renal_function_fraction"] < 0.3
+
+
+def _supplied(scr, frac):
+    from agents.agent import _normalize_case
+    return _normalize_case({"drug": "vancomycin", "age_years": 6, "weight_kg": 20,
+                            "height_cm": 120, "serum_creatinine_mg_dl": scr,
+                            "renal_impairment": True, "renal_function_fraction": frac})
+
+
+def test_edge_case_flag_does_not_call_a_supplied_fraction_normal_for_age():
+    from engine.edge_cases import assess_edge_cases
+    severe = " ".join(assess_edge_cases(_supplied(3.0, 1.0))["flags"])
+    assert "normal for age" not in severe and "modifier applied" in severe
+    normal = " ".join(assess_edge_cases(_supplied(0.5, 1.0))["flags"])
+    assert "supplied with the case was used" in normal
+
+
+def test_an_abstained_lab_estimate_is_not_shown_as_a_value():
+    from agents.agent import _organ_function_flags
+    flags = " ".join(_organ_function_flags(_supplied(0.05, 1.0), 1.0))
+    assert "1.00x (abstained)" not in flags and "abstained" in flags
+
+
+def test_a_non_numeric_supplied_fraction_falls_back_to_the_labs():
+    from agents.agent import _organ_function_flags
+    for bad in ("", "abc", -1):
+        c = _supplied(3.0, bad)
+        assert abs(c["renal_function_fraction"] - 0.18) < 0.01, bad
+        _organ_function_flags(c, None)

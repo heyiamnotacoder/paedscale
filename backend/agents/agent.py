@@ -23,7 +23,7 @@ from engine.formulation import attach_administration
 from engine.pk_cache import CACHE as PK_CACHE
 from engine.uncertainty import dose_uncertainty_interval
 from engine.pk_engine import compute_pediatric_dose, result_to_dict
-from engine.ages import age_refusal, postnatal_weeks_from_case, resolve_case_ages
+from engine.ages import age_refusal, non_negative, postnatal_weeks_from_case, resolve_case_ages
 from engine.renal import renal_assessment_for_case, renal_reduction_applied
 from skills import load_skill, list_skills
 
@@ -622,16 +622,21 @@ def _normalize_case(case: dict) -> dict:
         pna = postnatal_weeks_from_case(c)
         if pna is not None:
             c["postnatal_age_weeks"] = pna
-    # Always assessed, so a supplied fraction cannot bypass the creatinine safety stop; a
-    # supplied fraction is used for the dose but flagged as supplied, beside what the labs say.
+    # Always assessed, so a supplied fraction cannot bypass the creatinine safety stop. A
+    # usable supplied fraction is flagged as supplied beside the labs; when the creatinine
+    # estimate is lower, the lower one is used (conservative starting dose).
     renal = renal_assessment_for_case(c)
     if renal is not None:
         c["renal_assessment"] = asdict(renal)
         c["estimated_gfr_ml_min_1_73m2"] = renal.egfr_ml_min_1_73m2
-    if c.get("renal_function_fraction") is not None:
-        c["renal_function_fraction_supplied"] = True
+    supplied = non_negative(c.pop("renal_function_fraction", None))
+    lab_frac = renal.renal_function_fraction if renal else 1.0
+    if supplied:
+        c["renal_function_fraction_supplied"] = supplied
+        estimated = renal is not None and renal.status == "estimated"
+        c["renal_function_fraction"] = min(supplied, lab_frac) if estimated else supplied
     else:
-        c["renal_function_fraction"] = renal.renal_function_fraction if renal else 1.0
+        c["renal_function_fraction"] = lab_frac
     if "hepatic_function_fraction" not in c:
         c["hepatic_function_fraction"] = 1.0  # drug-specific; note instead of flat modifier
     # Child-Pugh: calculate from labs when present, else keep entered A/B/C
@@ -675,14 +680,8 @@ def _organ_function_flags(case: dict, applied_renal_frac: float | None = None) -
     supplied = case.get("renal_function_fraction_supplied")
     if renal and (renal.get("safety_stop") or not supplied):
         flags.append(_renal_flag(renal, applied_renal_frac))
-    elif supplied and (renal or renal_reduction_applied(case.get("renal_function_fraction"))):
-        frac = applied_renal_frac if applied_renal_frac is not None else case["renal_function_fraction"]
-        labs = (f" The creatinine estimate gives {renal['renal_function_fraction']:.2f}x "
-                f"({renal['status']}); check which is right.") if renal else ""
-        flags.append(
-            f"RENAL function: renal clearance scaled to {float(frac):.2f}x (fraction supplied "
-            f"with the case, not estimated from labs).{labs} Reassess interval and TDM."
-        )
+    elif supplied and (renal or renal_reduction_applied(supplied)):
+        flags.append(_supplied_renal_flag(case, supplied, renal, applied_renal_frac))
     elif case.get("renal_impairment"):
         flags.append(
             "RENAL impairment flagged but serum creatinine and/or height were not provided — "
@@ -721,6 +720,32 @@ def _organ_function_flags(case: dict, applied_renal_frac: float | None = None) -
     return flags
 
 
+def _supplied_renal_flag(case: dict, supplied: float, renal: dict | None,
+                         applied_renal_frac: float | None) -> str:
+    """RENAL flag when the case supplied its own renal fraction, set beside the labs."""
+    frac = applied_renal_frac if applied_renal_frac is not None else case["renal_function_fraction"]
+    head = f"RENAL function: renal clearance scaled to {float(frac):.2f}x"
+    tail = " Reassess interval and TDM."
+    if not renal:
+        return f"{head} (fraction supplied with the case, not estimated from labs).{tail}"
+    notes = " ".join(renal.get("notes") or [])
+    if renal.get("status") != "estimated":
+        return (f"{head} (fraction supplied with the case). The creatinine estimate abstained: "
+                f"{notes}{tail}")
+    lab = renal["renal_function_fraction"]
+    egfr = f"eGFR ~{renal['egfr_ml_min_1_73m2']:.0f} mL/min/1.73m^2 by {renal['equation']}"
+    if lab < supplied - 0.05:
+        why = (f"the creatinine estimate, {lab:.2f}x ({egfr}), is lower than the fraction "
+               f"supplied with the case, {supplied:.2f}x, so the lower was used (conservative "
+               "starting dose); check which is right.")
+    elif lab > supplied + 0.05:
+        why = (f"fraction supplied with the case; the creatinine estimate gives {lab:.2f}x "
+               f"({egfr}); check which is right.")
+    else:
+        why = f"fraction supplied with the case; the creatinine estimate agrees ({egfr})."
+    return f"{head}: {why} {notes}{tail}".replace("  ", " ")
+
+
 def _renal_flag(renal: dict, applied_renal_frac: float | None = None) -> str:
     """One deterministic RENAL flag from the engine's RenalAssessment (as a dict)."""
     notes = " ".join(renal.get("notes") or [])
@@ -752,7 +777,7 @@ def _apply_organ_function_flags(
 def run_case(case: dict, on_step=None, max_turns: int = 12) -> dict:
     """Run one dosing case end-to-end."""
     case = _normalize_case(case)
-    from engine.child_pugh import hi_gate_error, resolve_calculator_mode
+    from engine.child_pugh import hi_gate_error
 
     mode = case["calculator_mode"]  # resolved by _normalize_case
     gate = hi_gate_error(case)

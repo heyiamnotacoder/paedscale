@@ -17,6 +17,7 @@ GA_TOLERANCE_WEEKS = 2.0          # PMA - postnatal age may differ from the ente
 AGE_AGREEMENT_WEEKS = 4.0         # age_years vs postnatal_age_weeks: absolute tolerance ...
 AGE_AGREEMENT_FRACTION = 0.25     # ... or this share of the larger value, whichever is wider
 UNDER_TWO_WEEKS = 104.0
+NEONATAL_PERIOD_WEEKS = 4.0       # "age 0 y" with a PMA must still be a neonate
 
 
 @dataclass
@@ -91,10 +92,10 @@ def resolve_ages(age_years, pma_weeks, gestational_age_weeks, postnatal_age_week
         pna = age_weeks
     if pna is None and pma is not None and ga is not None:
         pna = pma - ga
-    if neonate_with_pma and pna is not None and pna > AGE_AGREEMENT_WEEKS:
+    if neonate_with_pma and pna is not None and pna > NEONATAL_PERIOD_WEEKS:
         problems.append(f"ages are inconsistent: age 0 y (neonate) but postmenstrual {pma:g} wk "
                         f"minus gestational {ga:g} wk is {pna:g} wk")
-    elif neonate_with_pma and pna is None and pma > MAX_GA_WEEKS + AGE_AGREEMENT_WEEKS:
+    elif neonate_with_pma and pna is None and pma > MAX_GA_WEEKS + NEONATAL_PERIOD_WEEKS:
         problems.append(f"ages are inconsistent: age 0 y (neonate) but postmenstrual "
                         f"age {pma:g} wk")
 
