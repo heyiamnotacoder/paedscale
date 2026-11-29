@@ -38,7 +38,7 @@ def test_every_engine_input_quote_is_verbatim_in_its_label_snapshot():
 def test_fe_and_enzyme_map_onto_the_engine_curves():
     from benchmark.methods import pathway_fractions
     inputs = trees.EXTENSION.engine_inputs()
-    assert pathway_fractions(inputs["fentanyl"]) == {"renal_gfr": 0.05, "cyp3a4": 0.95}
+    assert pathway_fractions(inputs["fentanyl"]) == {"renal_gfr": 0.0375, "cyp3a4": 0.9625}
     assert pathway_fractions(inputs["ceftriaxone"]) == {"renal_gfr": 0.5}     # biliary: unattributed
     for d in inputs.values():
         if d["included"]:
@@ -183,3 +183,109 @@ def test_the_extension_is_scored_with_its_own_inputs_and_pooled_with_the_primary
     assert len(pooled) == 21 and pooled["cefazolin"] == ds["cefazolin"]
     assert score.output_dir("extension") == ext.output
     assert score.output_dir("pooled").endswith("external/output/pooled")
+
+
+# ---------------------------------------------------------------- Amendment 21
+
+def test_fe_is_a_fraction_of_the_dose_not_of_urinary_recovery():
+    inputs = trees.EXTENSION.engine_inputs()
+    milrinone, fentanyl = inputs["milrinone"]["fe"], inputs["fentanyl"]["fe"]
+    assert milrinone["value"] == 0.75 and set(milrinone["flags"]) == {"fe_after_oral", "fe_derived"}
+    assert "approximately 90% recovered within the first eight hours" in milrinone["quote_2"]
+    assert fentanyl["value"] == 0.0375 and set(fentanyl["flags"]) == {"fe_upper_bound", "fe_derived"}
+    assert "approximately 75% of an intravenous dose in urine" in fentanyl["quote_2"]
+    assert "fe_route_unstated" in inputs["sufentanil"]["fe"]["flags"]
+
+
+def test_the_alfentanil_exclusion_records_the_label_query_that_found_nothing():
+    alfentanil = trees.EXTENSION.engine_inputs()["alfentanil"]
+    assert 'openfda.generic_name:"alfentanil"' in alfentanil["evidence"]
+    assert alfentanil["quote"] is None
+
+
+def test_the_main_extension_analysis_keeps_drugs_that_pass_the_operative_e3():
+    inputs = trees.EXTENSION.engine_inputs()
+    assert trees.extension_main_drugs() == ["cefazolin", "digoxin", "fentanyl", "ganciclovir",
+                                            "levofloxacin", "milrinone", "sufentanil"]
+    assert set(trees.extension_drugs()) - set(trees.extension_main_drugs()) == {"cefotaxime", "ceftriaxone", "metronidazole"}
+    assert all("e3" in inputs[d] for d in trees.extension_drugs())
+
+
+def test_tree_of_refuses_a_drug_in_neither_set():
+    import pytest
+    with pytest.raises(KeyError):
+        trees.tree_of("not_a_drug")
+
+
+def test_the_extension_inputs_file_is_never_rewritten_without_naming_an_amendment(monkeypatch, tmp_path):
+    import json
+    import pytest
+    from dataclasses import replace
+    from benchmark.external.curation import make_extension_set
+    path = tmp_path / "extension_set.json"
+    path.write_text("{}")
+    monkeypatch.setattr(make_extension_set, "EXTENSION", replace(trees.EXTENSION, inputs=str(path)))
+    with pytest.raises(FileExistsError):
+        make_extension_set.main()
+    assert path.read_text() == "{}"
+    make_extension_set.main(amendment=21)
+    written = json.loads(path.read_text())
+    assert written["amendments"] == [20, 21] and written["drugs"] == trees.EXTENSION.engine_inputs()
+
+
+def _freeze(ext, drug):
+    """A frozen extension record for one drug with one excluded pediatric study."""
+    import json, os
+    os.makedirs(ext.final, exist_ok=True)
+    os.makedirs(ext.search, exist_ok=True)
+    os.makedirs(ext.dataset, exist_ok=True)
+    study = {"pmid": "11", "decision": "exclude", "reason": "P1: oral", "flags": [], "observations": []}
+    json.dump({"drug": drug, "pass": "final", "pediatric": [study], "adult": []},
+              open(os.path.join(ext.final, f"{drug}.json"), "w"))
+    json.dump({"drug": drug, "pediatric": [{"pmid": "11", "year": "2001"}], "adult": []},
+              open(os.path.join(ext.search, f"{drug}.json"), "w"))
+    json.dump({"11": ["Smith J"]}, open(ext.authors, "w"))
+
+
+def test_the_e3_sensitivity_set_holds_every_screened_drug_and_pooling_only_the_main_set(monkeypatch, tmp_path):
+    from benchmark.external import score
+    ext = _tmp_extension(monkeypatch, tmp_path)
+    for d in ("cefazolin", "cefotaxime"):
+        _freeze(ext, d)
+    assert list(score.datasets("extension")) == ["cefazolin"]
+    assert list(score.datasets("extension_all")) == ["cefazolin", "cefotaxime"]
+    pooled = score.datasets("pooled")
+    assert len(pooled) == 21 and "cefotaxime" not in pooled
+    assert score.output_dir("extension_all").endswith("external/output/extension_all")
+
+
+def test_pooling_refuses_a_drug_in_both_sets():
+    import pytest
+    from benchmark.external import score
+    with pytest.raises(ValueError, match="vancomycin"):
+        score.pool({"vancomycin": 1}, {"vancomycin": 2})
+
+
+def _rows_of_eight_drugs():
+    rows = []
+    for i in range(8):
+        for m, f in (("paedscale", 1.0), ("allometry", 2.0)):
+            rows.append({"drug": f"d{i}", "pmid": str(i), "obs": 0, "method": m, "under2": True,
+                         "stratum": "infant_toddler", "flags": [], "pred_l_h": f, "obs_l_h": 1.0, "fe": f})
+    return rows
+
+
+def test_a_descriptive_analysis_never_reports_a_confirmatory_hypothesis():
+    from benchmark.external import score
+    assert score.two_hypotheses(_rows_of_eight_drugs(), 200)["HE1_under2"]["confirmatory"]
+    h = score.two_hypotheses(_rows_of_eight_drugs(), 200, descriptive=True)
+    assert not any(x["confirmatory"] or x["success"] for x in h.values())
+    assert score.DESCRIPTIVE == {"extension_all", "pooled"}
+
+
+def test_the_refactored_scorer_reproduces_the_committed_primary_observations():
+    import csv, os
+    from benchmark.external import score
+    rows, _ = score.rows_for(score.load_dataset(trees.PRIMARY))
+    committed = list(csv.DictReader(open(os.path.join(trees.PRIMARY.output, "observations.csv"), encoding="utf-8")))
+    assert [score.csv_row(r) for r in rows] == committed

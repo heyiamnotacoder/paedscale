@@ -1,11 +1,15 @@
 """External validation, step 4: score every method against published pediatric clearance.
 
-    cd backend && python3 -m benchmark.external.score [n_boot] [primary|extension|pooled]
-                                                           # -> benchmark/external/output/[extension|pooled/]
+    cd backend && python3 -m benchmark.external.score [n_boot] [primary|extension|extension_all|pooled]
+                                     # -> benchmark/external/output/[extension/|extension_all/|pooled/]
 
-Implements benchmark/external/PROTOCOL.md (Amendments 1-15). Reads only the frozen dataset
-(extraction/final/<drug>.json, dataset/authors.json) and the committed search snapshot. It is
+Implements benchmark/external/PROTOCOL.md (Amendments 1-21). Reads only a frozen dataset
+(extraction/final/<drug>.json, dataset/authors.json) and its committed search snapshot. It is
 the only external-validation module that imports the engine. Deterministic: no network.
+
+Analysis sets (Amendments 19 and 21): `primary`; `extension`, the extension drugs passing the
+operative E3; `extension_all`, every screened extension drug (sensitivity XS1); and `pooled`,
+primary plus `extension`. `extension_all` and `pooled` are descriptive only.
 """
 from __future__ import annotations
 
@@ -25,7 +29,6 @@ from benchmark.metrics import by_drug, cluster_bootstrap_ci, summarize
 from benchmark.run import _holm
 from engine.pk_engine import compute_pediatric_dose
 
-HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = trees.PRIMARY.output
 
 SEED = 20261127
@@ -232,10 +235,11 @@ def compare(rows: list[dict], a: str, b: str, n_boot: int, by_study: bool = Fals
             "wilcoxon_p_drug_level": _wilcoxon(list(means.values())), "per_drug_mean_d": means}
 
 
-def hypothesis(rows: list[dict], n_boot: int, by_study: bool = False) -> dict:
-    """PaedScale vs allometry. Success needs ≥8 drugs and an upper 95% bound below zero."""
+def hypothesis(rows: list[dict], n_boot: int, by_study: bool = False, descriptive: bool = False) -> dict:
+    """PaedScale vs allometry. Success needs ≥8 drugs and an upper 95% bound below zero, in an
+    analysis set that may be confirmatory at all."""
     h = compare(rows, "paedscale", PRIMARY, n_boot, by_study)
-    h["confirmatory"] = h["n_drugs"] >= MIN_DRUGS_CONFIRMATORY
+    h["confirmatory"] = not descriptive and h["n_drugs"] >= MIN_DRUGS_CONFIRMATORY
     h["success"] = bool(h["confirmatory"] and h.get("ci95") and h["ci95"][1] < 0)
     h["evidence_against"] = bool(h.get("ci95") and h["ci95"][0] > 0)
     return h
@@ -281,15 +285,29 @@ def load_dataset(tree: trees.Tree | None = None) -> dict:
     return out
 
 
+ANALYSIS_SETS = ("primary", "extension", "extension_all", "pooled")
+DESCRIPTIVE = {"extension_all", "pooled"}      # Amendment 19 §5, Amendment 21: never confirmatory
+
+
+def pool(a: dict, b: dict) -> dict:
+    clash = set(a) & set(b)
+    if clash:
+        raise ValueError(f"drugs in both datasets: {sorted(clash)}")
+    return {**a, **b}
+
+
 def datasets(name: str) -> dict:
-    """`primary`, `extension`, or `pooled` (both; Amendment 19 §5)."""
-    if name == "pooled":
-        return {**load_dataset(trees.PRIMARY), **load_dataset(trees.EXTENSION)}
-    return load_dataset(trees.by_name(name))
+    """The drugs of one analysis set (see the module docstring)."""
+    if name == "primary":
+        return load_dataset(trees.PRIMARY)
+    extension = load_dataset(trees.EXTENSION)
+    main = {k: v for k, v in extension.items() if k in trees.extension_main_drugs()}
+    return {"extension": main, "extension_all": extension,
+            "pooled": pool(load_dataset(trees.PRIMARY), main)}[name]
 
 
 def output_dir(name: str) -> str:
-    return os.path.join(OUT, "pooled") if name == "pooled" else trees.by_name(name).output
+    return trees.by_name(name).output if name in ("primary", "extension") else os.path.join(OUT, name)
 
 
 def study_year(years: dict, pmid: str) -> int:
@@ -353,9 +371,9 @@ SENSITIVITY = {
 }
 
 
-def two_hypotheses(rows: list[dict], n_boot: int, by_study: bool = False) -> dict:
-    he1 = hypothesis([r for r in rows if r["under2"]], n_boot, by_study)
-    he2 = hypothesis(rows, n_boot, by_study)
+def two_hypotheses(rows: list[dict], n_boot: int, by_study: bool = False, descriptive: bool = False) -> dict:
+    he1 = hypothesis([r for r in rows if r["under2"]], n_boot, by_study, descriptive)
+    he2 = hypothesis(rows, n_boot, by_study, descriptive)
     he2["tested"] = he1["success"]                 # HE2 is tested only if HE1 succeeds
     # Amendment 1 §8: with fewer than 8 drugs under 2 years, HE1 and HE2 are both descriptive
     he2["confirmatory"] = he1["confirmatory"]
@@ -391,9 +409,9 @@ def uncertainty_coverage(ds: dict, rows: list[dict]) -> dict:
             "coverage_90_drug_weighted": _mean(_mean(h["hit"] for h in hs) for hs in by_drug(hits).values())}
 
 
-def analyze(ds: dict, n_boot: int = 10000) -> dict:
+def analyze(ds: dict, n_boot: int = 10000, descriptive: bool = False) -> dict:
     rows, adults = rows_for(ds)
-    hyp = two_hypotheses(rows, n_boot)
+    hyp = two_hypotheses(rows, n_boot, descriptive=descriptive)
     sec = {c: compare(rows, "paedscale", c, n_boot) for c in ("weight_linear", "bsa")}
     holm = _holm({c: s.get("wilcoxon_p_drug_level") for c, s in sec.items()})
     for c in sec:
@@ -410,8 +428,8 @@ def analyze(ds: dict, n_boot: int = 10000) -> dict:
     sens = {}
     for name, kw in SENSITIVITY.items():
         r2, _ = rows_for(ds, **kw)
-        sens[name] = two_hypotheses(r2, n_boot)
-    sens["E5_study_weighted"] = two_hypotheses(rows, n_boot, by_study=True)
+        sens[name] = two_hypotheses(r2, n_boot, descriptive=descriptive)
+    sens["E5_study_weighted"] = two_hypotheses(rows, n_boot, by_study=True, descriptive=descriptive)
     loo = {"HE1_under2": {}, "HE2_all_ages": {}}
     for left in sorted({r["drug"] for r in rows}):
         rs = [r for r in rows if r["drug"] != left]
@@ -432,12 +450,20 @@ def analyze(ds: dict, n_boot: int = 10000) -> dict:
 CSV_FIELDS = ["drug", "pmid", "obs", "method", "stratum", "under2", "pna_days", "obs_l_h", "pred_l_h", "fe", "flags"]
 
 
+def csv_row(r: dict) -> dict:
+    """One row of observations.csv, as text."""
+    return {**{k: str(r[k]) for k in CSV_FIELDS if k != "flags"}, "flags": ";".join(r["flags"])}
+
+
 def main(n_boot: int = 10000, out: str | None = None, dataset: str = "primary") -> dict:
     import csv
     from benchmark.run import provenance
+    if dataset not in ANALYSIS_SETS:
+        raise SystemExit(f"unknown analysis set {dataset!r}: one of {', '.join(ANALYSIS_SETS)}")
     ds = datasets(dataset)
     out = out or output_dir(dataset)
-    res, rows = analyze(ds, n_boot)
+    res, rows = analyze(ds, n_boot, descriptive=dataset in DESCRIPTIVE)
+    res["analysis_set"] = dataset
     res["provenance"] = provenance(n_boot)
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, "results.json"), "w", encoding="utf-8") as f:
@@ -446,7 +472,7 @@ def main(n_boot: int = 10000, out: str | None = None, dataset: str = "primary") 
         w = csv.DictWriter(f, fieldnames=CSV_FIELDS)
         w.writeheader()
         for r in rows:
-            w.writerow({**{k: r[k] for k in w.fieldnames if k != "flags"}, "flags": ";".join(r["flags"])})
+            w.writerow(csv_row(r))
     from benchmark.external import figures
     figures.make_all(rows, res, out)
     return res

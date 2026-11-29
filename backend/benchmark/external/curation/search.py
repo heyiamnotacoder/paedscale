@@ -1,11 +1,12 @@
 """External validation, step 1 (network): snapshot the PubMed searches fixed in PROTOCOL.md.
 
-Usage (from backend/): python3 -m benchmark.external.curation.search restore|authors|snapshot
-`restore` re-fetches the committed snapshot's abstracts and checks them against its hashes;
-`authors` writes dataset/authors.json for the frozen dataset (E7); `snapshot` re-runs the searches and overwrites the committed snapshot (done once, 2026-11-27).
-Writes benchmark/external/search/<drug>.json (committed): the queries, the retrieval date, every
+Usage (from backend/): python3 -m benchmark.external.curation.search restore|authors|snapshot [extension]
+`restore` re-fetches a committed snapshot's abstracts and checks them against its hashes;
+`authors` writes dataset/authors.json for a frozen dataset (E7); `snapshot` re-runs the searches
+(primary: done once, 2026-11-27, and overwrites; extension: done once, 2026-11-28, never overwrites).
+Each tree (curation/trees.py) has its own folders. Writes <tree>/search/<drug>.json (committed): the queries, the retrieval date, every
 PMID returned (ascending), and per PMID the SHA-256 of the abstract text and whether the
-mechanical pre-filter matched. Abstract texts go to benchmark/external/abstracts/ (gitignored,
+mechanical pre-filter matched. Abstract texts go to <tree>/abstracts/ (gitignored,
 copyright) so screening can read them offline. Nothing here screens, extracts or predicts.
 """
 from __future__ import annotations
@@ -25,11 +26,10 @@ from benchmark.external.curation.prefilter import has_clearance_value
 EUTILS = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXTERNAL = os.path.dirname(HERE)
-REFSET = os.path.join(os.path.dirname(EXTERNAL), "reference_set.json")
 SEARCH_DIR = trees.PRIMARY.search
 ABSTRACT_DIR = trees.PRIMARY.abstracts
 
-CURVE_SOURCE_DRUGS = {"morphine"}          # UGT2B7 curve source (Anand 2008)
+CURVE_SOURCE_DRUGS = trees.CURVE_SOURCE_DRUGS
 SEARCH_TERM = {"piperacillin_tazobactam": "piperacillin[tiab]",
                "penicillin_g": '(benzylpenicillin[tiab] OR "penicillin G"[tiab])',
                "acyclovir": "(acyclovir[tiab] OR aciclovir[tiab])",              # Amendment 2
@@ -46,9 +46,7 @@ COMMON = "AND humans[mh] AND english[la] AND hasabstract"
 
 
 def drugs() -> list[str]:
-    with open(REFSET, encoding="utf-8") as f:
-        ref = json.load(f)["drugs"]
-    return sorted(k for k, d in ref.items() if d.get("included") and k not in CURVE_SOURCE_DRUGS)
+    return trees.primary_drugs()
 
 
 def queries(drug: str) -> tuple[str, str]:
@@ -173,7 +171,7 @@ def matching_texts(rows: list[dict], recs: dict) -> dict[str, str]:
 
 
 def restore(drug: str) -> int:
-    """Re-fetch the abstract texts of a committed snapshot into ABSTRACT_DIR (gitignored),
+    """Re-fetch the abstract texts of a committed snapshot into its tree's abstracts folder (gitignored),
     checking each against its committed hash. Returns the number of texts written."""
     tree = trees.tree_of(drug)
     with open(os.path.join(tree.search, f"{drug}.json"), encoding="utf-8") as f:

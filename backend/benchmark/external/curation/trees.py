@@ -60,9 +60,33 @@ def by_name(name: str) -> Tree:
     return {"primary": PRIMARY, "extension": EXTENSION}[name]
 
 
+CURVE_SOURCE_DRUGS = {"morphine"}          # UGT2B7 curve source (Anand 2008): never screened
+
+
+def primary_drugs() -> list[str]:
+    """The primary dataset's drugs: included label-benchmark drugs, less curve sources."""
+    return sorted(k for k, d in PRIMARY.engine_inputs().items()
+                  if d.get("included") and k not in CURVE_SOURCE_DRUGS)
+
+
 def extension_drugs() -> list[str]:
-    return sorted(k for k, d in EXTENSION.engine_inputs().items() if d.get("included"))
+    """Every screened extension drug (Amendment 20), whether or not it passes the operative E3."""
+    drugs = sorted(k for k, d in EXTENSION.engine_inputs().items() if d.get("included"))
+    clash = set(drugs) & set(primary_drugs())
+    if clash:
+        raise ValueError(f"extension drugs already in the primary dataset: {sorted(clash)}")
+    return drugs
+
+
+def extension_main_drugs() -> list[str]:
+    """The extension drugs of the main analysis: those passing the operative E3 (Amendment 21)."""
+    inputs = EXTENSION.engine_inputs()
+    return [k for k in extension_drugs() if inputs[k]["e3"]]
 
 
 def tree_of(drug: str) -> Tree:
-    return EXTENSION if drug in extension_drugs() else PRIMARY
+    if drug in extension_drugs():
+        return EXTENSION
+    if drug in primary_drugs():
+        return PRIMARY
+    raise KeyError(f"{drug} is in neither the primary nor the extension set")
