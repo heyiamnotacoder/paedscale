@@ -44,6 +44,7 @@ def test_a_wrong_target_or_uncited_volume_comes_back_as_a_tool_error():
     assert "error" in tool({"target_id": "gentamicin_neonate"})
     assert "error" in tool({"vd_l_per_kg": 0.3})
     state["last_dossier"]["citations"] = [{"claim": "pediatric Vd 0.3 L/kg", "source": "PMID: 12345678"}]
+    assert "error" in tool({"vd_l_per_kg": 0.35, "vd_citation": 0})  # not the value the citation reports
     ok = tool({"vd_l_per_kg": 0.3, "vd_citation": 0})
     assert any("supplied by the agent" in w for w in ok["warnings"]), ok["warnings"]
     assert ok["predicted_pk"]["vd_l"] == 6.0
@@ -139,16 +140,29 @@ def test_a_pediatric_volume_must_point_at_a_retrieved_dossier_citation():
     touw = "Touw DJ. Clin Pharmacokinet. 2009;48(2):71-88. PMID: 19271781."
     case, state = _child("gentamicin"), _state(dict(GENTA_DOSSIER, citations=[
         {"claim": "adult CL", "source": "openFDA label"},
-        {"claim": "pediatric gentamicin Vd", "source": touw}]))
+        {"claim": "pediatric gentamicin Vd 0.4 L/kg", "source": touw},
+        {"claim": "adult CL 5 L/h; see PMID 22222222", "source": "openFDA label"},
+        {"claim": "pediatric Vd 0.45 L/kg", "source": "Example. PMCID: PMC1234567"}]))
     _build_compute(case, state)({"drug": "gentamicin", "weight_kg": 20.0, "age_years": 6.0})
     tool = _build_target_regimen(state)
-    for bad in ({"vd_l_per_kg": 0.4}, {"vd_l_per_kg": 0.4, "vd_citation": 2},
+    for bad in ({"vd_l_per_kg": 0.4}, {"vd_l_per_kg": 0.4, "vd_citation": 4},
+                {"vd_l_per_kg": 0.4, "vd_citation": 2},  # a PMID in the claim is not the source
+                {"vd_l_per_kg": 1.5, "vd_citation": 1},  # the citation reports 0.4, not 1.5
+                {"vd_l_per_kg": "0.4", "vd_citation": 1}, {"vd_l_per_kg": True, "vd_citation": 1},
                 {"vd_l_per_kg": 0.4, "vd_citation": -1}, {"vd_l_per_kg": 0.4, "vd_citation": True},
                 {"vd_l_per_kg": 0.4, "vd_citation": 0},  # a citation without a PMID or DOI
                 {"vd_l_per_kg": 0.4, "vd_source": "PMID 99999999"}):
         assert "error" in tool(bad), bad
     ok = tool({"vd_l_per_kg": 0.4, "vd_citation": 1})
     assert ok["available"] is True and touw in ok["predicted_pk"]["vd_basis"], ok["predicted_pk"]
+    assert tool({"vd_l_per_kg": 0.45, "vd_citation": 3})["available"] is True
+
+
+def test_the_volume_error_reads_sensibly_with_no_citations():
+    case, state = _child("gentamicin"), _state(GENTA_DOSSIER)
+    _build_compute(case, state)({"drug": "gentamicin", "weight_kg": 20.0, "age_years": 6.0})
+    err = _build_target_regimen(state)({"vd_l_per_kg": 0.4, "vd_citation": 0})["error"]
+    assert "-1" not in err and "no citations" in err, err
 
 
 def test_a_discordant_daily_dose_in_mg_is_flagged_too():

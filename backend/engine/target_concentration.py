@@ -24,7 +24,7 @@ import re
 from urllib.parse import unquote
 from typing import Optional
 
-from engine.pk_engine import compute_pediatric_dose
+from engine.pk_engine import TERM_GA_WEEKS, compute_pediatric_dose
 from engine.uncertainty import dose_uncertainty_interval
 
 _VANCO_SOURCE = (
@@ -153,7 +153,6 @@ _AGE_INPUTS = ("age_years", "pma_weeks", "gestational_age_weeks", "postnatal_age
 # pediatric vancomycin / aminoglycoside volumes sit well inside 0.1–1.5 L/kg.
 MAX_INTERVAL_H = 72.0
 VD_L_PER_KG_RANGE = (0.1, 1.5)
-TERM_GA_WEEKS = 40.0  # mirrors pk_engine._resolve_pma_weeks: GA assumed when not given
 # Two ages agree within 2 weeks (the same slack _postnatal_days allows; a PaedScale choice).
 _AGE_AGREEMENT_WEEKS = 2.0
 # A PMID label may head a list ("PMIDs: 1, 2, and 3"); a list item must end at punctuation, a
@@ -164,7 +163,9 @@ _PMID_LIST = (r"\b(?:PMIDs?|PubMed)\s*[:#-]?\s*(\d{5,9}\b(?:\s*(?:,\s*(?:and|&)?
               r"\d{5,9}\b" + _PMID_ITEM_END + r")*)")
 _PUBMED_URL = r"(?:pubmed\.ncbi\.nlm\.nih\.gov|ncbi\.nlm\.nih\.gov/pubmed)/(\d{5,9})\b"
 DOI_PATTERN = re.compile(r"\b(10\.\d{4,9}/(?:[^\s,;\"'?#]|;(?=\d-))+)")
-_CITATION = re.compile("|".join((_PMID_LIST, _PUBMED_URL, DOI_PATTERN.pattern)), re.IGNORECASE)
+_PMCID = r"\b(PMC\d{6,8})\b"
+_CITATION = re.compile("|".join((_PMID_LIST, _PUBMED_URL, DOI_PATTERN.pattern, _PMCID)),
+                       re.IGNORECASE)
 # Floating-point slack when checking a level against a window edge.
 _EDGE = 1e-9
 
@@ -180,13 +181,15 @@ def _trim_doi(doi: str) -> str:
 
 
 def citation_ids(text: Optional[str]) -> set[str]:
-    """The PMIDs and DOIs a citation names, normalised ("pmid:950590", "doi:10.x/y").
+    """The PMIDs, PMCIDs and DOIs a citation names, normalised ("pmid:950590", "doi:10.x/y").
 
     Only the form is checked here; whether the source exists is for the caller to verify.
     """
     ids: set[str] = set()
-    for pmids, url_pmid, doi in _CITATION.findall(unquote(text or "")):
-        if pmids or url_pmid:
+    for pmids, url_pmid, doi, pmcid in _CITATION.findall(unquote(text or "")):
+        if pmcid:
+            ids.add(f"pmcid:{pmcid.lower()}")
+        elif pmids or url_pmid:
             ids.update(f"pmid:{p}" for p in re.findall(r"\d+", pmids or url_pmid))
         elif _trim_doi(doi):
             ids.add(f"doi:{_trim_doi(doi).lower()}")

@@ -132,6 +132,10 @@ class DoseResult:
     block_reason: str = ""
 
 
+# Gestational age assumed when PMA and GA are not given (term).
+TERM_GA_WEEKS = 40.0
+
+
 def _resolve_pma_weeks(
     age_years: Optional[float],
     pma_weeks: Optional[float],
@@ -157,9 +161,9 @@ def _resolve_pma_weeks(
             "PMA not supplied for a child < 2 yr — assumed TERM gestation (40 wk). "
             "For a preterm infant this understates immaturity and OVER-estimates the dose."
         )
-        return 40.0 + postnatal_weeks, warnings
+        return TERM_GA_WEEKS + postnatal_weeks, warnings
     # older child: gestational contribution is negligible relative to postnatal age
-    return 40.0 + postnatal_weeks, warnings
+    return TERM_GA_WEEKS + postnatal_weeks, warnings
 
 
 def compute_pediatric_dose(

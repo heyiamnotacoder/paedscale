@@ -14,6 +14,7 @@ import json
 import math
 from typing import Optional
 import os
+import re
 
 from anthropic import Anthropic
 
@@ -21,7 +22,8 @@ import retrieval
 from engine.formulation import attach_administration
 from engine.pk_cache import CACHE as PK_CACHE
 from engine.uncertainty import dose_uncertainty_interval
-from engine.target_concentration import TARGETS, add_alert, target_concentration_regimen
+from engine.target_concentration import (TARGETS, add_alert, citation_ids,
+                                         target_concentration_regimen)
 from engine.pk_engine import (
     compute_pediatric_dose,
     estimate_gfr_bedside_schwartz,
@@ -158,7 +160,8 @@ TOOLS = [
                                 "description": "Pediatric Vd from a retrieved source only."},
                 "vd_citation": {"type": "integer",
                                 "description": "Index (from 0) of the retrieved dossier citation "
-                                               "that reports vd_l_per_kg; required with it."},
+                                               "whose claim states this Vd; required with "
+                                               "vd_l_per_kg."},
             },
         },
     },
@@ -472,6 +475,31 @@ _TARGET_TOOL_KEYS = tuple(next(t for t in TOOLS if t["name"] == "compute_target_
 _CONCORDANCE_BAND = (0.67, 1.5)
 
 
+def _vd_citation_problem(citations: list, index, vd_l_per_kg) -> Optional[str]:
+    """Why dossier citation `index` cannot support a pediatric Vd of `vd_l_per_kg`, or None.
+
+    The citation's own source must name a PMID, PMCID or DOI, and its claim must be about
+    volume and state this value: the model points at a retrieved finding, it does not pick one.
+    """
+    if not _is_finite_number(vd_l_per_kg):
+        return f"vd_l_per_kg must be a number (got {vd_l_per_kg!r})."
+    if not citations:
+        return "The retrieved dossier has no citations, so no pediatric Vd can be cited."
+    if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < len(citations):
+        return (f"vd_l_per_kg needs vd_citation, the index (0 to {len(citations) - 1}) of the "
+                "dossier citation that reports it.")
+    c = citations[index]
+    if not isinstance(c, dict) or not citation_ids(str(c.get("source", ""))):
+        return f"Dossier citation {index}'s source names no PMID, PMCID or DOI."
+    claim = str(c.get("claim", ""))
+    values = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", claim)]
+    if not re.search(r"\bvd\b|volume", claim, re.IGNORECASE) or \
+            not any(abs(v - vd_l_per_kg) < 0.005 for v in values):
+        return (f"Dossier citation {index} does not report a volume of {vd_l_per_kg:g} L/kg "
+                f"(its claim: '{claim}').")
+    return None
+
+
 def _target_regimen_for(state: dict, args: dict) -> dict:
     """Run the target-concentration solver on the last prescribable engine case."""
     engine_case = state.get("last_compute_case")
@@ -487,13 +515,12 @@ def _target_regimen_for(state: dict, args: dict) -> dict:
         # Cite-or-abstain: the model cannot write a source of its own (an invented PMID looks
         # like a real one); it can only point at a citation the retrieval subagent returned.
         citations = (state.get("last_dossier") or {}).get("citations") or []
-        if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < len(citations):
-            return {"error": f"vd_l_per_kg needs vd_citation, the index of a retrieved dossier "
-                             f"citation (0–{len(citations) - 1}); with none, leave vd_l_per_kg "
-                             "out and the adult-scaled volume is used and flagged."}
+        problem = _vd_citation_problem(citations, index, opts["vd_l_per_kg"])
+        if problem:
+            return {"error": f"{problem} Without a retrieved pediatric Vd, leave vd_l_per_kg out: "
+                             "the adult-scaled volume is used and flagged."}
         c = citations[index]
-        opts["vd_source"] = (f"{c.get('source', '')} [dossier: {c.get('claim', '')}]"
-                             if isinstance(c, dict) else str(c))
+        opts["vd_source"] = f"{c['source']} [dossier: {c.get('claim', '')}]"
     try:
         out = target_concentration_regimen(dict(engine_case), opts.pop("target_id", None),
                                            n_draws=AGENT_UNCERTAINTY_DRAWS, **opts)

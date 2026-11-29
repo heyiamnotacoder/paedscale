@@ -492,6 +492,7 @@ def test_the_engines_below_effective_flag_is_an_alert_on_the_regimen_card():
     ("PMIDs 12345678, 23456789, and 99999999", {"pmid:12345678", "pmid:23456789", "pmid:99999999"}),
     ("PMID 19271781 and 20000 doses", {"pmid:19271781"}),
     ("https://doi.org/10.1093%2Fjac%2Fdkx123", {"doi:10.1093/jac/dkx123"}),
+    ("PMCID: PMC1234567", {"pmcid:pmc1234567"}),
 ])
 def test_citation_forms_are_normalised(text, expected):
     from engine.target_concentration import citation_ids
