@@ -294,7 +294,13 @@ def test_the_refactored_scorer_reproduces_the_committed_primary_observations():
     from benchmark.external import score
     rows, _ = score.rows_for(score.load_dataset(trees.PRIMARY))
     committed = list(csv.DictReader(open(os.path.join(trees.PRIMARY.output, "observations.csv"), encoding="utf-8")))
-    assert [score.csv_row(r) for r in rows] == committed
+    assert len(rows) == len(committed)
+    for got, want in zip((score.csv_row(r) for r in rows), committed):
+        for k in score.CSV_FIELDS:               # floats to 1e-9: libm differs across platforms
+            if k in ("pna_days", "obs_l_h", "pred_l_h", "fe"):
+                assert float(got[k]) == pytest.approx(float(want[k]), rel=1e-9), (k, want)
+            else:
+                assert got[k] == want[k], (k, want)
 
 
 def test_the_extension_set_alone_never_loads_the_primary_dataset(monkeypatch):
