@@ -732,7 +732,7 @@ def _supplied_renal_fraction(raw) -> tuple[Optional[float], Optional[str]]:
     """
     if raw is None or raw == "":
         return None, None
-    value = non_negative(raw)
+    value = None if isinstance(raw, bool) else non_negative(raw)
     if value is None:
         return None, (f"RENAL function: the renal fraction supplied with the case ({raw!r}) "
                       "was ignored because it is not a number from 0 to 1.")
@@ -741,7 +741,8 @@ def _supplied_renal_fraction(raw) -> tuple[Optional[float], Optional[str]]:
                      "1.0; the starting dose is never raised for kidney function.")
     if value < OF_FLOOR:
         return OF_FLOOR, (f"RENAL function: the supplied renal fraction {value:g} was raised "
-                          f"to the engine floor of {OF_FLOOR:g}; dose by TDM.")
+                          f"to the engine floor of {OF_FLOOR:g}. Severe impairment or "
+                          "dialysis needs a specialist regimen; dose by TDM.")
     return value, None
 
 

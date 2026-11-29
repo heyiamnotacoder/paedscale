@@ -156,7 +156,8 @@ def assess_edge_cases(
         elif renal_reduction_applied(case.get("renal_function_fraction")):
             why = "organ-function modifier applied to renal pathways"
         elif case.get("renal_function_fraction_supplied"):
-            why = "the renal fraction supplied with the case was used, so NO renal reduction was applied"
+            why = ("the renal fraction supplied with the case was used (capped at 1.0), so NO "
+                   "renal reduction was applied")
         elif estimate.get("status") == "estimated":
             why = "creatinine-based estimate is normal for age, so NO renal reduction was applied"
         else:

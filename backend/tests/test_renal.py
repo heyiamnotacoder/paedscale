@@ -579,3 +579,21 @@ def test_edge_case_wording_on_a_safety_stop_with_a_supplied_fraction():
     from engine.edge_cases import assess_edge_cases
     flags = " ".join(assess_edge_cases(_supplied(44, 1.0))["flags"])
     assert "was used" not in flags
+
+
+def test_a_boolean_renal_fraction_is_ignored_not_read_as_a_number():
+    from agents.agent import _organ_function_flags
+    for b in (True, False):
+        flags = " ".join(_organ_function_flags(_supplied(3.0, b), None))
+        assert "ignored" in flags, b
+
+
+def test_a_floored_supplied_fraction_points_to_a_specialist_regimen():
+    from agents.agent import _organ_function_flags
+    assert "specialist" in " ".join(_organ_function_flags(_supplied(None, 0), 0.1))
+
+
+def test_edge_case_wording_does_not_say_a_capped_fraction_was_used_as_given():
+    from engine.edge_cases import assess_edge_cases
+    flags = " ".join(assess_edge_cases(_supplied(None, 1.5))["flags"])
+    assert "capped" in flags
