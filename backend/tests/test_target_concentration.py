@@ -450,3 +450,50 @@ def test_a_boolean_volume_is_refused():
     with pytest.raises(ValueError):
         target_concentration_regimen(dict(GENTA, weight_kg=18.0, age_years=5.0),
                                      vd_l_per_kg=True, vd_source="PMID 12345678")
+
+
+def test_sici_dois_keep_their_parentheses():
+    from engine.target_concentration import citation_ids
+    a = citation_ids("Smith 1999, doi:10.1002/(SICI)1097-0142(19990101)85:1<1::AID-CNCR1>3.0.CO;2-X.")
+    b = citation_ids("10.1002/(SICI)1520-6017(199901)88:1<1::AID-JPS1>3.0.CO;2-Y")
+    assert a and b and not a & b, (a, b)
+    # Same journal issue, different start page: only the part after "<" tells them apart.
+    assert citation_ids("10.1002/(SICI)1097-0142(19990101)85:1<15::AID-CNCR3>3.0.CO;2-Z") \
+        != a, a
+    assert citation_ids("(see doi:10.1000/abc.12)") == {"doi:10.1000/abc.12"}
+    assert citation_ids("PMID: 950590; https://pubmed.ncbi.nlm.nih.gov/19271781/") == {
+        "pmid:950590", "pmid:19271781"}
+
+
+def test_the_engines_below_effective_flag_is_an_alert_on_the_regimen_card():
+    # Regimen 41.0 mg/kg/day clears the 40 bound, but the engine's label-matched dose does not.
+    r = target_concentration_regimen(dict(VANCO, weight_kg=20.0, age_years=6.0,
+                                          effective_dose_mg_per_kg_per_day=40.0))
+    assert any(a.startswith("CALCULATED DOSE") and "BELOW" in a for a in r["alerts"]), r["warnings"]
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("doi:10.1016/S0140-6736(20)30183-5", {"doi:10.1016/s0140-6736(20)30183-5"}),
+    ('"10.1128/AAC.01234-12"', {"doi:10.1128/aac.01234-12"}),
+    ("<10.1128/aac.01234-12>:", {"doi:10.1128/aac.01234-12"}),
+    ("PubMed 19271781", {"pmid:19271781"}),
+    ("PMID-19271781", {"pmid:19271781"}),
+    ("PMID #19271781", {"pmid:19271781"}),
+    ("https://www.ncbi.nlm.nih.gov/pubmed/19271781", {"pmid:19271781"}),
+    ("PMID 1234567890", set()),
+])
+def test_citation_forms_are_normalised(text, expected):
+    from engine.target_concentration import citation_ids
+    assert citation_ids(text) == expected
+
+
+def test_a_blocked_regimen_carries_its_reason_as_an_alert():
+    r = target_concentration_regimen(dict(VANCO, weight_kg=20.0, age_years=6.0, fm={}))
+    assert r["blocked"] and r["alerts"] == [r["block_reason"]], r["alerts"]
+
+
+def test_a_pma_below_the_gestational_age_is_refused_whatever_else_is_given():
+    for extra in ({"postnatal_age_weeks": 2.0}, {"age_years": 0.1}):
+        with pytest.raises(ValueError):
+            target_concentration_regimen(dict(VANCO, weight_kg=3.0, gestational_age_weeks=39.0,
+                                              pma_weeks=36.0, **{"age_years": 0.0, **extra}))

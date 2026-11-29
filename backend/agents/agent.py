@@ -21,7 +21,8 @@ import retrieval
 from engine.formulation import attach_administration
 from engine.pk_cache import CACHE as PK_CACHE
 from engine.uncertainty import dose_uncertainty_interval
-from engine.target_concentration import TARGETS, citation_ids, target_concentration_regimen
+from engine.target_concentration import (TARGETS, add_alert, citation_ids,
+                                         target_concentration_regimen)
 from engine.pk_engine import (
     compute_pediatric_dose,
     estimate_gfr_bedside_schwartz,
@@ -483,8 +484,9 @@ def _target_regimen_for(state: dict, args: dict) -> dict:
         retrieved = set().union(*(citation_ids(str(c.get("source", "")) if isinstance(c, dict)
                                                else str(c))
                                   for c in dossier.get("citations") or []))
-        if not citation_ids(opts.get("vd_source")) & retrieved:
-            return {"error": "vd_source must cite a PMID or DOI from the retrieved dossier's "
+        cited = citation_ids(opts.get("vd_source"))
+        if not cited or not cited <= retrieved:
+            return {"error": "vd_source must cite only PMIDs or DOIs from the retrieved dossier's "
                              "citations; otherwise leave vd_l_per_kg out and the adult-scaled "
                              "volume is used and flagged."}
     try:
@@ -524,16 +526,15 @@ def attach_target_regimen(rec: dict, state: dict) -> dict:
             and _is_finite_number(weight) and weight > 0:
         final = per_day / weight
     if reg and reg.get("regimen") and _is_finite_number(final) and final > 0:
-        keep = lambda ws: [w for w in ws if not w.startswith("DISCORDANT")]
-        reg = dict(reg, warnings=keep(reg["warnings"]), alerts=keep(reg.get("alerts") or []))
+        reg = dict(reg, **{k: [w for w in reg.get(k) or [] if not w.startswith("DISCORDANT")]
+                           for k in ("warnings", "alerts")})
         ratio = reg["regimen"]["daily_dose_mg_per_kg"] / final
         if not (_CONCORDANCE_BAND[0] <= ratio <= _CONCORDANCE_BAND[1]):
             flag = (f"DISCORDANT with the recommended dose: the target regimen gives "
                     f"{reg['regimen']['daily_dose_mg_per_kg']:.1f} mg/kg/day, {ratio:.2f}× the "
                     f"recommended {final:.3g} mg/kg/day (outside 0.67–1.5×). Check which one the "
                     "evidence supports.")
-            reg["warnings"].insert(0, flag)
-            reg["alerts"].insert(0, flag)
+            add_alert(reg, flag, first=True)
     rec["target_regimen"] = reg
     return rec
 

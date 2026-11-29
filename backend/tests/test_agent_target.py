@@ -152,3 +152,14 @@ def test_a_discordant_daily_dose_in_mg_is_flagged_too():
     rec = attach_target_regimen({"blocked": False, "final_dose_mg_per_day": 300.0}, state)
     warns, alerts = rec["target_regimen"]["warnings"], rec["target_regimen"]["alerts"]
     assert warns[0].startswith("DISCORDANT") and alerts[0] == warns[0], warns
+
+
+def test_every_id_in_a_volume_citation_must_have_been_retrieved():
+    case, state = _child("gentamicin"), _state(dict(GENTA_DOSSIER, citations=[
+        {"claim": "Vd", "source": "PMID 19271781"},
+        {"claim": "x", "source": "doi:10.1016/S0140-6736(20)30183-5"}]))
+    _build_compute(case, state)({"drug": "gentamicin", "weight_kg": 20.0, "age_years": 6.0})
+    tool = _build_target_regimen(state)
+    assert "error" in tool({"vd_l_per_kg": 0.4, "vd_source": "PMID 77777777 and PMID 19271781"})
+    assert "error" in tool({"vd_l_per_kg": 0.4, "vd_source": "doi 10.1016/S0140-6736(20)99999-9"})
+    assert tool({"vd_l_per_kg": 0.4, "vd_source": "10.1016/S0140-6736(20)30183-5"})["available"]

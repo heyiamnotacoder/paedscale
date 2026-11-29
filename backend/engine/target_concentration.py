@@ -152,8 +152,23 @@ _AGE_INPUTS = ("age_years", "pma_weeks", "gestational_age_weeks", "postnatal_age
 # pediatric vancomycin / aminoglycoside volumes sit well inside 0.1–1.5 L/kg.
 MAX_INTERVAL_H = 72.0
 VD_L_PER_KG_RANGE = (0.1, 1.5)
-_CITATION = re.compile(r"PMID[:\s]*(\d{5,9})|pubmed\.ncbi\.nlm\.nih\.gov/(\d{5,9})"
-                       r"|\b(10\.\d{4,9}/[^\s,;)\]]+)", re.IGNORECASE)
+_CITATION = re.compile(r"\b(?:PMID|PubMed)\s*[:#-]?\s*(\d{5,9})\b"
+                       r"|(?:pubmed\.ncbi\.nlm\.nih\.gov|ncbi\.nlm\.nih\.gov/pubmed)/(\d{5,9})\b"
+                       r"|\b(10\.\d{4,9}/[^\s,\"']+)", re.IGNORECASE)
+# Engine warnings that the regimen card must show as alerts (safety bounds).
+_ENGINE_ALERT_PREFIXES = ("CALCULATED DOSE",)
+# Floating-point slack when checking a level against a window edge.
+_EDGE = 1e-9
+
+
+def _trim_doi(doi: str) -> str:
+    """Drop sentence punctuation after a DOI, keeping its own balanced brackets (SICI DOIs)."""
+    pairs = {")": "(", "]": "[", ">": "<"}
+    while doi and doi[-1] in ".;:)]>":
+        if doi[-1] in pairs and doi.count(pairs[doi[-1]]) >= doi.count(doi[-1]):
+            break
+        doi = doi[:-1]
+    return doi
 
 
 def citation_ids(text: Optional[str]) -> set[str]:
@@ -161,15 +176,23 @@ def citation_ids(text: Optional[str]) -> set[str]:
 
     Only the form is checked here; whether the source exists is for the caller to verify.
     """
-    ids = set()
+    ids: set[str] = set()
     for pmid, url_pmid, doi in _CITATION.findall(text or ""):
         if pmid or url_pmid:
             ids.add(f"pmid:{pmid or url_pmid}")
-        else:
-            ids.add(f"doi:{doi.rstrip('.').lower()}")
+        elif _trim_doi(doi):
+            ids.add(f"doi:{_trim_doi(doi).lower()}")
     return ids
-# Floating-point slack when checking a level against a window edge.
-_EDGE = 1e-9
+
+
+def add_alert(result: dict, text: str, *, first: bool = False) -> None:
+    """Add a safety flag to a result: it goes in `warnings` and in `alerts`, the subset the
+    UI shows prominently. The one place both lists are written."""
+    for key in ("warnings", "alerts"):
+        if first:
+            result[key].insert(0, text)
+        else:
+            result[key].append(text)
 
 
 # ---------------------------------------------------------------------------
@@ -310,6 +333,9 @@ def solve_regimen(*, cl_l_h: float, vd_l: float, weight_kg: float, target: dict,
 # Engine-composed regimen
 # ---------------------------------------------------------------------------
 def _postnatal_days(case: dict) -> Optional[float]:
+    ga, pma = case.get("gestational_age_weeks"), case.get("pma_weeks")
+    if ga is not None and pma is not None and pma < ga:
+        raise ValueError(f"Conflicting ages: pma_weeks={pma} is below gestational_age_weeks={ga}.")
     weeks = case.get("postnatal_age_weeks")
     years = case.get("age_years")
     if weeks is not None and years is not None:
@@ -323,13 +349,9 @@ def _postnatal_days(case: dict) -> Optional[float]:
         return float(weeks) * 7.0
     if years:
         return float(years) * 365.25
-    # age_years=0 means "under one year" here (clients may round down), so it gives no days;
-    # PMA minus gestational age still does.
-    ga, pma = case.get("gestational_age_weeks"), case.get("pma_weeks")
+    # age_years=0 may be an age rounded down to whole years, so it gives no days here (the
+    # engine reads it as a term newborn when no PMA is given); PMA minus GA still does.
     if ga is not None and pma is not None:
-        if pma < ga:
-            raise ValueError(f"Conflicting ages: pma_weeks={pma} is below "
-                             f"gestational_age_weeks={ga}.")
         return (float(pma) - float(ga)) * 7.0
     return None
 
@@ -413,6 +435,8 @@ def _result(*, available: bool, blocked: bool = False, reason: str = "", target_
         "alerts": list(alerts or []),
     }
     out.update(fields)
+    if blocked and reason not in out["alerts"]:
+        out["alerts"].append(reason)
     return out
 
 
@@ -496,12 +520,16 @@ def target_concentration_regimen(case: dict, target_id: Optional[str] = None, *,
             "SAFETY STOP — predicted clearance is zero or negative; no regimen can reach a steady state. "
             "Dose by measured levels only."))
 
-    warnings = list(pk.warnings)
-    alerts: list[str] = []
+    flags = {"warnings": [], "alerts": []}
+    warnings = flags["warnings"]
+    for w in pk.warnings:
+        if w.startswith(_ENGINE_ALERT_PREFIXES):
+            add_alert(flags, w)
+        else:
+            warnings.append(w)
 
     def alert(text: str, *, first: bool = False) -> None:
-        for out in (warnings, alerts):
-            out.insert(0, text) if first else out.append(text)
+        add_alert(flags, text, first=first)
 
     age_note = _age_note(target, bands)
     if age_note:
@@ -527,7 +555,7 @@ def target_concentration_regimen(case: dict, target_id: Optional[str] = None, *,
             f"the TOXIC threshold {toxic} mg/kg/day; not prescribable."
         )
         return _result(available=False, blocked=True, reason=reason, **ids,
-                       warnings=warnings + [reason], alerts=alerts + [reason])
+                       warnings=warnings + [reason], alerts=flags["alerts"])
     effective = case.get("effective_dose_mg_per_kg_per_day")
     if effective is not None and reg["daily_dose_mg_per_kg"] < effective:
         alert(
@@ -545,7 +573,7 @@ def target_concentration_regimen(case: dict, target_id: Optional[str] = None, *,
         alert(f"TARGET NOT MET — predicted {'; '.join(failed)} at this regimen; "
               "dose by measured levels (TDM) from the first dose.", first=True)
     return _result(
-        available=True, **ids, warnings=warnings, alerts=alerts,
+        available=True, **ids, **flags,
         predicted_pk={
             "cl_l_h": pk.cl_child_l_h,
             "vd_l": vd,

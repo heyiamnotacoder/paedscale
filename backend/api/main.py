@@ -83,8 +83,8 @@ class Case(BaseModel):
     drug: str
     indication: str | None = None
     age_years: float = Field(..., ge=0, description=(
-        "Postnatal age in years (0 = under one year: give postnatal_age_weeks, or PMA and GA, "
-        "for infants)"))
+        "Postnatal age in years; fractional for infants. 0 with no PMA is read as a term "
+        "newborn, so give postnatal_age_weeks or PMA and GA for an older infant"))
     weight_kg: float = Field(..., gt=0, description="Body weight in kg; must be positive")
     pma_weeks: float | None = None
     gestational_age_weeks: float | None = None
