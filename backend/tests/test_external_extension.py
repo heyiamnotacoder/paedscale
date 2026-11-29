@@ -306,21 +306,23 @@ def test_the_extension_set_alone_never_loads_the_primary_dataset(monkeypatch):
 
 
 @pytest.mark.parametrize("name", ["primary", "extension"])
-def test_adjudication_rebuilds_each_committed_final_record(monkeypatch, tmp_path, name):
-    import os, shutil
-    from dataclasses import replace
+def test_adjudication_rebuilds_each_committed_final_record(tmp_path, name):
+    """The record builder alone: adjudicate.main also checks quotes against the abstracts,
+    which are not committed (copyright), so CI cannot run it."""
+    import json, os
     from benchmark.external.curation import adjudicate
     tree = trees.by_name(name)
-    committed = tree.final
-    extraction = tmp_path / "extraction"
-    for p in ("pass1", "pass2"):
-        shutil.copytree(os.path.join(tree.extraction, p), extraction / p)
-    shutil.copy(tree.adjudication_log, extraction / "adjudication.json")
-    monkeypatch.setattr(trees, name.upper(), replace(tree, extraction=str(extraction)))
-    assert adjudicate.main(name) == 0
-    assert sorted(os.listdir(extraction / "final")) == sorted(os.listdir(committed))
-    for fn in os.listdir(committed):
-        assert (extraction / "final" / fn).read_text() == open(os.path.join(committed, fn)).read(), fn
+    log = json.load(open(tree.adjudication_log, encoding="utf-8"))
+    passes, snaps = {}, {}
+    for fn in sorted(os.listdir(os.path.join(tree.extraction, "pass1"))):
+        drug = fn[:-5]
+        p1, p2 = (json.load(open(os.path.join(tree.extraction, p, fn), encoding="utf-8")) for p in ("pass1", "pass2"))
+        passes[drug] = (p1, p2, log.get(drug, {}))
+        snaps[drug] = json.load(open(os.path.join(tree.search, fn), encoding="utf-8"))
+    assert adjudicate.write_final(passes, snaps, str(tmp_path)) == []
+    assert sorted(os.listdir(tmp_path)) == sorted(os.listdir(tree.final))
+    for fn in os.listdir(tree.final):
+        assert (tmp_path / fn).read_text() == open(os.path.join(tree.final, fn)).read(), fn
 
 
 @pytest.mark.parametrize("name", ["primary", "extension"])
