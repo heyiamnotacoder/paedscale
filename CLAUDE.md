@@ -112,6 +112,8 @@ Grades: **A** passes concordance vs a real guideline · **B** solid PK, no guide
 - **Target-concentration regimens** (`compute_target_regimen`, `rec.target_regimen`): only cited
   windows in `TARGETS`; every uncited choice (aim, infusion time, interval rule) is listed and
   flagged; adult-scaled Vd for a peak target is flagged as likely low; always "confirm by TDM".
+  The agent tool takes no pediatric Vd (a model-chosen number cannot be tied to its source);
+  safety flags go in `alerts`, which the UI shows prominently.
 - **Known engine limits** (engine kept as-is):
   - allometry×Cmax **underdoses concentration-dependent aminoglycosides** — agent must
     guideline-anchor + flag exposure-target mismatch + TDM (verified gentamicin/amikacin).

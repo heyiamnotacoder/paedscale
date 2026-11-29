@@ -37,17 +37,29 @@ def test_the_tool_refuses_before_the_engine_has_run():
     assert "error" in out and "compute_pediatric_dose" in out["error"]
 
 
-def test_a_wrong_target_or_uncited_volume_comes_back_as_a_tool_error():
+def test_a_wrong_target_comes_back_as_a_tool_error():
     case, state = _child("gentamicin"), _state(GENTA_DOSSIER)
     _build_compute(case, state)({"drug": "gentamicin", "weight_kg": 20.0, "age_years": 6.0})
+    assert "error" in _build_target_regimen(state)({"target_id": "gentamicin_neonate"})
+
+
+def test_the_model_cannot_supply_a_pediatric_volume():
+    # A model-chosen Vd cannot be tied to a source reliably, so the tool takes none: the
+    # adult-scaled volume is used and, for a peak target, flagged as likely too low.
+    case, state = _child("gentamicin"), _state(dict(GENTA_DOSSIER, citations=[
+        {"claim": "pediatric gentamicin Vd 0.4 L/kg in children", "source": "PMID 19271781"}]))
+    _build_compute(case, state)({"drug": "gentamicin", "weight_kg": 20.0, "age_years": 6.0})
     tool = _build_target_regimen(state)
-    assert "error" in tool({"target_id": "gentamicin_neonate"})
-    assert "error" in tool({"vd_l_per_kg": 0.3})
-    state["last_dossier"]["citations"] = [{"claim": "pediatric Vd 0.3 L/kg", "source": "PMID: 12345678"}]
-    assert "error" in tool({"vd_l_per_kg": 0.35, "vd_citation": 0})  # not the value the citation reports
-    ok = tool({"vd_l_per_kg": 0.3, "vd_citation": 0})
-    assert any("supplied by the agent" in w for w in ok["warnings"]), ok["warnings"]
-    assert ok["predicted_pk"]["vd_l"] == 6.0
+    for args in ({"vd_l_per_kg": 0.4}, {"vd_l_per_kg": 0.4, "vd_citation": 0},
+                 {"vd_l_per_kg": 0.4, "vd_source": "PMID 19271781"}):
+        out = tool(args)
+        assert "error" in out and "volume" in out["error"].lower(), (args, out)
+    ok = tool({})
+    assert ok["predicted_pk"]["vd_basis"].startswith("adult")
+    assert any("likely too LOW" in a for a in ok["alerts"]), ok["alerts"]
+    schema = next(t for t in __import__("agents.agent", fromlist=["TOOLS"]).TOOLS
+                  if t["name"] == "compute_target_regimen")["input_schema"]["properties"]
+    assert not {"vd_l_per_kg", "vd_citation", "vd_source"} & set(schema)
 
 
 def test_a_new_engine_call_clears_a_stale_regimen():
@@ -121,48 +133,10 @@ def test_tool_inputs_that_break_the_maths_come_back_as_errors_not_crashes():
     case, state = _child(), _state(VANCO_DOSSIER)
     _build_compute(case, state)({"drug": "vancomycin", "weight_kg": 20.0, "age_years": 6.0})
     tool = _build_target_regimen(state)
-    for bad in ({"interval_h": 1e6}, {"interval_h": 1e300},
-                {"vd_l_per_kg": 1e-9, "vd_citation": 0}, {"vd_l_per_kg": True, "vd_citation": 0},
-                {"vd_l_per_kg": 5.0, "vd_citation": 0}):
+    for bad in ({"interval_h": 1e6}, {"interval_h": 1e300}, {"interval_h": True},
+                {"aim": float("nan")}, {"aim": "500"}):
         out = tool(bad)
         assert "error" in out, (bad, out)
-
-
-def test_a_pediatric_volume_needs_a_pmid_or_doi():
-    case, state = _child("gentamicin"), _state(GENTA_DOSSIER)
-    _build_compute(case, state)({"drug": "gentamicin", "weight_kg": 20.0, "age_years": 6.0})
-    state["last_dossier"]["citations"] = [{"claim": "Vd", "source": "trust me"}]
-    assert "error" in _build_target_regimen(state)({"vd_l_per_kg": 0.3, "vd_citation": 0})
-
-
-def test_a_pediatric_volume_must_point_at_a_retrieved_dossier_citation():
-    # The model cannot write its own source: it picks a citation the retrieval subagent returned.
-    touw = "Touw DJ. Clin Pharmacokinet. 2009;48(2):71-88. PMID: 19271781."
-    case, state = _child("gentamicin"), _state(dict(GENTA_DOSSIER, citations=[
-        {"claim": "adult CL", "source": "openFDA label"},
-        {"claim": "pediatric gentamicin Vd 0.4 L/kg", "source": touw},
-        {"claim": "adult CL 5 L/h; see PMID 22222222", "source": "openFDA label"},
-        {"claim": "pediatric Vd 0.45 L/kg", "source": "Example. PMCID: PMC1234567"}]))
-    _build_compute(case, state)({"drug": "gentamicin", "weight_kg": 20.0, "age_years": 6.0})
-    tool = _build_target_regimen(state)
-    for bad in ({"vd_l_per_kg": 0.4}, {"vd_l_per_kg": 0.4, "vd_citation": 4},
-                {"vd_l_per_kg": 0.4, "vd_citation": 2},  # a PMID in the claim is not the source
-                {"vd_l_per_kg": 1.5, "vd_citation": 1},  # the citation reports 0.4, not 1.5
-                {"vd_l_per_kg": "0.4", "vd_citation": 1}, {"vd_l_per_kg": True, "vd_citation": 1},
-                {"vd_l_per_kg": 0.4, "vd_citation": -1}, {"vd_l_per_kg": 0.4, "vd_citation": True},
-                {"vd_l_per_kg": 0.4, "vd_citation": 0},  # a citation without a PMID or DOI
-                {"vd_l_per_kg": 0.4, "vd_source": "PMID 99999999"}):
-        assert "error" in tool(bad), bad
-    ok = tool({"vd_l_per_kg": 0.4, "vd_citation": 1})
-    assert ok["available"] is True and touw in ok["predicted_pk"]["vd_basis"], ok["predicted_pk"]
-    assert tool({"vd_l_per_kg": 0.45, "vd_citation": 3})["available"] is True
-
-
-def test_the_volume_error_reads_sensibly_with_no_citations():
-    case, state = _child("gentamicin"), _state(GENTA_DOSSIER)
-    _build_compute(case, state)({"drug": "gentamicin", "weight_kg": 20.0, "age_years": 6.0})
-    err = _build_target_regimen(state)({"vd_l_per_kg": 0.4, "vd_citation": 0})["error"]
-    assert "-1" not in err and "no citations" in err, err
 
 
 def test_a_discordant_daily_dose_in_mg_is_flagged_too():
@@ -172,29 +146,3 @@ def test_a_discordant_daily_dose_in_mg_is_flagged_too():
     rec = attach_target_regimen({"blocked": False, "final_dose_mg_per_day": 300.0}, state)
     warns, alerts = rec["target_regimen"]["warnings"], rec["target_regimen"]["alerts"]
     assert warns[0].startswith("DISCORDANT") and alerts[0] == warns[0], warns
-
-
-def test_only_the_number_stated_as_the_pediatric_vd_in_l_per_kg_counts():
-    from agents.agent import _vd_citation_problem
-    cite = lambda claim: [{"claim": claim, "source": "PMID 19271781"}]
-    for claim, vd in (("pediatric Vd 0.3 L/kg; CL 1.2 mL/min/kg", 1.2),
-                      ("Vd 0.3 L/kg (range 0.2-1.4)", 1.4),
-                      ("Vd 0.3 L/kg in 1.5 yr olds", 1.5),
-                      ("adult Vd 0.25 L/kg", 0.25),
-                      ("Neonatal gentamicin Vd 1.2 L (mean weight 3 kg)", 1.2),
-                      ("Vd 0.7 L/kg in children aged 1 year", 1.0),
-                      ("CL 0.4 L/h/kg; Vd 0.7 L/kg", 0.4),
-                      ("Vd 0.25 L/kg in healthy volunteers", 0.25),
-                      ("Vd in rats 0.3 L/kg", 0.3),
-                      ("infant volume 0.4 L/kg/h", 0.4),
-                      ("Vd and CL were 0.1 L/kg/h and 0.3 L/kg in children", 0.1),
-                      ("Vd up to 1.4 L/kg in children", 1.4),
-                      ("Vd increased by 0.3 L/kg in neonates", 0.3),
-                      ("Vd/F 2.0 L/kg in children", 2.0)):
-        assert _vd_citation_problem(cite(claim), 0, vd), (claim, vd)
-    for claim, vd in (("pediatric Vd 0.3 L/kg; CL 1.2 mL/min/kg", 0.3),
-                      ("Neonatal volume of distribution 0.45 L/kg", 0.45),
-                      ("Vd = 0.62 L/kg (preterm)", 0.62),
-                      ("In neonates Vd was 0.3 ± 0.1 L/kg", 0.3)):
-        assert _vd_citation_problem(cite(claim), 0, vd) is None, (claim, vd)
-    assert _vd_citation_problem({"0": cite("Vd 0.3 L/kg")[0]}, 0, 0.3)  # not a list: refused

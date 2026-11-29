@@ -14,7 +14,6 @@ import json
 import math
 from typing import Optional
 import os
-import re
 
 from anthropic import Anthropic
 
@@ -22,8 +21,7 @@ import retrieval
 from engine.formulation import attach_administration
 from engine.pk_cache import CACHE as PK_CACHE
 from engine.uncertainty import dose_uncertainty_interval
-from engine.target_concentration import (TARGETS, add_alert, citation_ids,
-                                         target_concentration_regimen)
+from engine.target_concentration import TARGETS, add_alert, target_concentration_regimen
 from engine.pk_engine import (
     compute_pediatric_dose,
     estimate_gfr_bedside_schwartz,
@@ -78,8 +76,8 @@ Engine vs guideline (validated limits — act on them):
 - Michaelis–Menten / null adult CL (e.g. phenytoin): do NOT invent linear CL; guideline-only or D.
 - Titration drugs with no adult mg/day: no false precision; guideline/titrate language, not fake CSS.
 - Cited exposure target (vancomycin AUC, gentamicin peak/trough): after compute, call
-  compute_target_regimen (pass vd_l_per_kg only with vd_citation, the index of the dossier
-  citation that reports that pediatric Vd).
+  compute_target_regimen (it uses the engine's adult-scaled Vd; a peak target flags it as
+  likely too low).
   It is a TDM-confirmed STARTING regimen, decision support only; report its flags."""
 
 TOOLS = [
@@ -156,12 +154,6 @@ TOOLS = [
                 "target_id": {"type": "string", "enum": sorted(TARGETS)},
                 "aim": {"type": "number", "description": "Aim inside the cited window."},
                 "interval_h": {"type": "number"},
-                "vd_l_per_kg": {"type": "number",
-                                "description": "Pediatric Vd from a retrieved source only."},
-                "vd_citation": {"type": "integer",
-                                "description": "Index (from 0) of the retrieved dossier citation "
-                                               "whose claim states this Vd; required with "
-                                               "vd_l_per_kg."},
             },
         },
     },
@@ -475,42 +467,6 @@ _TARGET_TOOL_KEYS = tuple(next(t for t in TOOLS if t["name"] == "compute_target_
 _CONCORDANCE_BAND = (0.67, 1.5)
 
 
-# The number stated as the volume, in L/kg, right after "Vd" or "volume (of distribution)"
-# with at most "=", ":", "was", "of" or "is" between: "Vd = 0.3 ± 0.1 L/kg" states 0.3, while
-# "Vd 1.2 L", "Vd up to 1.4 L/kg", "Vd/F 2 L/kg" and "volume 0.4 L/kg/h" state none.
-_VD_STATED = re.compile(
-    r"\b(?:V\s?d|Vss|volume(?:\s+of\s+distribution)?)(?!\s*/)\s*(?:=|:|\bwas\b|\bof\b|\bis\b)?\s*"
-    r"(\d+(?:\.\d+)?)(?:\s*(?:±|\+/-)\s*\d+(?:\.\d+)?)?\s*L\s*/\s*kg\b(?!\s*/)", re.IGNORECASE)
-# A pediatric Vd claim must say which children it is about.
-_PEDIATRIC = re.compile(r"neonat|newborn|preterm|infant|child|paediatric|pediatric|adolescent",
-                        re.IGNORECASE)
-
-
-def _vd_citation_problem(citations: list, index, vd_l_per_kg) -> Optional[str]:
-    """Why dossier citation `index` cannot support a pediatric Vd of `vd_l_per_kg`, or None.
-
-    The citation's own source must name a PMID, PMCID or DOI, and its claim must name a
-    pediatric population and state this value in L/kg as the volume: the model points at a
-    retrieved finding, it does not pick one. Unusual wording is refused (fail closed).
-    """
-    if not _is_finite_number(vd_l_per_kg):
-        return f"vd_l_per_kg must be a number (got {vd_l_per_kg!r})."
-    if not isinstance(citations, list) or not citations:
-        return "The retrieved dossier has no citations, so no pediatric Vd can be cited."
-    if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < len(citations):
-        return (f"vd_l_per_kg needs vd_citation, the index (0 to {len(citations) - 1}) of the "
-                "dossier citation that reports it.")
-    c = citations[index]
-    if not isinstance(c, dict) or not citation_ids(str(c.get("source", ""))):
-        return f"Dossier citation {index}'s source names no PMID, PMCID or DOI."
-    claim = str(c.get("claim", ""))
-    stated = [float(x) for x in _VD_STATED.findall(claim)]
-    if not _PEDIATRIC.search(claim) or not any(abs(v - vd_l_per_kg) < 0.005 for v in stated):
-        return (f"Dossier citation {index} does not report a pediatric Vd of {vd_l_per_kg:g} L/kg "
-                f"(its claim: '{claim}').")
-    return None
-
-
 def _target_regimen_for(state: dict, args: dict) -> dict:
     """Run the target-concentration solver on the last prescribable engine case."""
     engine_case = state.get("last_compute_case")
@@ -518,20 +474,12 @@ def _target_regimen_for(state: dict, args: dict) -> dict:
         return {"error": "Call compute_pediatric_dose successfully first: the target regimen "
                          "uses its predicted clearance and volume."}
     opts = {k: args[k] for k in _TARGET_TOOL_KEYS if args.get(k) is not None}
-    if "vd_source" in args:
-        return {"error": "vd_source is not accepted: pass vd_citation, the index of the "
-                         "retrieved dossier citation that reports the pediatric Vd."}
-    index = opts.pop("vd_citation", None)
-    if opts.get("vd_l_per_kg") is not None:
-        # Cite-or-abstain: the model cannot write a source of its own (an invented PMID looks
-        # like a real one); it can only point at a citation the retrieval subagent returned.
-        citations = (state.get("last_dossier") or {}).get("citations") or []
-        problem = _vd_citation_problem(citations, index, opts["vd_l_per_kg"])
-        if problem:
-            return {"error": f"{problem} Without a retrieved pediatric Vd, leave vd_l_per_kg out: "
-                             "the adult-scaled volume is used and flagged."}
-        c = citations[index]
-        opts["vd_source"] = f"{c['source']} [dossier: {c.get('claim', '')}]"
+    if any(k.startswith("vd_") for k in args):
+        # Cite-or-abstain: a model-chosen volume cannot be tied reliably to a retrieved source,
+        # so the regimen uses the engine's adult-scaled Vd and flags it for peak targets.
+        return {"error": "A pediatric volume cannot be supplied here: the regimen uses the "
+                         "engine's adult-scaled volume (flagged as likely too low for a peak "
+                         "target). Anchor to the guideline dose and recommend TDM instead."}
     try:
         out = target_concentration_regimen(dict(engine_case), opts.pop("target_id", None),
                                            n_draws=AGENT_UNCERTAINTY_DRAWS, **opts)

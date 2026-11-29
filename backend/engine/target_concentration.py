@@ -561,7 +561,7 @@ def target_concentration_regimen(case: dict, target_id: Optional[str] = None, *,
     warnings += [f"Assumption: {a}" for a in assumptions]
     if vd_l_per_kg is not None:
         vd, vd_basis = vd_l_per_kg * weight, f"pediatric {vd_l_per_kg} L/kg ({vd_source.strip()})"
-        add_alert(flags, f"Pediatric Vd {vd_l_per_kg} L/kg was supplied by the agent from "
+        add_alert(flags, f"Pediatric Vd {vd_l_per_kg} L/kg was supplied by the caller from "
                          f"'{vd_source.strip()}': verify the citation before relying on the dose.")
     else:
         vd, vd_basis = pk.vd_child_l, "adult Vd scaled linearly by weight (engine)"
