@@ -28,6 +28,7 @@ load_dotenv()  # pulls ANTHROPIC_API_KEY from backend/.env
 from agents.agent import ORCHESTRATOR_MODEL, run_case  # noqa: E402  (after load_dotenv)
 from engine.child_pugh import hi_gate_error  # noqa: E402
 from engine.pk_engine import compute_pediatric_dose, result_to_dict  # noqa: E402
+from engine.ages import postnatal_weeks_from_case, resolve_ages  # noqa: E402
 from engine.renal import renal_assessment_for_case  # noqa: E402
 
 # Chat follow-ups are a single cheap call; default to the orchestrator model so it always works,
@@ -282,24 +283,26 @@ def pk(case: Case):
     renal = renal_assessment_for_case(case.model_dump())
     if renal and renal.safety_stop:
         raise HTTPException(400, " ".join(renal.notes))
-    try:
-        r = compute_pediatric_dose(
-            drug=case.drug, weight_kg=case.weight_kg,
-            cl_adult_l_h=seed["cl_adult_l_h"], vd_adult_l=seed["vd_adult_l"],
-            fm=seed["fm"], target_metric=seed["target_metric"],
-            age_years=case.age_years, pma_weeks=case.pma_weeks,
-            gestational_age_weeks=case.gestational_age_weeks,
-            postnatal_age_weeks=case.postnatal_age_weeks,
-            adult_dose_mg_per_day=seed.get("typical_adult_dose_mg_per_day"),
-            renal_function_fraction=renal.renal_function_fraction if renal else 1.0,
-            hepatic_function_fraction=1.0,  # drug-specific; no automatic hepatic reduction
-            route=case.route,
-            oral_bioavailability=seed.get("oral_bioavailability", 1.0),
-            toxic_dose_mg_per_kg_per_day=seed.get("toxic_dose_mg_per_kg_per_day"),
-            effective_dose_mg_per_kg_per_day=seed.get("effective_dose_mg_per_kg_per_day"),
-        )
-    except ValueError as e:
-        raise HTTPException(400, str(e))
+    # Unusable ages are the caller's fault (400); anything the engine raises after this is a bug.
+    ages = resolve_ages(case.age_years, case.pma_weeks, case.gestational_age_weeks,
+                        postnatal_weeks_from_case(case.model_dump()))
+    if ages.pma_weeks is None or (ages.problem and case.pma_weeks is None):
+        raise HTTPException(400, f"Cannot resolve postmenstrual age: {ages.problem}.")
+    r = compute_pediatric_dose(
+        drug=case.drug, weight_kg=case.weight_kg,
+        cl_adult_l_h=seed["cl_adult_l_h"], vd_adult_l=seed["vd_adult_l"],
+        fm=seed["fm"], target_metric=seed["target_metric"],
+        age_years=case.age_years, pma_weeks=case.pma_weeks,
+        gestational_age_weeks=case.gestational_age_weeks,
+        postnatal_age_weeks=case.postnatal_age_weeks,
+        adult_dose_mg_per_day=seed.get("typical_adult_dose_mg_per_day"),
+        renal_function_fraction=renal.renal_function_fraction if renal else 1.0,
+        hepatic_function_fraction=1.0,  # drug-specific; no automatic hepatic reduction
+        route=case.route,
+        oral_bioavailability=seed.get("oral_bioavailability", 1.0),
+        toxic_dose_mg_per_kg_per_day=seed.get("toxic_dose_mg_per_kg_per_day"),
+        effective_dose_mg_per_kg_per_day=seed.get("effective_dose_mg_per_kg_per_day"),
+    )
     out = result_to_dict(r)
     out["renal_assessment"] = asdict(renal) if renal else None
     return out

@@ -23,6 +23,7 @@ from engine.formulation import attach_administration
 from engine.pk_cache import CACHE as PK_CACHE
 from engine.uncertainty import dose_uncertainty_interval
 from engine.pk_engine import compute_pediatric_dose, result_to_dict
+from engine.ages import postnatal_weeks_from_case
 from engine.renal import renal_assessment_for_case, renal_reduction_applied
 from skills import load_skill, list_skills
 
@@ -227,7 +228,7 @@ _COMPUTE_KEYS = frozenset({
     "adult_dose_mg_per_day", "adult_interval_h", "renal_function_fraction",
     "hepatic_function_fraction", "toxic_dose_mg_per_kg_per_day",
     "effective_dose_mg_per_kg_per_day", "route", "oral_bioavailability",
-    "routes_allowed", "assume_term",
+    "routes_allowed",
 })
 
 
@@ -460,6 +461,7 @@ def _build_compute(case: dict, state: dict):
             if renal_stop:
                 reason = " ".join(case["renal_assessment"].get("notes") or []) or (
                     "SAFETY STOP — implausible serum creatinine.")
+                state["blocked_reason"] = reason   # a property of the case: sticky, unlike PK
                 return {
                     "error": reason, "blocked": True, "block_reason": reason,
                     "recommended_dose_mg_per_day": None,
@@ -616,11 +618,10 @@ def _normalize_case(case: dict) -> dict:
     if c["calculator_mode"] == "adult_hi":
         c["hepatic_impairment"] = True
     # postnatal days → weeks for engine if provided
-    if c.get("postnatal_age_days") is not None and c.get("postnatal_age_weeks") is None:
-        try:
-            c["postnatal_age_weeks"] = float(c["postnatal_age_days"]) / 7.0
-        except (TypeError, ValueError):
-            pass
+    if c.get("postnatal_age_weeks") in (None, ""):
+        pna = postnatal_weeks_from_case(c)
+        if pna is not None:
+            c["postnatal_age_weeks"] = pna
     if "renal_function_fraction" not in c:
         renal = renal_assessment_for_case(c)
         if renal is not None:
@@ -747,6 +748,9 @@ def run_case(case: dict, on_step=None, max_turns: int = 12) -> dict:
     from engine.child_pugh import hi_gate_error, resolve_calculator_mode
 
     gate = hi_gate_error(case)
+    renal = case.get("renal_assessment") or {}
+    if not gate and renal.get("safety_stop"):
+        gate = " ".join(renal.get("notes") or [])
     if gate:
         if on_step:
             on_step(gate)

@@ -91,16 +91,16 @@ def _resolve_pma_weeks(
     pma_weeks: Optional[float],
     gestational_age_weeks: Optional[float],
     postnatal_age_weeks: Optional[float],
-    assume_term: bool = True,
 ) -> tuple[float, list[str]]:
     """Postmenstrual age (weeks) for the dose, via engine.ages (shared with the renal step).
 
     A child < 2 yr with no gestational age is assumed term and the warning is ALWAYS returned
-    (CLAUDE.md: assume term AND surface it); `assume_term` is kept for call compatibility only.
-    Raises ValueError (with the reason) when no usable PMA can be formed.
+    (CLAUDE.md: assume term AND surface it). Raises ValueError (with the reason) when no
+    usable PMA can be formed, or when the ages disagree and no explicit PMA settles it.
+    An explicit pma_weeks is authoritative: a disagreement then only adds a warning.
     """
     ages = resolve_ages(age_years, pma_weeks, gestational_age_weeks, postnatal_age_weeks)
-    if ages.pma_weeks is None:
+    if ages.pma_weeks is None or (ages.problem and pma_weeks is None):
         raise ValueError(f"Cannot resolve postmenstrual age: {ages.problem}.")
     warnings: list[str] = []
     if ages.assumed_term:
@@ -110,8 +110,8 @@ def _resolve_pma_weeks(
         )
     if ages.problem:
         warnings.append(
-            f"AGE INPUTS: {ages.problem}. The dose used postmenstrual age {ages.pma_weeks:g} wk; "
-            "check the ages before using this dose."
+            f"AGE INPUTS: {ages.problem}. The dose used the explicit postmenstrual age "
+            f"{ages.pma_weeks:g} wk; check the ages before using this dose."
         )
     return ages.pma_weeks, warnings
 
@@ -138,7 +138,6 @@ def compute_pediatric_dose(
     # None = unknown F (oral hard-stops as data gap). Do not default to 1.0 — that invents absorption.
     oral_bioavailability: Optional[float] = None,
     routes_allowed: Optional[list[str]] = None,  # explicit viable routes; None = infer from F
-    assume_term: bool = True,
     # Sampled curves from engine/uncertainty.py only. Not in the agent tool schema or
     # _COMPUTE_KEYS, so the model can never pass invented curves.
     maturation: Optional[dict] = None,
@@ -156,7 +155,7 @@ def compute_pediatric_dose(
     is raised because pediatric absorption can differ).
     """
     pma, warnings = _resolve_pma_weeks(
-        age_years, pma_weeks, gestational_age_weeks, postnatal_age_weeks, assume_term
+        age_years, pma_weeks, gestational_age_weeks, postnatal_age_weeks
     )
 
     fm = fm or {}

@@ -345,11 +345,10 @@ def test_dose_warns_when_explicit_pma_disagrees_with_other_ages():
     assert any("inconsistent" in w for w in r.warnings)
 
 
-def test_assumed_term_warning_cannot_be_switched_off():
+def test_assumed_term_warning_is_always_surfaced():
     from engine.pk_engine import compute_pediatric_dose
     r = compute_pediatric_dose(drug="x", weight_kg=4, cl_adult_l_h=4.2, vd_adult_l=49,
-                               fm={"renal_gfr": 0.9}, age_years=0.1, assume_term=False,
-                               adult_dose_mg_per_day=2000)
+                               fm={"renal_gfr": 0.9}, age_years=0.1, adult_dose_mg_per_day=2000)
     assert any("assumed TERM" in w for w in r.warnings)
 
 
@@ -400,3 +399,44 @@ def test_creatinine_safety_stop_blocks_the_dose():
         "fm": {"renal_gfr": 0.9}, "age_years": 6, "adult_dose_mg_per_day": 2000,
     })
     assert out.get("blocked") and out.get("recommended_dose_mg_per_kg_per_day") is None
+
+
+
+# --- Review of the renal.py / ages.py commit -------------------------------------------------
+
+def test_dose_refuses_when_age_and_postnatal_age_disagree_without_explicit_pma():
+    # 10 y but "1 week" postnatal: dosing at a newborn's maturation would be a gross error.
+    from engine.pk_engine import compute_pediatric_dose
+    with pytest.raises(ValueError, match="inconsistent"):
+        compute_pediatric_dose(drug="x", weight_kg=30, cl_adult_l_h=4.2, vd_adult_l=49,
+                               fm={"renal_gfr": 0.9}, age_years=10, postnatal_age_weeks=1,
+                               adult_dose_mg_per_day=2000)
+
+
+def test_age_zero_with_postnatal_days_is_not_a_conflict():
+    # The API documents age_years=0 as "neonate"; the postnatal age then carries the age.
+    r = assess_renal_function(weight_kg=4.2, height_cm=55, serum_creatinine_mg_dl=0.3,
+                              age_years=0, gestational_age_weeks=40, postnatal_age_weeks=6)
+    assert r.status == "estimated"
+
+
+def test_estimate_discloses_the_derivation_population():
+    r = assess_renal_function(weight_kg=20, height_cm=120, serum_creatinine_mg_dl=1.5, age_years=6)
+    assert any("enzymatic" in n.lower() for n in r.notes)
+
+
+def test_run_case_hard_stops_on_the_creatinine_safety_stop():
+    from agents.agent import run_case
+
+    out = run_case(_case(age_years=6, weight_kg=20, height_cm=120, serum_creatinine_mg_dl=44))
+    assert out["recommendation"] is None and "SAFETY STOP" in out["error"]
+
+
+def test_pk_endpoint_does_not_turn_engine_errors_into_400():
+    # Only unusable AGES are the caller's fault (400); the age check happens before the engine.
+    from fastapi.testclient import TestClient
+    from api.main import app
+
+    res = TestClient(app).post("/pk", json={"drug": "vancomycin", "age_years": 10,
+                                            "weight_kg": 30, "postnatal_age_weeks": 1})
+    assert res.status_code == 400 and "inconsistent" in res.json()["detail"]

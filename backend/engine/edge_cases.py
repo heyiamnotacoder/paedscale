@@ -8,6 +8,7 @@ Hints (e.g. dosing_weight_kg) are suggestions for the agent — never silent rew
 from __future__ import annotations
 
 from typing import Any, Optional
+from engine.renal import renal_reduction_applied
 
 # Known prodrugs (parent name → active moiety note). Extend carefully.
 _PRODRUGS = {
@@ -149,8 +150,6 @@ def assess_edge_cases(
 
     # ---- illness / organ impairment ----
     if renal:
-        from engine.renal import renal_reduction_applied
-
         estimate = case.get("renal_assessment") or {}
         if renal_reduction_applied(case.get("renal_function_fraction")):
             why = "organ-function modifier applied to renal pathways"

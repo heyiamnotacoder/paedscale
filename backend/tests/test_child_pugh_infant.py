@@ -93,3 +93,15 @@ def test_flag_wording_when_a_class_was_entered():
                               **NEWBORN_LABS))
     text = " ".join(_organ_function_flags(n))
     assert "entered class" in text and "is required" not in text
+
+
+
+def test_unusable_ages_refuse_to_score_rather_than_fail_open():
+    for ages in (dict(age_years=0.1, gestational_age_weeks=19),
+                 dict(age_years=0.3, postnatal_age_weeks="")):
+        patch = resolve_child_pugh(_case(**ages, **NEWBORN_LABS))
+        assert "child_pugh" not in patch, ages
+
+
+def test_flag_does_not_overstate_the_infant_inr():
+    assert "INR would inflate" not in INFANT_CHILD_PUGH_FLAG

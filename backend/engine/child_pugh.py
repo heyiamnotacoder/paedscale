@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
+from engine.ages import postnatal_weeks_from_case, resolve_ages
+
 
 def _bilirubin_points(bilirubin_mg_dl: float) -> int:
     if bilirubin_mg_dl < 2.0:
@@ -143,8 +145,8 @@ INFANT_LAB_SCORING_MIN_WEEKS = 26.0
 INFANT_LAB_SCORING_MIN_PMA_WEEKS = 40.0 + INFANT_LAB_SCORING_MIN_WEEKS
 INFANT_CHILD_PUGH_FLAG = (
     "Child-Pugh labs NOT scored: under 6 months (corrected for prematurity), physiological "
-    "jaundice and the naturally longer INR of young infants would inflate adult Child-Pugh "
-    "points."
+    "jaundice and coagulation values that are still maturing make adult Child-Pugh points "
+    "unreliable."
 )
 INFANT_HI_GATE = (
     "Hepatic-impairment cases under 6 months (corrected for prematurity) need a "
@@ -154,20 +156,17 @@ INFANT_HI_GATE = (
 
 
 def _young_infant(case: dict) -> bool:
-    """Under 26 weeks postnatal, or under 66 weeks PMA (26 weeks corrected age)."""
-    from engine.ages import resolve_ages
+    """Under 26 weeks postnatal, or under 66 weeks PMA (26 weeks corrected age).
 
-    pna = case.get("postnatal_age_weeks")
-    if pna is None and case.get("postnatal_age_days") not in (None, ""):
-        try:
-            pna = float(case["postnatal_age_days"]) / 7.0
-        except (TypeError, ValueError):
-            pna = None
+    Unusable or missing ages count as young: refuse to score rather than fail open.
+    """
     ages = resolve_ages(case.get("age_years"), case.get("pma_weeks"),
-                        case.get("gestational_age_weeks"), pna)
+                        case.get("gestational_age_weeks"), postnatal_weeks_from_case(case))
+    if ages.pma_weeks is None:
+        return True
     if ages.postnatal_age_weeks is not None and ages.postnatal_age_weeks < INFANT_LAB_SCORING_MIN_WEEKS:
         return True
-    return ages.pma_weeks is not None and ages.pma_weeks < INFANT_LAB_SCORING_MIN_PMA_WEEKS
+    return ages.pma_weeks < INFANT_LAB_SCORING_MIN_PMA_WEEKS
 
 
 def resolve_child_pugh(case: dict) -> dict[str, Any]:

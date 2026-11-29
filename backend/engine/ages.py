@@ -37,6 +37,19 @@ def non_negative(x) -> Optional[float]:
     return v if math.isfinite(v) and v >= 0 else None
 
 
+def postnatal_weeks_from_case(case: dict) -> Optional[float]:
+    """postnatal_age_weeks, else postnatal_age_days / 7 (raw; validated by resolve_ages)."""
+    if case.get("postnatal_age_weeks") not in (None, ""):
+        return case["postnatal_age_weeks"]
+    days = case.get("postnatal_age_days")
+    if days in (None, ""):
+        return None
+    try:
+        return float(days) / 7.0
+    except (TypeError, ValueError):
+        return days  # let resolve_ages report it as not a number
+
+
 def resolve_ages(age_years, pma_weeks, gestational_age_weeks, postnatal_age_weeks) -> Ages:
     """Resolve PMA, GA and postnatal age once, from whichever values were supplied.
 
@@ -49,7 +62,7 @@ def resolve_ages(age_years, pma_weeks, gestational_age_weeks, postnatal_age_week
     raw = (("postmenstrual age", pma_weeks), ("gestational age", gestational_age_weeks),
            ("postnatal age", postnatal_age_weeks), ("age", age_years))
     for name, value in raw:
-        if value is not None and non_negative(value) is None:
+        if value is not None and non_negative(value) is None:  # "" counts as not a number
             return Ages(None, None, None, problem=f"{name} is negative or not a number")
     pma = non_negative(pma_weeks)
     ga = non_negative(gestational_age_weeks)
@@ -59,12 +72,13 @@ def resolve_ages(age_years, pma_weeks, gestational_age_weeks, postnatal_age_week
         return Ages(None, None, None, problem=(
             f"gestational age {ga:g} wk is outside {MIN_GA_WEEKS:g}-{MAX_GA_WEEKS:g} wk"))
 
-    problem = None
-    if pna is not None and age_weeks is not None:
+    problems: list[str] = []
+    # age_years = 0 means "neonate" (API contract), so the postnatal age carries the age.
+    if pna is not None and age_weeks:
         tolerance = max(AGE_AGREEMENT_WEEKS, AGE_AGREEMENT_FRACTION * max(pna, age_weeks))
         if abs(pna - age_weeks) > tolerance:
-            problem = (f"ages are inconsistent: age {age_weeks / 52:g} y but postnatal age "
-                       f"{pna:g} wk")
+            problems.append(f"ages are inconsistent: age {age_weeks / 52:g} y but postnatal "
+                            f"age {pna:g} wk")
     if pna is None:
         pna = age_weeks
     if pna is None and pma is not None and ga is not None:
@@ -81,16 +95,18 @@ def resolve_ages(age_years, pma_weeks, gestational_age_weeks, postnatal_age_week
         return Ages(None, ga, pna, problem="no age was given")
 
     if pna is not None and pna < 0:
-        problem = "ages are inconsistent: postnatal age comes out negative"
+        problems.append("ages are inconsistent: postnatal age comes out negative")
     elif pna is not None and pma_weeks is not None:
         implied_ga = pma - pna
         if ga is None:
             if MIN_GA_WEEKS <= implied_ga <= MAX_GA_WEEKS:
                 ga = implied_ga
             else:
-                problem = (f"ages are inconsistent: postmenstrual {pma:g} wk minus postnatal "
-                           f"{pna:g} wk implies a gestational age of {implied_ga:g} wk")
+                problems.append(f"ages are inconsistent: postmenstrual {pma:g} wk minus "
+                                f"postnatal {pna:g} wk implies a gestational age of "
+                                f"{implied_ga:g} wk")
         elif abs(implied_ga - ga) > GA_TOLERANCE_WEEKS:
-            problem = (f"ages are inconsistent: postmenstrual {pma:g} wk, postnatal {pna:g} wk "
-                       f"and gestational {ga:g} wk do not add up")
-    return Ages(pma, ga, pna, assumed_term=assumed_term, problem=problem)
+            problems.append(f"ages are inconsistent: postmenstrual {pma:g} wk, postnatal "
+                            f"{pna:g} wk and gestational {ga:g} wk do not add up")
+    return Ages(pma, ga, pna, assumed_term=assumed_term,
+                problem="; ".join(problems) or None)
