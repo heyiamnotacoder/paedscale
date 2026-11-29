@@ -22,11 +22,8 @@ import retrieval
 from engine.formulation import attach_administration
 from engine.pk_cache import CACHE as PK_CACHE
 from engine.uncertainty import dose_uncertainty_interval
-from engine.pk_engine import (
-    compute_pediatric_dose,
-    renal_assessment_for_case,
-    result_to_dict,
-)
+from engine.pk_engine import compute_pediatric_dose, result_to_dict
+from engine.renal import renal_assessment_for_case, renal_reduction_applied
 from skills import load_skill, list_skills
 
 ORCHESTRATOR_MODEL = os.environ.get("ORCHESTRATOR_MODEL", "claude-opus-4-8")
@@ -459,6 +456,15 @@ def _build_compute(case: dict, state: dict):
                 _facade = _mode(case)
             except ValueError:
                 _facade = "pediatric"
+            renal_stop = (case.get("renal_assessment") or {}).get("safety_stop")
+            if renal_stop:
+                reason = " ".join(case["renal_assessment"].get("notes") or []) or (
+                    "SAFETY STOP — implausible serum creatinine.")
+                return {
+                    "error": reason, "blocked": True, "block_reason": reason,
+                    "recommended_dose_mg_per_day": None,
+                    "recommended_dose_mg_per_kg_per_day": None,
+                }
             if _facade != "adult_hi" and (state.get("pk_block_reason") or not state.get("pk_ok")):
                 reason = state.get("pk_block_reason") or (
                     "SAFETY STOP — no cited adult PK retrieved; call retrieve_drug_data "
@@ -487,11 +493,16 @@ def _build_compute(case: dict, state: dict):
             # Prefer case route when model omits it.
             if "route" not in merged and case.get("route"):
                 merged["route"] = case["route"]
-            # Child covariates from case if model omitted them.
-            for k in ("weight_kg", "age_years", "pma_weeks", "gestational_age_weeks",
-                      "postnatal_age_weeks"):
-                if k not in merged and case.get(k) is not None:
-                    merged[k] = case[k]
+            # Child covariates: the case is authoritative. When the case carries any age, the
+            # model's age keys are dropped so dose and renal assessment resolve the same PMA.
+            age_keys = ("age_years", "pma_weeks", "gestational_age_weeks", "postnatal_age_weeks")
+            if any(case.get(k) is not None for k in age_keys):
+                for k in age_keys:
+                    merged.pop(k, None)
+                    if case.get(k) is not None:
+                        merged[k] = case[k]
+            if case.get("weight_kg") is not None:
+                merged["weight_kg"] = case["weight_kg"]
             if "drug" not in merged and case.get("drug"):
                 merged["drug"] = case["drug"]
             dossier = state.get("last_dossier") or {}
@@ -658,8 +669,7 @@ def _organ_function_flags(case: dict, applied_renal_frac: float | None = None) -
     renal = case.get("renal_assessment")
     if renal:
         flags.append(_renal_flag(renal, applied_renal_frac))
-    elif case.get("renal_impairment") and case.get("renal_function_fraction") is not None \
-            and float(case["renal_function_fraction"]) < 0.999:
+    elif case.get("renal_impairment") and renal_reduction_applied(case.get("renal_function_fraction")):
         frac = applied_renal_frac if applied_renal_frac is not None else case["renal_function_fraction"]
         flags.append(
             f"RENAL impairment: renal clearance scaled to {float(frac):.2f}x (fraction supplied "

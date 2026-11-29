@@ -12,9 +12,9 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import asdict
 import queue
 import threading
+from dataclasses import asdict
 from typing import Literal
 
 from dotenv import load_dotenv
@@ -27,11 +27,8 @@ load_dotenv()  # pulls ANTHROPIC_API_KEY from backend/.env
 
 from agents.agent import ORCHESTRATOR_MODEL, run_case  # noqa: E402  (after load_dotenv)
 from engine.child_pugh import hi_gate_error  # noqa: E402
-from engine.pk_engine import (  # noqa: E402
-    compute_pediatric_dose,
-    renal_assessment_for_case,
-    result_to_dict,
-)
+from engine.pk_engine import compute_pediatric_dose, result_to_dict  # noqa: E402
+from engine.renal import renal_assessment_for_case  # noqa: E402
 
 # Chat follow-ups are a single cheap call; default to the orchestrator model so it always works,
 # override with CHAT_MODEL (e.g. claude-sonnet-5) to make them cheaper/faster.
@@ -62,12 +59,6 @@ def _oracle_pk() -> dict:
     it exists so the no-key /pk engine check can run against known drugs."""
     with open(EVAL_PK) as f:
         return json.load(f)["drugs"]
-
-
-def _renal(case: "Case"):
-    """Renal assessment from labs vs the age-expected GFR (same mapping as
-    agent._normalize_case). None when no labs; abstained → OF 1.0 (no silent reduction)."""
-    return renal_assessment_for_case(case.model_dump())
 
 
 def _enforce_hi_gate(case: "Case") -> None:
@@ -287,22 +278,28 @@ def pk(case: Case):
     seed = oracle.get(case.drug.strip().lower())
     if not seed:
         raise HTTPException(404, f"'{case.drug}' not in eval oracle {sorted(oracle)}")
-    renal = _renal(case)
-    r = compute_pediatric_dose(
-        drug=case.drug, weight_kg=case.weight_kg,
-        cl_adult_l_h=seed["cl_adult_l_h"], vd_adult_l=seed["vd_adult_l"],
-        fm=seed["fm"], target_metric=seed["target_metric"],
-        age_years=case.age_years, pma_weeks=case.pma_weeks,
-        gestational_age_weeks=case.gestational_age_weeks,
-        postnatal_age_weeks=case.postnatal_age_weeks,
-        adult_dose_mg_per_day=seed.get("typical_adult_dose_mg_per_day"),
-        renal_function_fraction=renal.renal_function_fraction if renal else 1.0,
-        hepatic_function_fraction=1.0,  # drug-specific; no automatic hepatic reduction
-        route=case.route,
-        oral_bioavailability=seed.get("oral_bioavailability", 1.0),
-        toxic_dose_mg_per_kg_per_day=seed.get("toxic_dose_mg_per_kg_per_day"),
-        effective_dose_mg_per_kg_per_day=seed.get("effective_dose_mg_per_kg_per_day"),
-    )
+    # Same renal mapping as agent._normalize_case. None when no labs; abstained → OF 1.0.
+    renal = renal_assessment_for_case(case.model_dump())
+    if renal and renal.safety_stop:
+        raise HTTPException(400, " ".join(renal.notes))
+    try:
+        r = compute_pediatric_dose(
+            drug=case.drug, weight_kg=case.weight_kg,
+            cl_adult_l_h=seed["cl_adult_l_h"], vd_adult_l=seed["vd_adult_l"],
+            fm=seed["fm"], target_metric=seed["target_metric"],
+            age_years=case.age_years, pma_weeks=case.pma_weeks,
+            gestational_age_weeks=case.gestational_age_weeks,
+            postnatal_age_weeks=case.postnatal_age_weeks,
+            adult_dose_mg_per_day=seed.get("typical_adult_dose_mg_per_day"),
+            renal_function_fraction=renal.renal_function_fraction if renal else 1.0,
+            hepatic_function_fraction=1.0,  # drug-specific; no automatic hepatic reduction
+            route=case.route,
+            oral_bioavailability=seed.get("oral_bioavailability", 1.0),
+            toxic_dose_mg_per_kg_per_day=seed.get("toxic_dose_mg_per_kg_per_day"),
+            effective_dose_mg_per_kg_per_day=seed.get("effective_dose_mg_per_kg_per_day"),
+        )
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     out = result_to_dict(r)
     out["renal_assessment"] = asdict(renal) if renal else None
     return out

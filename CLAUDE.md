@@ -22,8 +22,10 @@ frontend/index.html         self-contained UI (form → /calculate/stream → gr
 backend/                    (run all commands from here; backend/ is the package root)
   engine/                   deterministic backbone (no I/O, no LLM)
     constants.py            MATURATION params (TM50/Hill) ONLY — engine backbone. NO per-drug PK.
-    pk_engine.py            DETERMINISTIC math: allometry × maturation, dose solve, oral-F, safety,
-                            renal: Schwartz eGFR ÷ age-expected GFR (Rhodin) → organ-function modifier
+    pk_engine.py            DETERMINISTIC math: allometry × maturation, dose solve, oral-F, safety
+    ages.py                 ONE resolver for PMA / GA / postnatal age (dose and renal share it)
+    renal.py                kidney function: Schwartz eGFR vs normal for the child → renal OF,
+                            abstains outside cited ranges; creatinine > 10 mg/dL = safety stop
     edge_cases.py           deterministic flags: prodrug / obesity / protein-binding / illness
     pk_cache.py             bounded in-process LRU for live dossiers (Render single-dyno shared pool)
     mechanism_score.py      mechanistic-reasoning scorer (6 PRD dimensions)

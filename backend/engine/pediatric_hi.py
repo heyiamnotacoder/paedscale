@@ -69,13 +69,9 @@ def pediatric_hi_should_run(case: dict, fm: Optional[dict] = None) -> bool:
 
 def _renal_stacked(case: dict) -> bool:
     """True only when a renal reduction was actually applied (OF < 1)."""
-    try:
-        frac = case.get("renal_function_fraction")
-        if frac is not None and float(frac) < 0.999:
-            return True
-    except (TypeError, ValueError):
-        pass
-    return False
+    from engine.renal import renal_reduction_applied
+
+    return renal_reduction_applied(case.get("renal_function_fraction"))
 
 
 def pick_pediatric_facade_table(
