@@ -23,7 +23,7 @@ from engine.formulation import attach_administration
 from engine.pk_cache import CACHE as PK_CACHE
 from engine.uncertainty import dose_uncertainty_interval
 from engine.pk_engine import compute_pediatric_dose, result_to_dict
-from engine.ages import postnatal_weeks_from_case
+from engine.ages import age_refusal, postnatal_weeks_from_case, resolve_case_ages
 from engine.renal import renal_assessment_for_case, renal_reduction_applied
 from skills import load_skill, list_skills
 
@@ -622,12 +622,14 @@ def _normalize_case(case: dict) -> dict:
         pna = postnatal_weeks_from_case(c)
         if pna is not None:
             c["postnatal_age_weeks"] = pna
-    # Always assessed, so a supplied fraction cannot bypass the creatinine safety stop.
+    # Always assessed, so a supplied fraction cannot bypass the creatinine safety stop; but a
+    # supplied fraction is not credited to the labs (its flag says it was supplied).
     renal = renal_assessment_for_case(c)
-    if renal is not None:
+    supplied = "renal_function_fraction" in c
+    if renal is not None and (renal.safety_stop or not supplied):
         c["renal_assessment"] = asdict(renal)
         c["estimated_gfr_ml_min_1_73m2"] = renal.egfr_ml_min_1_73m2
-    if "renal_function_fraction" not in c:
+    if not supplied:
         c["renal_function_fraction"] = renal.renal_function_fraction if renal else 1.0
     if "hepatic_function_fraction" not in c:
         c["hepatic_function_fraction"] = 1.0  # drug-specific; note instead of flat modifier
@@ -748,7 +750,13 @@ def run_case(case: dict, on_step=None, max_turns: int = 12) -> dict:
     case = _normalize_case(case)
     from engine.child_pugh import hi_gate_error, resolve_calculator_mode
 
+    try:
+        mode = resolve_calculator_mode(case)
+    except ValueError:
+        mode = "pediatric"
     gate = hi_gate_error(case)
+    if not gate and mode != "adult_hi":
+        gate = age_refusal(resolve_case_ages(case))  # the engine would refuse anyway
     renal = case.get("renal_assessment") or {}
     if not gate and renal.get("safety_stop"):
         gate = " ".join(renal.get("notes") or [])
@@ -756,10 +764,6 @@ def run_case(case: dict, on_step=None, max_turns: int = 12) -> dict:
         if on_step:
             on_step(gate)
         return {"error": gate, "recommendation": None}
-    try:
-        mode = resolve_calculator_mode(case)
-    except ValueError:
-        mode = "pediatric"
     if mode == "adult_hi":
         return _run_adult_hi_case(case, on_step=on_step)
     client = Anthropic()

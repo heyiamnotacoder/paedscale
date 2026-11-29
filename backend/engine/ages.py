@@ -57,8 +57,8 @@ def resolve_ages(age_years, pma_weeks, gestational_age_weeks, postnatal_age_week
     PMA: explicit pma_weeks > GA + postnatal age > assumed term (40 wk) + postnatal age.
     Postnatal age: postnatal_age_weeks > age_years x 52 > PMA - GA.
     `pma_weeks` is None only when no usable PMA can be formed; `problem` then says why. When
-    a PMA exists but the inputs disagree, `problem` is set and the PMA is still returned, so
-    the dose can warn and the renal step can abstain.
+    a PMA exists but the inputs disagree, `problem` is set too: the dose refuses, the renal
+    step abstains and Child-Pugh is not scored from labs.
     """
     raw = (("postmenstrual age", pma_weeks), ("gestational age", gestational_age_weeks),
            ("postnatal age", postnatal_age_weeks), ("age", age_years))
@@ -74,8 +74,11 @@ def resolve_ages(age_years, pma_weeks, gestational_age_weeks, postnatal_age_week
             f"gestational age {ga:g} wk is outside {MIN_GA_WEEKS:g}-{MAX_GA_WEEKS:g} wk"))
 
     problems: list[str] = []
-    # age_years = 0 means "neonate" (API contract), so the postnatal age carries the age.
-    if pna is not None and age_weeks:
+    # age_years = 0 means "neonate" (API contract): it stands for day 0 only when no
+    # postnatal age or PMA was given; otherwise those carry the age.
+    if age_weeks == 0 and (pna is not None or pma is not None):
+        age_weeks = None
+    if pna is not None and age_weeks is not None:
         tolerance = max(AGE_AGREEMENT_WEEKS, AGE_AGREEMENT_FRACTION * max(pna, age_weeks))
         if abs(pna - age_weeks) > tolerance:
             problems.append(f"ages are inconsistent: age {age_weeks / 52:g} y but postnatal "
@@ -111,3 +114,14 @@ def resolve_ages(age_years, pma_weeks, gestational_age_weeks, postnatal_age_week
                             f"{pna:g} wk and gestational {ga:g} wk do not add up")
     return Ages(pma, ga, pna, assumed_term=assumed_term,
                 problem="; ".join(problems) or None)
+
+
+def resolve_case_ages(case: dict) -> Ages:
+    """resolve_ages for a case dict (postnatal days accepted)."""
+    return resolve_ages(case.get("age_years"), case.get("pma_weeks"),
+                        case.get("gestational_age_weeks"), postnatal_weeks_from_case(case))
+
+
+def age_refusal(ages: Ages) -> Optional[str]:
+    """The message every dose path refuses with when the ages are unusable, else None."""
+    return f"Cannot resolve postmenstrual age: {ages.problem}." if ages.problem else None

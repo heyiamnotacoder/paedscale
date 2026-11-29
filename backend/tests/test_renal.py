@@ -477,3 +477,30 @@ def test_pk_endpoint_does_not_turn_engine_errors_into_400():
     res = TestClient(app).post("/pk", json={"drug": "vancomycin", "age_years": 10,
                                             "weight_kg": 30, "postnatal_age_weeks": 1})
     assert res.status_code == 400 and "inconsistent" in res.json()["detail"]
+
+
+def test_supplied_fraction_is_not_credited_to_the_labs():
+    from agents.agent import _normalize_case, _organ_function_flags
+    c = _normalize_case({"drug": "vancomycin", "age_years": 6, "weight_kg": 20,
+                         "height_cm": 120, "serum_creatinine_mg_dl": 0.5,
+                         "renal_impairment": True, "renal_function_fraction": 0.4})
+    assert "renal_assessment" not in c
+    flags = " ".join(_organ_function_flags(c, 0.4))
+    assert "supplied" in flags and "eGFR" not in flags
+
+
+def test_run_case_refuses_inconsistent_ages_before_the_model_runs():
+    from agents.agent import run_case
+
+    out = run_case(_case(age_years=5, weight_kg=18, postnatal_age_weeks=2))
+    assert out["recommendation"] is None and "inconsistent" in out["error"]
+
+
+def test_age_zero_with_an_explicit_pma_is_a_neonate_not_day_zero():
+    from engine.ages import resolve_ages
+    a = resolve_ages(0, 34, 30, None)
+    assert a.problem is None and a.postnatal_age_weeks == 4
+    b = resolve_ages(0, 50, None, None)
+    assert b.problem is None and b.pma_weeks == 50
+    c = resolve_ages(0, None, None, None)
+    assert c.problem is None and c.pma_weeks == 40 and c.assumed_term

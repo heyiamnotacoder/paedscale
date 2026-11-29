@@ -16,7 +16,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Optional
 
-from engine.ages import resolve_ages
+from engine.ages import age_refusal, resolve_ages
 from engine.constants import (
     ADULT_PMA_WEEKS,
     CL_EXPONENT,
@@ -101,7 +101,7 @@ def _resolve_pma_weeks(
     """
     ages = resolve_ages(age_years, pma_weeks, gestational_age_weeks, postnatal_age_weeks)
     if ages.problem:
-        raise ValueError(f"Cannot resolve postmenstrual age: {ages.problem}.")
+        raise ValueError(age_refusal(ages))
     warnings: list[str] = []
     if ages.assumed_term:
         warnings.append(

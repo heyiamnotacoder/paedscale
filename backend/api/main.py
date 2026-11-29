@@ -28,7 +28,7 @@ load_dotenv()  # pulls ANTHROPIC_API_KEY from backend/.env
 from agents.agent import ORCHESTRATOR_MODEL, run_case  # noqa: E402  (after load_dotenv)
 from engine.child_pugh import hi_gate_error  # noqa: E402
 from engine.pk_engine import compute_pediatric_dose, result_to_dict  # noqa: E402
-from engine.ages import postnatal_weeks_from_case, resolve_ages  # noqa: E402
+from engine.ages import age_refusal, resolve_case_ages  # noqa: E402
 from engine.renal import renal_assessment_for_case  # noqa: E402
 
 # Chat follow-ups are a single cheap call; default to the orchestrator model so it always works,
@@ -284,10 +284,9 @@ def pk(case: Case):
     if renal and renal.safety_stop:
         raise HTTPException(400, " ".join(renal.notes))
     # Unusable ages are the caller's fault (400); anything the engine raises after this is a bug.
-    ages = resolve_ages(case.age_years, case.pma_weeks, case.gestational_age_weeks,
-                        postnatal_weeks_from_case(case.model_dump()))
-    if ages.problem:
-        raise HTTPException(400, f"Cannot resolve postmenstrual age: {ages.problem}.")
+    refusal = age_refusal(resolve_case_ages(case.model_dump()))
+    if refusal:
+        raise HTTPException(400, refusal)
     r = compute_pediatric_dose(
         drug=case.drug, weight_kg=case.weight_kg,
         cl_adult_l_h=seed["cl_adult_l_h"], vd_adult_l=seed["vd_adult_l"],

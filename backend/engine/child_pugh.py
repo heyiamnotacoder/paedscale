@@ -8,9 +8,9 @@ pediatric use is uncommon and should be flagged as such by the agent.
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any, NamedTuple, Optional
 
-from engine.ages import postnatal_weeks_from_case, resolve_ages
+from engine.ages import resolve_case_ages
 
 
 def _bilirubin_points(bilirubin_mg_dl: float) -> int:
@@ -155,23 +155,27 @@ INFANT_HI_GATE = (
 )
 
 
-def _lab_scoring_block(case: dict) -> Optional[tuple[str, str]]:
-    """Why Child-Pugh must not be scored from labs, as (flag, gate message), else None.
+class LabScoringBlock(NamedTuple):
+    flag: str           # shown on the result (child_pugh_calc_skipped)
+    gate_message: str   # 400 when a hepatic-impairment case has no entered class
+
+
+def _lab_scoring_block(case: dict) -> Optional[LabScoringBlock]:
+    """Why Child-Pugh must not be scored from labs, else None.
 
     Blocks under 26 weeks postnatal or under 66 weeks PMA (26 weeks corrected age), and
     whenever the ages are missing, unusable or inconsistent: refuse rather than fail open.
     """
-    ages = resolve_ages(case.get("age_years"), case.get("pma_weeks"),
-                        case.get("gestational_age_weeks"), postnatal_weeks_from_case(case))
+    ages = resolve_case_ages(case)
     if ages.problem:
-        return (f"Child-Pugh labs NOT scored: the child's ages cannot be used ({ages.problem}). "
+        return LabScoringBlock(f"Child-Pugh labs NOT scored: the child's ages cannot be used ({ages.problem}). "
                 "Check the ages, or enter a Child-Pugh class.",
                 f"Hepatic-impairment case with unusable ages ({ages.problem}): correct the "
                 "ages or enter a Child-Pugh class (A/B/C).")
     pna = ages.postnatal_age_weeks
     if (pna is not None and pna < INFANT_LAB_SCORING_MIN_WEEKS) or (
             ages.pma_weeks < INFANT_LAB_SCORING_MIN_PMA_WEEKS):
-        return INFANT_CHILD_PUGH_FLAG, INFANT_HI_GATE
+        return LabScoringBlock(INFANT_CHILD_PUGH_FLAG, INFANT_HI_GATE)
     return None
 
 
@@ -199,7 +203,7 @@ def resolve_child_pugh(case: dict) -> dict[str, Any]:
 
     block = _lab_scoring_block(case) if has_labs else None
     if block:
-        out["child_pugh_calc_skipped"] = block[0]
+        out["child_pugh_calc_skipped"] = block.flag
     elif has_labs and has_signs:
         try:
             r = compute_child_pugh(
@@ -301,7 +305,7 @@ def hi_gate_error(case: dict) -> Optional[str]:
         return None
     block = _lab_scoring_block(case)
     if block:
-        return block[1]
+        return block.gate_message
     if _has_complete_labs(case):
         return None
     return HI_GATE_INCOMPLETE
