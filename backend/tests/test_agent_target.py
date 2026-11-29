@@ -156,3 +156,12 @@ def test_the_patients_weight_and_ages_win_over_the_models():
     assert state["last_compute_case"]["weight_kg"] == 20.0
     assert state["last_compute_case"]["age_years"] == 6.0
     assert _build_target_regimen(state)({})["predicted_pk"]["vd_l"] == 5.0  # 17.5 × 20/70
+
+
+def test_a_model_pma_cannot_override_the_patients_gestational_and_postnatal_age():
+    case = _normalize_case({"drug": "gentamicin", "age_years": 0.04, "weight_kg": 1.0,
+                            "gestational_age_weeks": 26.0, "postnatal_age_weeks": 2.0})
+    state = _state(GENTA_DOSSIER)
+    _build_compute(case, state)({"drug": "gentamicin", "weight_kg": 1.0, "pma_weeks": 40.0})
+    assert state["last_compute_case"].get("pma_weeks") is None
+    assert _build_target_regimen(state)({})["predicted_pk"]["pma_weeks"] == 28.0

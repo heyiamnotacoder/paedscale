@@ -583,6 +583,11 @@ def _build_compute(case: dict, state: dict):
                       "postnatal_age_weeks"):
                 if case.get(k) is not None:
                     merged[k] = case[k]
+            # The engine prefers pma_weeks over GA + postnatal age, so a model PMA must not
+            # displace the patient's own GA and postnatal age.
+            if case.get("pma_weeks") is None and case.get("gestational_age_weeks") is not None \
+                    and case.get("postnatal_age_weeks") is not None:
+                merged.pop("pma_weeks", None)
             if "drug" not in merged and case.get("drug"):
                 merged["drug"] = case["drug"]
             dossier = state.get("last_dossier") or {}
