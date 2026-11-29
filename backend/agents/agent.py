@@ -21,7 +21,7 @@ import retrieval
 from engine.formulation import attach_administration
 from engine.pk_cache import CACHE as PK_CACHE
 from engine.uncertainty import dose_uncertainty_interval
-from engine.target_concentration import TARGETS, target_concentration_regimen
+from engine.target_concentration import TARGETS, citation_ids, target_concentration_regimen
 from engine.pk_engine import (
     compute_pediatric_dose,
     estimate_gfr_bedside_schwartz,
@@ -155,7 +155,7 @@ TOOLS = [
                 "interval_h": {"type": "number"},
                 "vd_l_per_kg": {"type": "number",
                                 "description": "Pediatric Vd from a retrieved source only."},
-                "vd_source": {"type": "string", "description": "Citation for vd_l_per_kg."},
+                "vd_source": {"type": "string", "description": "PMID or DOI for vd_l_per_kg, as listed in the retrieved dossier's citations."},
             },
         },
     },
@@ -476,6 +476,17 @@ def _target_regimen_for(state: dict, args: dict) -> dict:
         return {"error": "Call compute_pediatric_dose successfully first: the target regimen "
                          "uses its predicted clearance and volume."}
     opts = {k: args[k] for k in _TARGET_TOOL_KEYS if args.get(k) is not None}
+    if opts.get("vd_l_per_kg") is not None:
+        # Cite-or-abstain: a pattern check cannot tell a real PMID from an invented one, so a
+        # pediatric volume must cite a source the retrieval subagent actually returned.
+        dossier = state.get("last_dossier") or {}
+        retrieved = set().union(*(citation_ids(str(c.get("source", "")) if isinstance(c, dict)
+                                               else str(c))
+                                  for c in dossier.get("citations") or []))
+        if not citation_ids(opts.get("vd_source")) & retrieved:
+            return {"error": "vd_source must cite a PMID or DOI from the retrieved dossier's "
+                             "citations; otherwise leave vd_l_per_kg out and the adult-scaled "
+                             "volume is used and flagged."}
     try:
         out = target_concentration_regimen(dict(engine_case), opts.pop("target_id", None),
                                            n_draws=AGENT_UNCERTAINTY_DRAWS, **opts)
@@ -503,22 +514,26 @@ def attach_target_regimen(rec: dict, state: dict) -> dict:
     if not rec.get("blocked") and str(rec.get("grade") or "").upper() != "D":
         reg = state.get("last_target_regimen")
         if reg is None and state.get("last_compute_case"):
-            try:
-                reg = _target_regimen_for(state, {})
-            except Exception:
-                reg = None
+            reg = _target_regimen_for(state, {})
         if not reg or "error" in reg or not (reg.get("available") or reg.get("blocked")):
             reg = None
     final = rec.get("final_dose_mg_per_kg_per_day")
+    weight = (state.get("last_compute_case") or {}).get("weight_kg")
+    per_day = rec.get("final_dose_mg_per_day")
+    if not (_is_finite_number(final) and final > 0) and _is_finite_number(per_day) \
+            and _is_finite_number(weight) and weight > 0:
+        final = per_day / weight
     if reg and reg.get("regimen") and _is_finite_number(final) and final > 0:
-        reg = dict(reg, warnings=[w for w in reg["warnings"] if not w.startswith("DISCORDANT")])
+        keep = lambda ws: [w for w in ws if not w.startswith("DISCORDANT")]
+        reg = dict(reg, warnings=keep(reg["warnings"]), alerts=keep(reg.get("alerts") or []))
         ratio = reg["regimen"]["daily_dose_mg_per_kg"] / final
         if not (_CONCORDANCE_BAND[0] <= ratio <= _CONCORDANCE_BAND[1]):
-            reg["warnings"].insert(0, (
-                f"DISCORDANT with the recommended dose: the target regimen gives "
-                f"{reg['regimen']['daily_dose_mg_per_kg']:.1f} mg/kg/day, {ratio:.2f}× the "
-                f"recommended {final:g} mg/kg/day (outside 0.67–1.5×). Check which one the "
-                "evidence supports."))
+            flag = (f"DISCORDANT with the recommended dose: the target regimen gives "
+                    f"{reg['regimen']['daily_dose_mg_per_kg']:.1f} mg/kg/day, {ratio:.2f}× the "
+                    f"recommended {final:.3g} mg/kg/day (outside 0.67–1.5×). Check which one the "
+                    "evidence supports.")
+            reg["warnings"].insert(0, flag)
+            reg["alerts"].insert(0, flag)
     rec["target_regimen"] = reg
     return rec
 

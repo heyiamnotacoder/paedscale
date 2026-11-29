@@ -152,7 +152,22 @@ _AGE_INPUTS = ("age_years", "pma_weeks", "gestational_age_weeks", "postnatal_age
 # pediatric vancomycin / aminoglycoside volumes sit well inside 0.1–1.5 L/kg.
 MAX_INTERVAL_H = 72.0
 VD_L_PER_KG_RANGE = (0.1, 1.5)
-_CITATION = re.compile(r"PMID[:\s]*\d{5,9}|\b10\.\d{4,9}/\S+", re.IGNORECASE)
+_CITATION = re.compile(r"PMID[:\s]*(\d{5,9})|pubmed\.ncbi\.nlm\.nih\.gov/(\d{5,9})"
+                       r"|\b(10\.\d{4,9}/[^\s,;)\]]+)", re.IGNORECASE)
+
+
+def citation_ids(text: Optional[str]) -> set[str]:
+    """The PMIDs and DOIs a citation names, normalised ("pmid:950590", "doi:10.x/y").
+
+    Only the form is checked here; whether the source exists is for the caller to verify.
+    """
+    ids = set()
+    for pmid, url_pmid, doi in _CITATION.findall(text or ""):
+        if pmid or url_pmid:
+            ids.add(f"pmid:{pmid or url_pmid}")
+        else:
+            ids.add(f"doi:{doi.rstrip('.').lower()}")
+    return ids
 # Floating-point slack when checking a level against a window edge.
 _EDGE = 1e-9
 
@@ -306,8 +321,17 @@ def _postnatal_days(case: dict) -> Optional[float]:
             raise ValueError(f"Conflicting ages: postnatal_age_weeks={weeks} but age_years={years}.")
     if weeks is not None:
         return float(weeks) * 7.0
-    # The API sends age_years=0 for the whole first year: alone it does not give the days.
-    return float(years) * 365.25 if years else None
+    if years:
+        return float(years) * 365.25
+    # age_years=0 means "under one year" here (clients may round down), so it gives no days;
+    # PMA minus gestational age still does.
+    ga, pma = case.get("gestational_age_weeks"), case.get("pma_weeks")
+    if ga is not None and pma is not None:
+        if pma < ga:
+            raise ValueError(f"Conflicting ages: pma_weeks={pma} is below "
+                             f"gestational_age_weeks={ga}.")
+        return (float(pma) - float(ga)) * 7.0
+    return None
 
 
 def _age_band(days: Optional[float], pma_weeks: float, *, max_days: float, max_pma: float,
@@ -363,8 +387,11 @@ def _aim_assumption(target: dict, aim: Optional[float]) -> str:
 
 
 def _result(*, available: bool, blocked: bool = False, reason: str = "", target_id=None,
-            target=None, warnings=None, assumptions=None, **fields) -> dict:
-    """One result shape for every outcome, so callers never branch on missing keys."""
+            target=None, warnings=None, alerts=None, assumptions=None, **fields) -> dict:
+    """One result shape for every outcome, so callers never branch on missing keys.
+
+    `alerts` is the subset of `warnings` that must be shown prominently (safety flags).
+    """
     out = {
         "available": available,
         "blocked": blocked,
@@ -383,6 +410,7 @@ def _result(*, available: bool, blocked: bool = False, reason: str = "", target_
         "target_attained": None,
         "exposure_band": None,
         "warnings": list(warnings or []),
+        "alerts": list(alerts or []),
     }
     out.update(fields)
     return out
@@ -432,9 +460,10 @@ def target_concentration_regimen(case: dict, target_id: Optional[str] = None, *,
         raise ValueError("Target-concentration regimens are solved for IV infusion only.")
     if vd_l_per_kg is not None:
         lo, hi = VD_L_PER_KG_RANGE
-        if not (isinstance(vd_l_per_kg, (int, float)) and lo <= vd_l_per_kg <= hi):
+        if (isinstance(vd_l_per_kg, bool) or not isinstance(vd_l_per_kg, (int, float))
+                or not lo <= vd_l_per_kg <= hi):
             raise ValueError(f"vd_l_per_kg {vd_l_per_kg} is outside the plausible {lo}–{hi} L/kg.")
-        if not _CITATION.search(vd_source or ""):
+        if not citation_ids(vd_source):
             raise ValueError("vd_l_per_kg needs a vd_source with a PMID or DOI: an uncited "
                              "volume cannot drive the dose.")
     drug = (case.get("drug") or "").strip().lower()
@@ -468,18 +497,24 @@ def target_concentration_regimen(case: dict, target_id: Optional[str] = None, *,
             "Dose by measured levels only."))
 
     warnings = list(pk.warnings)
+    alerts: list[str] = []
+
+    def alert(text: str, *, first: bool = False) -> None:
+        for out in (warnings, alerts):
+            out.insert(0, text) if first else out.append(text)
+
     age_note = _age_note(target, bands)
     if age_note:
         warnings.append(age_note)
     warnings += [f"Assumption: {a}" for a in assumptions]
     if vd_l_per_kg is not None:
         vd, vd_basis = vd_l_per_kg * weight, f"pediatric {vd_l_per_kg} L/kg ({vd_source.strip()})"
-        warnings.append(f"Pediatric Vd {vd_l_per_kg} L/kg was supplied by the agent from "
-                        f"'{vd_source.strip()}': verify the citation before relying on the dose.")
+        alert(f"Pediatric Vd {vd_l_per_kg} L/kg was supplied by the agent from "
+              f"'{vd_source.strip()}': verify the citation before relying on the dose.")
     else:
         vd, vd_basis = pk.vd_child_l, "adult Vd scaled linearly by weight (engine)"
         if target["metric"] == "peak":
-            warnings.append(ADULT_SCALED_VOLUME_WARNING)
+            alert(ADULT_SCALED_VOLUME_WARNING)
 
     solved = solve_regimen(cl_l_h=pk.cl_child_l_h, vd_l=vd, weight_kg=weight, target=target,
                            interval_h=interval_h, aim=aim)
@@ -492,25 +527,25 @@ def target_concentration_regimen(case: dict, target_id: Optional[str] = None, *,
             f"the TOXIC threshold {toxic} mg/kg/day; not prescribable."
         )
         return _result(available=False, blocked=True, reason=reason, **ids,
-                       warnings=warnings + [reason])
+                       warnings=warnings + [reason], alerts=alerts + [reason])
     effective = case.get("effective_dose_mg_per_kg_per_day")
     if effective is not None and reg["daily_dose_mg_per_kg"] < effective:
-        warnings.append(
+        alert(
             f"Target regimen {reg['daily_dose_mg_per_kg']:.1f} mg/kg/day is BELOW the minimum "
             f"effective dose ({effective} mg/kg/day) — check the clearance prediction."
         )
     adult = case.get("adult_dose_mg_per_day")
     if adult is not None and reg["daily_dose_mg"] > adult:
-        warnings.append(
+        alert(
             f"Target regimen daily dose {reg['daily_dose_mg']:.0f} mg exceeds the adult "
             f"reference daily dose ({adult:.0f} mg) — check before ordering."
         )
     if not solved["target_attained"]:
         failed = _failed_levels(target, solved["predicted_exposure"])
-        warnings.insert(0, f"TARGET NOT MET — predicted {'; '.join(failed)} at this regimen; "
-                           "dose by measured levels (TDM) from the first dose.")
+        alert(f"TARGET NOT MET — predicted {'; '.join(failed)} at this regimen; "
+              "dose by measured levels (TDM) from the first dose.", first=True)
     return _result(
-        available=True, **ids, warnings=warnings,
+        available=True, **ids, warnings=warnings, alerts=alerts,
         predicted_pk={
             "cl_l_h": pk.cl_child_l_h,
             "vd_l": vd,

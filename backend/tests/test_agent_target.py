@@ -43,6 +43,7 @@ def test_a_wrong_target_or_uncited_volume_comes_back_as_a_tool_error():
     tool = _build_target_regimen(state)
     assert "error" in tool({"target_id": "gentamicin_neonate"})
     assert "error" in tool({"vd_l_per_kg": 0.3})
+    state["last_dossier"]["citations"] = [{"claim": "pediatric Vd 0.3 L/kg", "source": "PMID: 12345678"}]
     ok = tool({"vd_l_per_kg": 0.3, "vd_source": "Example popPK, PMID 12345678"})
     assert any("supplied by the agent" in w for w in ok["warnings"]), ok["warnings"]
     assert ok["predicted_pk"]["vd_l"] == 6.0
@@ -120,7 +121,7 @@ def test_tool_inputs_that_break_the_maths_come_back_as_errors_not_crashes():
     _build_compute(case, state)({"drug": "vancomycin", "weight_kg": 20.0, "age_years": 6.0})
     tool = _build_target_regimen(state)
     for bad in ({"interval_h": 1e6}, {"interval_h": 1e300},
-                {"vd_l_per_kg": 1e-9, "vd_source": "PMID 12345678"},
+                {"vd_l_per_kg": 1e-9, "vd_source": "PMID 12345678"}, {"vd_l_per_kg": True},
                 {"vd_l_per_kg": 5.0, "vd_source": "PMID 12345678"}):
         out = tool(bad)
         assert "error" in out, (bad, out)
@@ -130,3 +131,24 @@ def test_a_pediatric_volume_needs_a_pmid_or_doi():
     case, state = _child("gentamicin"), _state(GENTA_DOSSIER)
     _build_compute(case, state)({"drug": "gentamicin", "weight_kg": 20.0, "age_years": 6.0})
     assert "error" in _build_target_regimen(state)({"vd_l_per_kg": 0.3, "vd_source": "trust me"})
+
+
+def test_a_pediatric_volume_must_cite_a_source_from_the_retrieved_dossier():
+    # The regex cannot tell a real PMID from an invented one; the retrieval dossier can.
+    case, state = _child("gentamicin"), _state(dict(GENTA_DOSSIER, citations=[
+        {"claim": "pediatric gentamicin Vd", "source": "https://pubmed.ncbi.nlm.nih.gov/19271781/"}]))
+    _build_compute(case, state)({"drug": "gentamicin", "weight_kg": 20.0, "age_years": 6.0})
+    tool = _build_target_regimen(state)
+    out = tool({"vd_l_per_kg": 1.5, "vd_source": "PMID 99999"})
+    assert "error" in out and "dossier" in out["error"], out
+    ok = tool({"vd_l_per_kg": 0.4, "vd_source": "Touw 2009, PMID 19271781"})
+    assert ok.get("available") is True, ok
+
+
+def test_a_discordant_daily_dose_in_mg_is_flagged_too():
+    # 819.8 mg/day regimen vs 300 mg/day recommended (15 mg/kg/day at 20 kg): 2.7×.
+    case, state = _child(), _state(VANCO_DOSSIER)
+    _build_compute(case, state)({"drug": "vancomycin", "weight_kg": 20.0, "age_years": 6.0})
+    rec = attach_target_regimen({"blocked": False, "final_dose_mg_per_day": 300.0}, state)
+    warns, alerts = rec["target_regimen"]["warnings"], rec["target_regimen"]["alerts"]
+    assert warns[0].startswith("DISCORDANT") and alerts[0] == warns[0], warns

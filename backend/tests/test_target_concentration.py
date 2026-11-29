@@ -398,10 +398,55 @@ def test_the_interval_note_does_not_contradict_an_out_of_range_flag():
 
 
 def test_age_zero_without_postnatal_weeks_lets_pma_decide():
-    # The API sends age_years=0 for the whole first year, so 0 alone says nothing about days:
+    # age_years=0 means under one year, so 0 alone says nothing about days:
     # PMA 80 weeks (about 9 months) is past the neonatal window and past 3 months.
     g = target_concentration_regimen(dict(GENTA, weight_kg=8.0, age_years=0.0, pma_weeks=80.0))
     assert g["target_id"] == "gentamicin_child"
     assert any("postnatal age not given" in w.lower() for w in g["warnings"]), g["warnings"]
     v = target_concentration_regimen(dict(VANCO, weight_kg=8.0, age_years=0.0, pma_weeks=80.0))
     assert v["target_id"] == "vancomycin_auc24"
+
+
+def test_safety_flags_are_marked_as_alerts_and_assumptions_are_not():
+    # The UI shows `alerts` in its alert box, so the engine (not text matching) decides.
+    unmet = target_concentration_regimen(dict(GENTA, weight_kg=2.5, gestational_age_weeks=27.0,
+                                              postnatal_age_weeks=1.0, renal_function_fraction=0.15))
+    low_vd = target_concentration_regimen(dict(GENTA, weight_kg=3.2, postnatal_age_weeks=1.0,
+                                               gestational_age_weeks=39.0))
+    agent_vd = target_concentration_regimen(
+        dict(GENTA, weight_kg=3.2, postnatal_age_weeks=1.0, gestational_age_weeks=39.0),
+        vd_l_per_kg=0.5, vd_source="Example neonatal popPK, PMID 12345678")
+    below = target_concentration_regimen(dict(VANCO, weight_kg=20.0, age_years=6.0,
+                                              effective_dose_mg_per_kg_per_day=80.0))
+    above = target_concentration_regimen(dict(VANCO, weight_kg=70.0, age_years=17.0,
+                                              adult_dose_mg_per_day=1000.0))
+    for r, starts in ((unmet, "TARGET NOT MET"), (low_vd, "Peak target solved"), (agent_vd, "Pediatric Vd"),
+                      (below, "Target regimen"), (above, "Target regimen daily dose")):
+        assert any(a.startswith(starts) for a in r["alerts"]), (starts, r["alerts"])
+        assert set(r["alerts"]) <= set(r["warnings"])
+        assert not any(a.startswith("Assumption:") for a in r["alerts"]), r["alerts"]
+
+
+def test_postnatal_age_comes_from_pma_minus_gestational_age_when_age_is_zero():
+    # GA 26 + 20 weeks of life = PMA 46: 140 days old, past 3 months, so the q6–8h band.
+    v = target_concentration_regimen(dict(VANCO, weight_kg=4.0, age_years=0.0,
+                                          gestational_age_weeks=26.0, pma_weeks=46.0))
+    assert v["target_id"] == "vancomycin_auc24"
+    assert not any("postnatal age not given" in w.lower() for w in v["warnings"]), v["warnings"]
+    # GA 39 + 2 weeks = PMA 41: 14 days old, inside the neonatal period.
+    g = target_concentration_regimen(dict(GENTA, weight_kg=3.4, age_years=0.0,
+                                          gestational_age_weeks=39.0, pma_weeks=41.0))
+    assert g["target_id"] == "gentamicin_neonate"
+    assert not any("postnatal age not given" in w.lower() for w in g["warnings"]), g["warnings"]
+
+
+def test_a_pma_below_the_gestational_age_is_refused():
+    with pytest.raises(ValueError):
+        target_concentration_regimen(dict(VANCO, weight_kg=3.0, age_years=0.0,
+                                          gestational_age_weeks=39.0, pma_weeks=36.0))
+
+
+def test_a_boolean_volume_is_refused():
+    with pytest.raises(ValueError):
+        target_concentration_regimen(dict(GENTA, weight_kg=18.0, age_years=5.0),
+                                     vd_l_per_kg=True, vd_source="PMID 12345678")
