@@ -14,7 +14,8 @@ from engine.child_pugh import (
 )
 
 # A healthy 1-week-old: bilirubin 9 mg/dL (3 points), albumin 3.0 (2), INR 1.6 (1),
-# no ascites, no encephalopathy -> adult scoring would say 8 = class B.
+# no ascites, no encephalopathy -> adult scoring would say 8 = class B. Bilirubin drives it here;
+# an INR of 1.7-2.3 (2 points) is the coagulation route to the same over-scoring.
 NEWBORN_LABS = dict(bilirubin_mg_dl=9.0, albumin_g_dl=3.0, inr=1.6,
                     ascites="none", encephalopathy="none")
 
@@ -61,3 +62,34 @@ def test_agent_flag_explains_why_the_labs_were_not_scored():
     n = _normalize_case(_case(age_years=0.02, postnatal_age_weeks=1, child_pugh="B",
                               **NEWBORN_LABS))
     assert any(INFANT_CHILD_PUGH_FLAG in f for f in _organ_function_flags(n))
+
+
+# --- Review of the first commit: corrected age, signs-missing gate, entered-class wording ----
+
+def test_preterm_infant_uses_corrected_age():
+    # GA 28 wk, 30 wk postnatal -> PMA 58 wk, corrected age ~18 wk: still under 6 months.
+    patch = resolve_child_pugh(_case(age_years=30 / 52, gestational_age_weeks=28,
+                                     postnatal_age_weeks=30, **NEWBORN_LABS))
+    assert "child_pugh" not in patch
+
+
+def test_term_infant_past_six_months_is_calculated():
+    patch = resolve_child_pugh(_case(age_years=30 / 52, gestational_age_weeks=40,
+                                     postnatal_age_weeks=30, **NEWBORN_LABS))
+    assert patch["child_pugh_source"] == "calculated"
+
+
+def test_infant_with_labs_but_no_signs_gets_the_infant_message():
+    labs = dict(NEWBORN_LABS)
+    labs.pop("ascites")
+    err = hi_gate_error(_case(age_years=0.02, postnatal_age_weeks=1, **labs))
+    assert "6 months" in err
+
+
+def test_flag_wording_when_a_class_was_entered():
+    from agents.agent import _normalize_case, _organ_function_flags
+
+    n = _normalize_case(_case(age_years=0.02, postnatal_age_weeks=1, child_pugh="B",
+                              **NEWBORN_LABS))
+    text = " ".join(_organ_function_flags(n))
+    assert "entered class" in text and "is required" not in text

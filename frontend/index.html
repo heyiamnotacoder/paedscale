@@ -1440,6 +1440,7 @@ document.querySelectorAll('input[name="calculator-mode"]').forEach(r=>{
   r.addEventListener("change", applyCalculatorMode);
 });
 age.addEventListener("input", ()=>{ updateCpChildFlag(); updateCpPreview(); });
+["pna","ga"].forEach(id=>{ const el = $(id); if(el) el.addEventListener("input", updateCpPreview); });
 applyCalculatorMode();
 
 /* ---------------- Child-Pugh enter vs calculate ---------------- */
@@ -1454,12 +1455,18 @@ function albPts(a){ return a>3.5?1:a>=2.8?2:3; }
 function inrPts(i){ return i<1.7?1:i<=2.3?2:3; }
 function ascitesPts(v){ return v==="none"?1:v==="mild"?2:3; }
 function encephPts(v){ return v==="none"?1:v==="1-2"?2:3; }
-const INFANT_CP_MSG = "Not calculated under 6 months: newborn jaundice and the naturally longer infant INR would inflate adult Child-Pugh points. Enter a class instead.";
+const INFANT_CP_MSG = "Not calculated under 6 months (corrected for prematurity): newborn jaundice and the naturally longer infant INR would inflate adult Child-Pugh points. Enter a class instead.";
+// Same rule as engine/child_pugh.py: postnatal age < 26 wk, or PMA < 66 wk (corrected age < 26 wk).
+// Postnatal days and GA are only sent (and only counted) under 2 years, like the payload.
 function infantUnder6m(){
-  const d = $("pna") ? parseFloat($("pna").value) : NaN;
   const y = parseFloat(age.value);
+  const under2 = Number.isFinite(y) && y >= 0 && y < 2;
+  const d = under2 && $("pna") ? parseFloat($("pna").value) : NaN;
+  const ga = under2 && $("ga") ? parseFloat($("ga").value) : NaN;
   const wk = Number.isFinite(d) && d >= 0 ? d/7 : (Number.isFinite(y) && y >= 0 ? y*52 : NaN);
-  return Number.isFinite(wk) && wk < 26;
+  if(!Number.isFinite(wk)) return false;
+  const pma = (Number.isFinite(ga) ? ga : 40) + wk;
+  return wk < 26 || pma < 66;
 }
 function updateCpPreview(){
   const el = $("cp-preview");
