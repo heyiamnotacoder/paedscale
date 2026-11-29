@@ -475,15 +475,22 @@ _TARGET_TOOL_KEYS = tuple(next(t for t in TOOLS if t["name"] == "compute_target_
 _CONCORDANCE_BAND = (0.67, 1.5)
 
 
+# The number stated as the volume, in L/kg, right after "Vd" or "volume (of distribution)":
+# "Vd 0.3 L/kg (range 0.2-1.4)" states 0.3; "Vd 1.2 L" and "CL 0.4 L/h/kg" state none.
+_VD_STATED = re.compile(r"\b(?:V\s?d|Vss|volume(?:\s+of\s+distribution)?)\b[^\d;]{0,25}?"
+                        r"(\d+(?:\.\d+)?)\s*L\s*/\s*kg\b", re.IGNORECASE)
+
+
 def _vd_citation_problem(citations: list, index, vd_l_per_kg) -> Optional[str]:
     """Why dossier citation `index` cannot support a pediatric Vd of `vd_l_per_kg`, or None.
 
-    The citation's own source must name a PMID, PMCID or DOI, and its claim must be about
-    volume and state this value: the model points at a retrieved finding, it does not pick one.
+    The citation's own source must name a PMID, PMCID or DOI, and its claim must state this
+    value in L/kg as the volume (not an adult one): the model points at a retrieved finding,
+    it does not pick one.
     """
     if not _is_finite_number(vd_l_per_kg):
         return f"vd_l_per_kg must be a number (got {vd_l_per_kg!r})."
-    if not citations:
+    if not isinstance(citations, list) or not citations:
         return "The retrieved dossier has no citations, so no pediatric Vd can be cited."
     if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < len(citations):
         return (f"vd_l_per_kg needs vd_citation, the index (0 to {len(citations) - 1}) of the "
@@ -492,9 +499,9 @@ def _vd_citation_problem(citations: list, index, vd_l_per_kg) -> Optional[str]:
     if not isinstance(c, dict) or not citation_ids(str(c.get("source", ""))):
         return f"Dossier citation {index}'s source names no PMID, PMCID or DOI."
     claim = str(c.get("claim", ""))
-    values = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", claim)]
-    if not re.search(r"\bvd\b|volume", claim, re.IGNORECASE) or \
-            not any(abs(v - vd_l_per_kg) < 0.005 for v in values):
+    stated = [float(x) for x in _VD_STATED.findall(claim)]
+    if re.search(r"\badult", claim, re.IGNORECASE) or \
+            not any(abs(v - vd_l_per_kg) < 0.005 for v in stated):
         return (f"Dossier citation {index} does not report a volume of {vd_l_per_kg:g} L/kg "
                 f"(its claim: '{claim}').")
     return None

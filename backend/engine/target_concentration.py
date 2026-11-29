@@ -501,7 +501,7 @@ def target_concentration_regimen(case: dict, target_id: Optional[str] = None, *,
                 or not lo <= vd_l_per_kg <= hi):
             raise ValueError(f"vd_l_per_kg {vd_l_per_kg} is outside the plausible {lo}–{hi} L/kg.")
         if not citation_ids(vd_source):
-            raise ValueError("vd_l_per_kg needs a vd_source with a PMID or DOI: an uncited "
+            raise ValueError("vd_l_per_kg needs a vd_source with a PMID, PMCID or DOI: an uncited "
                              "volume cannot drive the dose.")
     drug = (case.get("drug") or "").strip().lower()
     pk = compute_pediatric_dose(**case)

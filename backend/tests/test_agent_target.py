@@ -172,3 +172,21 @@ def test_a_discordant_daily_dose_in_mg_is_flagged_too():
     rec = attach_target_regimen({"blocked": False, "final_dose_mg_per_day": 300.0}, state)
     warns, alerts = rec["target_regimen"]["warnings"], rec["target_regimen"]["alerts"]
     assert warns[0].startswith("DISCORDANT") and alerts[0] == warns[0], warns
+
+
+def test_only_the_number_stated_as_the_pediatric_vd_in_l_per_kg_counts():
+    from agents.agent import _vd_citation_problem
+    cite = lambda claim: [{"claim": claim, "source": "PMID 19271781"}]
+    for claim, vd in (("pediatric Vd 0.3 L/kg; CL 1.2 mL/min/kg", 1.2),
+                      ("Vd 0.3 L/kg (range 0.2-1.4)", 1.4),
+                      ("Vd 0.3 L/kg in 1.5 yr olds", 1.5),
+                      ("adult Vd 0.25 L/kg", 0.25),
+                      ("Neonatal gentamicin Vd 1.2 L (mean weight 3 kg)", 1.2),
+                      ("Vd 0.7 L/kg in children aged 1 year", 1.0),
+                      ("CL 0.4 L/h/kg; Vd 0.7 L/kg", 0.4)):
+        assert _vd_citation_problem(cite(claim), 0, vd), (claim, vd)
+    for claim, vd in (("pediatric Vd 0.3 L/kg; CL 1.2 mL/min/kg", 0.3),
+                      ("Neonatal volume of distribution 0.45 L/kg", 0.45),
+                      ("Vd = 0.62 L/kg (preterm)", 0.62)):
+        assert _vd_citation_problem(cite(claim), 0, vd) is None, (claim, vd)
+    assert _vd_citation_problem({"0": cite("Vd 0.3 L/kg")[0]}, 0, 0.3)  # not a list: refused
