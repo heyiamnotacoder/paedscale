@@ -294,3 +294,13 @@ A code review of the Amendment 2 commit found the defects below. This amendment 
   identical. The committed `benchmark/output/` comes from that re-run.
 - From here on, any change to label selection, the reference set, the growth table or the
   analysis is a post-scoring amendment and must say so.
+- **2026-11-28, engine gains curves; benchmark unchanged.** Eight more maturation curves were
+  added to `engine/constants.py` for the product (see `docs/maturation_curves_2026-11.md`).
+  None is a benchmark input: the reference set still maps every drug to `renal_gfr`, `cyp3a4`
+  or `ugt2b7`. Figure 1 used to draw every curve in `MATURATION`, so `figures.py` now pins it
+  to those three (`PREREGISTERED_CURVES`, same order, so the same random draws). This is a
+  post-scoring code change with no effect on the analysis: `benchmark.run` and
+  `benchmark.external.score` were re-run and every number in both `results.json` files and
+  both CSVs matched the committed outputs; only provenance fields differed. Outputs were not
+  re-committed. The engine also adds a SURROGATE warning when a pathway curve is used for a
+  drug other than its probe; benchmark outputs do not record warnings.

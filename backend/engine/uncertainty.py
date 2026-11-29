@@ -97,10 +97,11 @@ def dose_uncertainty_interval(
         return None
     maturing = [p for p in (case.get("fm") or {}) if p in MATURATION]
     # Parameters whose source printed no uncertainty stay at their point value (never invented).
-    fixed = {p: [f for f, ci in (("TM50", "tm50_ci95"), ("Hill", "hill_ci95"))
-                 if not MATURATION[p].get(ci)] for p in maturing}
-    without_uncertainty = [p for p in maturing if len(fixed[p]) == 2]
-    fixed_note = "; ".join(f"{p} ({', '.join(fs)})" for p, fs in fixed.items() if fs)
+    params_without_ci = {p: [f for f, ci in (("TM50", "tm50_ci95"), ("Hill", "hill_ci95"))
+                             if not MATURATION[p].get(ci)] for p in maturing}
+    without_uncertainty = [p for p in maturing if len(params_without_ci[p]) == 2]
+    fixed_note = "; ".join(f"{p} ({', '.join(fs)})"
+                           for p, fs in params_without_ci.items() if fs)
     # Draws describe the engine dose, so safety bounds must not truncate them: they are
     # removed for sampling and reported as the share of draws past each bound instead.
     toxic, effective = (case.get(k) for k in SAFETY_BOUNDS)

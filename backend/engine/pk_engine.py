@@ -24,6 +24,7 @@ from engine.constants import (
     REFERENCE_WEIGHT_KG,
     VD_EXPONENT,
 )
+from engine.pathway_map import curve_for_drug, is_probe_drug
 
 
 # ---------------------------------------------------------------------------
@@ -87,18 +88,6 @@ def maturation_factor(pma_weeks: float, tm50_weeks: float, hill: float) -> float
     mf = _hill(pma_weeks)
     mf_adult = _hill(ADULT_PMA_WEEKS)
     return mf / mf_adult if mf_adult else mf
-
-
-# International non-proprietary name <-> US name, for matching a drug to a curve's probe.
-_DRUG_ALIASES = {"acetaminophen": "paracetamol"}
-
-
-def is_probe_drug(drug: Optional[str], probe: Optional[str]) -> bool:
-    """True when `drug` names the curve's probe (salt and case ignored, INN/USAN aliased)."""
-    if not drug or not probe:
-        return False
-    words = [_DRUG_ALIASES.get(w, w) for w in drug.lower().replace("-", " ").split()]
-    return probe.lower() in words
 
 
 def allometric_scale(weight_kg: float, exponent: float) -> float:
@@ -281,7 +270,7 @@ def compute_pediatric_dose(
         if params.get("caveats"):
             warnings.append(f"Maturation curve note ({pathway}): {params['caveats']}")
         mf = maturation_factor(pma, params["tm50_weeks"], params["hill"])
-        of = renal_function_fraction if pathway.startswith("renal") else hepatic_function_fraction
+        of = renal_function_fraction if params.get("organ") == "renal" else hepatic_function_fraction
         cl_pathway = cl_adult_l_h * fraction * cl_scale * mf * of
         cl_child += cl_pathway
         pathways.append(
@@ -294,6 +283,13 @@ def compute_pediatric_dose(
                 cl_child_l_h=cl_pathway,
                 source=params["source"],
             )
+        )
+
+    own = curve_for_drug(drug)
+    if own and own not in fm:
+        warnings.append(
+            f"A maturation curve estimated from {drug} itself exists ({own}: "
+            f"{MATURATION[own]['label']}) but was not used; prefer it over a surrogate."
         )
 
     # Any un-attributed clearance (1 - fm_total) is carried at allometric scale only,

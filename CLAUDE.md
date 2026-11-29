@@ -76,7 +76,7 @@ MF(PMA)  = PMA^H / (TM50^H + PMA^H)      # normalised so adult ≈ 1
 
 Known pathway keys: `renal_gfr` (Rhodin 2009), `cyp3a4` (Anderson/Larsson 2011 midazolam),
 `ugt2b7` (Anand 2008 morphine), `ugt1a_sult` (paracetamol), `cyp2d6` (tramadol), `gsta1`
-(busulfan), `cyp1a2` (olanzapine), `renal_secretion` (hydrochlorothiazide). Drug-specific keys
+(busulfan), `renal_secretion` (hydrochlorothiazide). Drug-specific keys
 (engine refuses them for any other drug): `clindamycin`, `dexmedetomidine`, `ibuprofen`.
 A pathway curve used for a drug other than its probe is flagged as a surrogate.
 `engine/pathway_map.py` looks up a curve by drug or enzyme; sources and how each number was read

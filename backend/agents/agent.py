@@ -19,7 +19,7 @@ from anthropic import Anthropic
 
 import retrieval
 from engine.formulation import attach_administration
-from engine.pathway_map import curve_catalogue
+from engine.pathway_map import curve_catalogue, curve_suggestions
 from engine.pk_cache import CACHE as PK_CACHE
 from engine.uncertainty import dose_uncertainty_interval
 from engine.pk_engine import (
@@ -950,6 +950,9 @@ def run_case(case: dict, on_step=None, max_turns: int = 12) -> dict:
                 payload = {
                     "source_mode": mode,
                     "dossier": dossier,
+                    # Deterministic lookup: which published curve covers this drug / enzyme.
+                    "maturation_curves": curve_suggestions(
+                        tu.input["drug"], dossier.get("enzymes")),
                 }
                 tool_results.append({
                     "type": "tool_result", "tool_use_id": tu.id,

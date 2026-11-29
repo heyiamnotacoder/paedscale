@@ -1,7 +1,8 @@
 """Extended maturation curves: published TM50/Hill pairs beyond the original three.
 
-Expected numbers are typed from the source tables (independent of the code), so a typo in
-constants.py fails here. Every value was read from the full text named in its row.
+Expected numbers are typed from the sources (independent of the code), so a typo in
+constants.py fails here. Each value was read in the table or abstract named in its row; see
+docs/maturation_curves_2026-11.md.
 """
 
 import pytest
@@ -15,11 +16,8 @@ PUBLISHED = {
     "ugt1a_sult": (52.2, 3.43, (49.8, 54.1), (3.19, 3.96), "19252334"),
     # Allegaert et al. 2015 (TM50 in abstract); Hill as tabulated in Healy et al. 2025 Table 2
     "cyp2d6": (39.8, 9.0, None, None, "25258277"),
-    # McCune et al. 2014 Table 2: 45.7 (RSE 4.3%), 2.3 (RSE 9.7%) -> Wald 95% CI
-    "gsta1": (45.7, 2.3, (45.7 * (1 - 1.96 * 0.043), 45.7 * (1 + 1.96 * 0.043)),
-              (2.3 * (1 - 1.96 * 0.097), 2.3 * (1 + 1.96 * 0.097)), "24218510"),
-    # Maharaj et al. 2021 Table 3 (bootstrap 2.5th / 97.5th percentiles)
-    "cyp1a2": (70.0, 3.97, (52.5, 317.3), (2.08, 7.08), "32497307"),
+    # McCune et al. 2014 Table 2: 45.7 (RSE 4.3%), 2.3 (RSE 9.7%); no interval printed
+    "gsta1": (45.7, 2.3, None, None, "24218510"),
     # Commander et al. 2021 Table 2 (bootstrap 95% CI)
     "renal_secretion": (39.3, 5.73, (32.8, 43.7), (3.1, 13.8), "33029806"),
     # Morse et al. 2020 Table 1 (Hill fixed to 1)
@@ -92,8 +90,27 @@ def test_paracetamol_and_acetaminophen_are_the_same_probe():
 
 
 def test_curve_caveat_is_repeated_as_a_warning():
-    w = " ".join(_dose("olanzapine", {"cyp1a2": 1.0}).warnings)
+    w = " ".join(_dose("hydrochlorothiazide", {"renal_secretion": 1.0}).warnings)
     assert "CL/F" in w
+
+
+def test_drug_with_its_own_curve_is_told_when_it_uses_another():
+    w = " ".join(_dose("tramadol", {"cyp3a4": 0.3, "renal_gfr": 0.7}).warnings)
+    assert "cyp2d6" in w and "estimated from tramadol itself" in w
+
+
+def test_tubular_secretion_takes_the_renal_function_modifier():
+    def cl(key, drug):
+        return compute_pediatric_dose(
+            drug=drug, weight_kg=5, cl_adult_l_h=20, vd_adult_l=50, fm={key: 1.0},
+            pma_weeks=50, adult_dose_mg_per_day=100, renal_function_fraction=0.5,
+        ).cl_child_l_h
+    full = lambda key, drug: compute_pediatric_dose(
+        drug=drug, weight_kg=5, cl_adult_l_h=20, vd_adult_l=50, fm={key: 1.0},
+        pma_weeks=50, adult_dose_mg_per_day=100).cl_child_l_h
+    assert cl("renal_secretion", "hydrochlorothiazide") == pytest.approx(
+        0.5 * full("renal_secretion", "hydrochlorothiazide"))
+    assert cl("cyp2d6", "tramadol") == pytest.approx(full("cyp2d6", "tramadol"))
 
 
 def test_gfr_curve_is_never_called_a_surrogate():
@@ -117,8 +134,8 @@ def test_interval_names_curves_with_no_published_uncertainty():
 def test_interval_lists_nothing_when_every_curve_has_a_ci():
     from engine.uncertainty import dose_uncertainty_interval
     pi = dose_uncertainty_interval(
-        drug="busulfan", weight_kg=5, cl_adult_l_h=20, vd_adult_l=50,
-        fm={"gsta1": 1.0}, pma_weeks=50, adult_dose_mg_per_day=100, n_draws=300,
+        drug="paracetamol", weight_kg=5, cl_adult_l_h=20, vd_adult_l=50,
+        fm={"ugt1a_sult": 1.0}, pma_weeks=50, adult_dose_mg_per_day=100, n_draws=300,
     )
     assert pi["pathways_without_uncertainty"] == []
     assert pi["dose_mg_per_kg_per_day"]["p95"] > pi["dose_mg_per_kg_per_day"]["p05"]
@@ -134,6 +151,9 @@ from engine import pathway_map  # noqa: E402
     ("midazolam", "cyp3a4"),                 # probe of a pathway curve
     ("busulfan", "gsta1"),
     ("amoxicillin", None),                   # no curve of its own
+    ("busulphan", "gsta1"),                  # British spelling
+    ("paracetamol/codeine", "ugt1a_sult"),   # combination product names
+    ("clindamycin,", "clindamycin"),
 ])
 def test_curve_for_drug(drug, key):
     assert pathway_map.curve_for_drug(drug) == key
@@ -145,6 +165,11 @@ def test_curve_for_drug(drug, key):
     ("cyp3a5", ["cyp3a4"]),
     ("UGT1A9", ["ugt1a_sult"]),
     ("OAT3", ["renal_secretion"]),
+    ("CYP3A4/CYP3A5", ["cyp3a4"]),
+    ("OAT1/3", ["renal_secretion"]),          # shorthand for OAT1 and OAT3
+    ("UGT1A6/9", ["ugt1a_sult"]),
+    ("SULT1A1", []),                         # sulphation is mature at birth: not a surrogate
+    ("CYP1A2", []),                          # olanzapine curve excluded (weight exponent 0.486)
     ("CYP2C9", []),                          # only the ibuprofen-specific curve -> abstain
     ("UGT1A1", []),                          # minor paracetamol pathway: not a surrogate
     ("CYP2A6", []),                          # only a dexmedetomidine-specific curve exists
@@ -153,12 +178,27 @@ def test_curves_for_enzyme(enzyme, keys):
     assert pathway_map.curves_for_enzyme(enzyme) == keys
 
 
+def test_curve_suggestions_for_a_retrieved_dossier():
+    got = pathway_map.curve_suggestions("tramadol", ["CYP2D6", "CYP3A4", "CYP2B6"])
+    assert got == {
+        "drug_curve": "cyp2d6",
+        "by_enzyme": {"CYP2D6": ["cyp2d6"], "CYP3A4": ["cyp3a4"], "CYP2B6": []},
+    }
+
+
+def test_curve_key_list_is_short_and_complete():
+    text = pathway_map.curve_key_list()
+    for key in MATURATION:
+        assert key in text
+    assert "TM50" not in text and len(text.splitlines()) <= 2
+
+
 def test_catalogue_lists_every_curve_with_its_scope():
     text = pathway_map.curve_catalogue()
     for key in MATURATION:
         assert key in text
     assert "clindamycin only" in text
-    assert "no published uncertainty" in text  # cyp2d6
+    assert "no published uncertainty" in text  # cyp2d6, gsta1
 
 
 def test_mechanism_score_counts_a_drug_specific_curve_as_its_pathway_family():
@@ -179,3 +219,11 @@ def test_retrieval_prompt_lists_every_curve():
     import retrieval
     for key in MATURATION:
         assert key in retrieval.SYSTEM
+
+
+def test_every_curve_has_a_short_citation_drawn_from_its_source():
+    for key, curve in MATURATION.items():
+        *names, year = curve["citation"].split()
+        assert f" {year};" in curve["source"], key
+        for name in names:
+            assert name == "&" or name in curve["source"], (key, name)

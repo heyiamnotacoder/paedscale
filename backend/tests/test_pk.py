@@ -80,7 +80,7 @@ def test_only_published_pathways():
     from engine.constants import MATURATION
     assert set(MATURATION) == {
         "renal_gfr", "cyp3a4", "ugt2b7",  # original three (benchmark inputs)
-        "ugt1a_sult", "cyp2d6", "gsta1", "cyp1a2", "renal_secretion",  # see test_maturation_curves
+        "ugt1a_sult", "cyp2d6", "gsta1", "renal_secretion",  # see test_maturation_curves
         "dexmedetomidine", "clindamycin", "ibuprofen",
     }
     assert MATURATION["renal_gfr"]["tm50_weeks"] == 47.7
