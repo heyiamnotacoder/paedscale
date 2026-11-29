@@ -513,6 +513,11 @@
   .pu-strip .mark.toxic{background:var(--red);width:2px;top:2px;height:26px}
   .pu-strip .mark.effective{background:var(--ink-2);width:2px;top:2px;height:26px}
   .pu-warn{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--red-wash);color:var(--red);font-size:.9rem;font-weight:600}
+  .tr-banner{padding:9px 12px;border-radius:10px;background:var(--amber-wash);border:1px solid #EBD9B4;color:#6b4a07;font-size:.86rem;font-weight:600;margin-bottom:10px}
+  .tr-dose{font-size:1.05rem;color:var(--ink);margin:4px 0 6px}
+  .tr-dose b{font-family:var(--mono)}
+  .tr-levels{font-size:.9rem;color:var(--ink-2);line-height:1.6}
+  .tr-flags{margin:8px 0 0;padding-left:18px;font-size:.86rem;color:var(--ink-2);line-height:1.55}
   .pu-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.82rem;color:var(--ink-2);margin-top:6px}
   .pu-legend .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
   .conc.fail{background:var(--red-wash);color:#7a2a2a}
@@ -1831,6 +1836,33 @@ function paramUncertaintyHtml(pu, finalDpk){
   return h;
 }
 
+const TR_LEVEL = {auc24_mg_h_l:["AUC24","mg·h/L"], peak_mg_l:["Peak","mg/L"], trough_mg_l:["Trough","mg/L"]};
+function targetRegimenHtml(tr){
+  if(!tr || !(tr.available || tr.blocked)) return "";
+  let h = `<div class="sec" id="target-regimen"><h3>Target-concentration regimen</h3>`;
+  h += `<div class="tr-banner" role="note">${esc(tr.label)}</div>`;
+  if(tr.blocked){
+    h += `<div class="pu-warn" role="alert">${esc(tr.block_reason)}</div></div>`;
+    return h;
+  }
+  const t = tr.target, g = tr.regimen, ex = tr.predicted_exposure, band = tr.exposure_band;
+  h += `<div class="tr-dose"><b>${fmtDose(g.dose_mg)} mg</b> (${fmtDose(g.dose_mg_per_kg)} mg/kg) IV over ${g.infusion_h < 1 ? Math.round(g.infusion_h*60)+" min" : (+g.infusion_h.toFixed(2))+" h"} every <b>${+g.interval_h.toFixed(1)} h</b> · ${fmtDose(g.daily_dose_mg_per_kg)} mg/kg/day</div>`;
+  const win = t.metric==="auc24" ? `AUC24 ${t.low}–${t.high} ${t.units}` : `peak ${t.low}–${t.high} ${t.units}` + (t.trough_max!=null ? `, trough ≤${t.trough_max} mg/L` : "");
+  h += `<div class="tr-levels">Cited window: <b>${esc(win)}</b>, aimed at ${fmtDose(tr.aim)}.<br>`;
+  h += Object.keys(TR_LEVEL).map(k => {
+    const [name, unit] = TR_LEVEL[k], b = band && band[k];
+    const range = b ? ` (90% band ${fmtDose(b.p05)}–${fmtDose(b.p95)})` : "";
+    return `Predicted ${name} ${fmtDose(ex[k])} ${unit}${range}`;
+  }).join(" · ") + `</div>`;
+  const loud = (tr.warnings||[]).filter(w => /^(TARGET NOT MET|SAFETY STOP)|likely too LOW/.test(w));
+  if(loud.length) h += `<div class="pu-warn" role="alert">${loud.map(esc).join("<br>")}</div>`;
+  const rest = (tr.warnings||[]).filter(w => !loud.includes(w));
+  if(rest.length) h += `<ul class="tr-flags">${rest.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`;
+  h += `<div class="hint" style="margin-top:8px">Source: ${esc(t.source)} ${esc(tr.method)}`
+     + (band ? ` The 90% band covers maturation-parameter uncertainty only, not differences between children.` : "") + `</div></div>`;
+  return h;
+}
+
 function renderResult(data){
   currentRec = data.recommendation || {};
   const r = currentRec;
@@ -1924,6 +1956,7 @@ function renderResult(data){
 
   // parameter uncertainty (engine dose; prescribable cases only)
   if(!blocked && !adultHi) h += paramUncertaintyHtml(r.parameter_uncertainty, dpk);
+  if(!blocked && !adultHi) h += targetRegimenHtml(r.target_regimen);
 
   // concordance
   if(r.concordance && (r.concordance.ratio!=null || r.concordance.verdict)){
