@@ -479,9 +479,28 @@ This records the extension's screening, adjudication and frozen dataset (Amendme
 3. **Frozen dataset** (`extension/extraction/final/`, `extension/dataset/authors.json`). Under the protocol body a drug without a qualifying adult abstract is not scored. Four of the seven main-set drugs have none (cefazolin, ganciclovir, levofloxacin, sufentanil), and digoxin has no included pediatric study, so:
    * the main extension set (`extension`) scores **2 drugs**: fentanyl (3 observations, all under 2 years) and milrinone (1, under 2 years);
    * the E3 sensitivity set (`extension_all`) adds cefotaxime (6), ceftriaxone (3) and metronidazole (1): **5 drugs**, 14 observations, 13 under 2 years;
-   * the pooled set is the 15 scored primary drugs plus fentanyl and milrinone.
+   * the pooled set is the primary dataset (12 drugs contribute observations, 11 under 2 years) plus fentanyl and milrinone.
    XE1, XE2, XS1, PE1 and PE2 are all descriptive (Amendment 21 §4). With two drugs the main extension result is a case series, not a test.
 4. **Departures, disclosed.**
    * Amendment 21 was revised in place on 2026-11-29, before any extension record was read by the authors; its first paragraph says which sections changed, and the git history (commits d45bec1 and 3a24223) holds both versions.
    * Commit 3a24223 committed by mistake a symbolic link at `external/abstracts` that pointed to the gitignored folder of abstract texts; it held a path and no text. Commit 71c4978 removed it, and `.gitignore` now ignores the abstracts paths as files too. Checking out 3a24223 deleted the local primary abstracts, which were re-fetched with `search restore` and matched their committed hashes.
    * The adjudicator (an author, AI-assisted) read the two passes' records and the abstracts of the disputed items, and the two other milrinone abstracts named in §2, and no extension prediction.
+
+### Amendment 23 — 2026-11-29, after scoring of the extension (the outputs of this amendment's commit had been read)
+
+This records the extension results (`output/extension/`, `output/extension_all/`, `output/pooled/`, 10,000 BCa replicates, seed 20261127). All are descriptive (Amendment 21 §4); the primary result (`output/results.json`) is unchanged. The ratio is PaedScale's drug-weighted average absolute fold error divided by allometry's (below 1 favours PaedScale), with the 95% interval of the difference in mean |log10 FE|.
+
+| Set | Drugs (obs) under 2 y | Ratio under 2 y (95% CI) | All ages |
+|---|---|---|---|
+| Primary (HE1, HE2; confirmatory) | 11 (40) | 0.61 (0.50–0.79) | 0.73 (0.60–0.88) |
+| Extension (XE1, XE2) | 2 (4) | 0.82 (0.41–1.65) | 0.82 (0.41–1.65) |
+| Extension, all screened (XS1) | 5 (13) | 0.90 (0.55–1.27) | 0.90 (0.55–1.28) |
+| Pooled (PE1, PE2) | 13 (44) | 0.64 (0.51–0.85) | 0.74 (0.60–0.93) |
+
+1. **The extension does not replicate the primary effect, and is too small to test it.** PaedScale was closer than allometry for milrinone and further for fentanyl. In the five-drug set, weight-linear scaling had the lowest error under 2 years (AAFE 3.1, against 4.6 for PaedScale and 5.1 for allometry), as it did in the primary set.
+2. **Patterns worth reporting, read after scoring.**
+   * Fentanyl: PaedScale under-predicts neonatal clearance (fold error 0.19 and 0.29). The CYP3A4 curve, fitted to midazolam, matures more slowly than fentanyl clearance does; fentanyl is a high-extraction drug whose clearance follows hepatic blood flow.
+   * Cefotaxime: every method over-predicts neonatal clearance (PaedScale 4–8-fold), because 72% of its clearance is unattributed and scaled by size alone. This is what the operative E3 guards against, and it is why cefotaxime, ceftriaxone and metronidazole are outside the main set.
+   * Milrinone (one study, weight and GA imputed): all methods over-predict about 20-fold or more.
+3. **Pooled.** Adding the two extension drugs leaves the primary pattern unchanged (0.64 under 2 years; leave-one-drug-out range of the log difference −0.23 to −0.18). The pooled set is mostly the primary data and is not independent confirmation.
+4. **For the manuscript.** The extension is reported as a pre-registered secondary validation whose yield was low: of 10 screened drugs, 4 had no qualifying adult abstract and 1 no qualifying pediatric study, leaving 2 drugs in the main set.

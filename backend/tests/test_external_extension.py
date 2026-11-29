@@ -1,4 +1,6 @@
-"""The extension set of the external validation (benchmark/external/PROTOCOL.md, Amendment 19)."""
+"""The extension set of the external validation (benchmark/external/PROTOCOL.md, Amendments 19-22)."""
+import pytest
+
 from benchmark.external.curation import trees
 
 
@@ -303,24 +305,34 @@ def test_the_extension_set_alone_never_loads_the_primary_dataset(monkeypatch):
     assert loaded == ["extension"]
 
 
-def test_the_refactored_tools_rebuild_the_committed_primary_final_record(monkeypatch, tmp_path):
+@pytest.mark.parametrize("name", ["primary", "extension"])
+def test_adjudication_rebuilds_each_committed_final_record(monkeypatch, tmp_path, name):
     import os, shutil
     from dataclasses import replace
     from benchmark.external.curation import adjudicate
+    tree = trees.by_name(name)
+    committed = tree.final
     extraction = tmp_path / "extraction"
     for p in ("pass1", "pass2"):
-        shutil.copytree(os.path.join(trees.PRIMARY.extraction, p), extraction / p)
-    shutil.copy(trees.PRIMARY.adjudication_log, extraction / "adjudication.json")
-    monkeypatch.setattr(trees, "PRIMARY", replace(trees.PRIMARY, extraction=str(extraction)))
-    assert adjudicate.main() == 0
-    committed = os.path.join(os.path.dirname(trees.PRIMARY.search), "extraction", "final")
+        shutil.copytree(os.path.join(tree.extraction, p), extraction / p)
+    shutil.copy(tree.adjudication_log, extraction / "adjudication.json")
+    monkeypatch.setattr(trees, name.upper(), replace(tree, extraction=str(extraction)))
+    assert adjudicate.main(name) == 0
     assert sorted(os.listdir(extraction / "final")) == sorted(os.listdir(committed))
     for fn in os.listdir(committed):
         assert (extraction / "final" / fn).read_text() == open(os.path.join(committed, fn)).read(), fn
 
 
-def test_the_refactored_tools_recompute_the_committed_primary_agreement():
+@pytest.mark.parametrize("name", ["primary", "extension"])
+def test_agreement_recomputes_each_committed_agreement_file(name):
     import json, os
     from benchmark.external.curation import agreement
-    committed = json.load(open(os.path.join(trees.PRIMARY.dataset, "agreement.json"), encoding="utf-8"))
-    assert json.loads(json.dumps(agreement.main("pass1", "pass2"))) == committed
+    tree = trees.by_name(name)
+    committed = json.load(open(os.path.join(tree.dataset, "agreement.json"), encoding="utf-8"))
+    assert json.loads(json.dumps(agreement.main("pass1", "pass2", tree=tree))) == committed
+
+
+def test_an_unknown_analysis_set_is_a_value_error():
+    from benchmark.external import score
+    with pytest.raises(ValueError):
+        score.datasets("bogus")

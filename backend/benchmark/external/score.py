@@ -302,7 +302,7 @@ def pool(a: dict, b: dict) -> dict:
 def datasets(name: str) -> dict:
     """The drugs of one analysis set (see the module docstring)."""
     if name not in ANALYSIS_SETS:
-        raise SystemExit(f"unknown analysis set {name!r}: one of {', '.join(ANALYSIS_SETS)}")
+        raise ValueError(f"unknown analysis set {name!r}: one of {', '.join(ANALYSIS_SETS)}")
     if name == "primary":
         return load_dataset(trees.PRIMARY)
     extension = load_dataset(trees.EXTENSION)
