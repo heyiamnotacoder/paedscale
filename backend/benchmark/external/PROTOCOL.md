@@ -504,3 +504,14 @@ This records the extension results (`output/extension/`, `output/extension_all/`
    * Milrinone (one study, weight and GA imputed): all methods over-predict about 20-fold or more.
 3. **Pooled.** Adding the two extension drugs leaves the primary pattern unchanged (0.64 under 2 years; leave-one-drug-out range of the log difference −0.23 to −0.18). The pooled set is mostly the primary data and is not independent confirmation.
 4. **For the manuscript.** The extension is reported as a pre-registered secondary validation whose yield was low: of 10 screened drugs, 4 had no qualifying adult abstract and 1 no qualifying pediatric study, leaving 2 drugs in the main set.
+
+### Amendment 24 — 2026-11-29, after scoring of the primary dataset and of the extension
+
+This records a re-check of the frozen primary dataset against its abstracts, made after scoring at the coordinator's request. The frozen dataset and `output/results.json` are not edited.
+
+1. **What was read.** Every pediatric observation (92) and adult value (38) in `extraction/final/` was read against its abstract. No value, unit, summary statistic, age or weight was mistranscribed.
+2. **Findings** (`dataset/source_recheck.json`, one entry each):
+   * Missing flags: `fixed_allometry` on vancomycin 32947559 ("CL was allometrically scaled to 0.75"); `birth_weight` on gentamicin 12741432 and 14566440 (both under 28 days, so the weight itself stands under Amendment 14 §5).
+   * A duplicate adult publication: ceftazidime 19802998 and 7030200 report the same eight volunteers and the same 111 mL/min, so that value is counted twice in the adult median.
+   * Notes with no correction: ampicillin adult 2112643 (only a value under parenteral nutrition, reported as no different); ceftazidime adult 20065059 (a typical value at 53 kg fat-free mass, converted with the total weight); vancomycin 26079639 (weight^0.75 in the model, not stated as fixed); zidovudine 9559787 (a stated GA left null; zidovudine is not scored); four age ranges ending at 18 years.
+3. **Sensitivity analysis R1** (`recheck.py`, `output/recheck/results.json`, descriptive): the three missing flags added and ceftazidime 19802998 dropped (the next qualifying adult abstract is not screened in). HE1 stays 0.61 (0.50–0.79) and HE2 0.73 (0.60–0.88); E3 under 2 years stays 0.61, and E3 for all ages moves from 0.720 to 0.716. The primary result does not depend on these items.
