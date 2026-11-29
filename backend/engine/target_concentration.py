@@ -152,11 +152,12 @@ _AGE_INPUTS = ("age_years", "pma_weeks", "gestational_age_weeks", "postnatal_age
 # pediatric vancomycin / aminoglycoside volumes sit well inside 0.1–1.5 L/kg.
 MAX_INTERVAL_H = 72.0
 VD_L_PER_KG_RANGE = (0.1, 1.5)
-_CITATION = re.compile(r"\b(?:PMID|PubMed)\s*[:#-]?\s*(\d{5,9})\b"
-                       r"|(?:pubmed\.ncbi\.nlm\.nih\.gov|ncbi\.nlm\.nih\.gov/pubmed)/(\d{5,9})\b"
-                       r"|\b(10\.\d{4,9}/[^\s,\"']+)", re.IGNORECASE)
-# Engine warnings that the regimen card must show as alerts (safety bounds).
-_ENGINE_ALERT_PREFIXES = ("CALCULATED DOSE",)
+# A PMID label may head a list ("PMIDs: 1, 2", "PMID 1 and 2"); a DOI runs to whitespace, a comma
+# or a semicolon, except the ";2-" inside a Wiley SICI DOI.
+_CITATION = re.compile(
+    r"\b(?:PMIDs?|PubMed)\s*[:#-]?\s*(\d{5,9}(?:\s*(?:,|;|&|and)\s*\d{5,9})*)\b"
+    r"|(?:pubmed\.ncbi\.nlm\.nih\.gov|ncbi\.nlm\.nih\.gov/pubmed)/(\d{5,9})\b"
+    r"|\b(10\.\d{4,9}/(?:[^\s,;\"'?#]|;(?=\d-))+)", re.IGNORECASE)
 # Floating-point slack when checking a level against a window edge.
 _EDGE = 1e-9
 
@@ -164,7 +165,7 @@ _EDGE = 1e-9
 def _trim_doi(doi: str) -> str:
     """Drop sentence punctuation after a DOI, keeping its own balanced brackets (SICI DOIs)."""
     pairs = {")": "(", "]": "[", ">": "<"}
-    while doi and doi[-1] in ".;:)]>":
+    while doi and doi[-1] in ".;:)]>/":
         if doi[-1] in pairs and doi.count(pairs[doi[-1]]) >= doi.count(doi[-1]):
             break
         doi = doi[:-1]
@@ -177,9 +178,9 @@ def citation_ids(text: Optional[str]) -> set[str]:
     Only the form is checked here; whether the source exists is for the caller to verify.
     """
     ids: set[str] = set()
-    for pmid, url_pmid, doi in _CITATION.findall(text or ""):
-        if pmid or url_pmid:
-            ids.add(f"pmid:{pmid or url_pmid}")
+    for pmids, url_pmid, doi in _CITATION.findall(text or ""):
+        if pmids or url_pmid:
+            ids.update(f"pmid:{p}" for p in re.findall(r"\d+", pmids or url_pmid))
         elif _trim_doi(doi):
             ids.add(f"doi:{_trim_doi(doi).lower()}")
     return ids
@@ -187,8 +188,10 @@ def citation_ids(text: Optional[str]) -> set[str]:
 
 def add_alert(result: dict, text: str, *, first: bool = False) -> None:
     """Add a safety flag to a result: it goes in `warnings` and in `alerts`, the subset the
-    UI shows prominently. The one place both lists are written."""
+    UI shows prominently. A flag already in a list is not added twice."""
     for key in ("warnings", "alerts"):
+        if text in result[key]:
+            continue
         if first:
             result[key].insert(0, text)
         else:
@@ -435,8 +438,8 @@ def _result(*, available: bool, blocked: bool = False, reason: str = "", target_
         "alerts": list(alerts or []),
     }
     out.update(fields)
-    if blocked and reason not in out["alerts"]:
-        out["alerts"].append(reason)
+    if blocked:
+        add_alert(out, reason)
     return out
 
 
@@ -514,7 +517,8 @@ def target_concentration_regimen(case: dict, target_id: Optional[str] = None, *,
     assumptions = [_aim_assumption(target, aim), *target["assumptions"], interval_note]
     ids = dict(target_id=target_id, target=target, assumptions=assumptions)
     if pk.blocked:
-        return _result(available=False, blocked=True, reason=pk.block_reason, **ids)
+        return _result(available=False, blocked=True, reason=pk.block_reason, **ids,
+                       warnings=pk.warnings)
     if not pk.cl_child_l_h > 0:
         return _result(available=False, blocked=True, **ids, reason=(
             "SAFETY STOP — predicted clearance is zero or negative; no regimen can reach a steady state. "
@@ -522,14 +526,23 @@ def target_concentration_regimen(case: dict, target_id: Optional[str] = None, *,
 
     flags = {"warnings": [], "alerts": []}
     warnings = flags["warnings"]
-    for w in pk.warnings:
-        if w.startswith(_ENGINE_ALERT_PREFIXES):
-            add_alert(flags, w)
-        else:
-            warnings.append(w)
-
-    def alert(text: str, *, first: bool = False) -> None:
-        add_alert(flags, text, first=first)
+    effective = case.get("effective_dose_mg_per_kg_per_day")
+    engine_dose = pk.recommended_dose_mg_per_kg_per_day
+    engine_below = effective is not None and engine_dose is not None and engine_dose < effective
+    # The engine words its own below-effective flag about its label-matched dose; on this card
+    # it is restated so it cannot be read as being about the regimen.
+    warnings += [w for w in pk.warnings
+                 if not (engine_below and w.startswith("CALCULATED DOSE"))]
+    if engine_below:
+        add_alert(flags, f"The engine's label-matched dose (not this regimen) is "
+                         f"{engine_dose:.2f} mg/kg/day, BELOW the minimum effective dose "
+                         f"({effective} mg/kg/day): check the adult reference and clearance.")
+    if (case.get("postnatal_age_weeks") is not None and case.get("pma_weeks") is None
+            and case.get("gestational_age_weeks") is None):
+        add_alert(flags, f"Clearance was computed at PMA {pk.pma_weeks:g} weeks: the engine "
+                         "uses postnatal_age_weeks only together with gestational_age_weeks, so "
+                         f"the {case['postnatal_age_weeks']:g} weeks given were not used. Give "
+                         "gestational_age_weeks (or pma_weeks) and recompute.")
 
     age_note = _age_note(target, bands)
     if age_note:
@@ -537,12 +550,12 @@ def target_concentration_regimen(case: dict, target_id: Optional[str] = None, *,
     warnings += [f"Assumption: {a}" for a in assumptions]
     if vd_l_per_kg is not None:
         vd, vd_basis = vd_l_per_kg * weight, f"pediatric {vd_l_per_kg} L/kg ({vd_source.strip()})"
-        alert(f"Pediatric Vd {vd_l_per_kg} L/kg was supplied by the agent from "
-              f"'{vd_source.strip()}': verify the citation before relying on the dose.")
+        add_alert(flags, f"Pediatric Vd {vd_l_per_kg} L/kg was supplied by the agent from "
+                         f"'{vd_source.strip()}': verify the citation before relying on the dose.")
     else:
         vd, vd_basis = pk.vd_child_l, "adult Vd scaled linearly by weight (engine)"
         if target["metric"] == "peak":
-            alert(ADULT_SCALED_VOLUME_WARNING)
+            add_alert(flags, ADULT_SCALED_VOLUME_WARNING)
 
     solved = solve_regimen(cl_l_h=pk.cl_child_l_h, vd_l=vd, weight_kg=weight, target=target,
                            interval_h=interval_h, aim=aim)
@@ -554,24 +567,20 @@ def target_concentration_regimen(case: dict, target_id: Optional[str] = None, *,
             f"SAFETY STOP — target regimen {reg['daily_dose_mg_per_kg']:.1f} mg/kg/day EXCEEDS "
             f"the TOXIC threshold {toxic} mg/kg/day; not prescribable."
         )
-        return _result(available=False, blocked=True, reason=reason, **ids,
-                       warnings=warnings + [reason], alerts=flags["alerts"])
-    effective = case.get("effective_dose_mg_per_kg_per_day")
+        return _result(available=False, blocked=True, reason=reason, **ids, **flags)
     if effective is not None and reg["daily_dose_mg_per_kg"] < effective:
-        alert(
+        add_alert(flags, (
             f"Target regimen {reg['daily_dose_mg_per_kg']:.1f} mg/kg/day is BELOW the minimum "
-            f"effective dose ({effective} mg/kg/day) — check the clearance prediction."
-        )
+            f"effective dose ({effective} mg/kg/day) — check the clearance prediction."))
     adult = case.get("adult_dose_mg_per_day")
     if adult is not None and reg["daily_dose_mg"] > adult:
-        alert(
+        add_alert(flags, (
             f"Target regimen daily dose {reg['daily_dose_mg']:.0f} mg exceeds the adult "
-            f"reference daily dose ({adult:.0f} mg) — check before ordering."
-        )
+            f"reference daily dose ({adult:.0f} mg) — check before ordering."))
     if not solved["target_attained"]:
         failed = _failed_levels(target, solved["predicted_exposure"])
-        alert(f"TARGET NOT MET — predicted {'; '.join(failed)} at this regimen; "
-              "dose by measured levels (TDM) from the first dose.", first=True)
+        add_alert(flags, f"TARGET NOT MET — predicted {'; '.join(failed)} at this regimen; "
+                         "dose by measured levels (TDM) from the first dose.", first=True)
     return _result(
         available=True, **ids, **flags,
         predicted_pk={

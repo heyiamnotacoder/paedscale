@@ -469,7 +469,9 @@ def test_the_engines_below_effective_flag_is_an_alert_on_the_regimen_card():
     # Regimen 41.0 mg/kg/day clears the 40 bound, but the engine's label-matched dose does not.
     r = target_concentration_regimen(dict(VANCO, weight_kg=20.0, age_years=6.0,
                                           effective_dose_mg_per_kg_per_day=40.0))
-    assert any(a.startswith("CALCULATED DOSE") and "BELOW" in a for a in r["alerts"]), r["warnings"]
+    below = [a for a in r["alerts"] if "BELOW the minimum effective" in a]
+    assert len(below) == 1 and "label-matched" in below[0] and "not this regimen" in below[0], below
+    assert not any(w.startswith("CALCULATED DOSE") for w in r["warnings"]), r["warnings"]
 
 
 @pytest.mark.parametrize("text,expected", [
@@ -481,6 +483,11 @@ def test_the_engines_below_effective_flag_is_an_alert_on_the_regimen_card():
     ("PMID #19271781", {"pmid:19271781"}),
     ("https://www.ncbi.nlm.nih.gov/pubmed/19271781", {"pmid:19271781"}),
     ("PMID 1234567890", set()),
+    ("https://doi.org/10.1093/jac/dkx123?utm_source=pubmed", {"doi:10.1093/jac/dkx123"}),
+    ("https://x.org/doi/10.1093/jac/dkx123/#sec1", {"doi:10.1093/jac/dkx123"}),
+    ("doi:10.1093/jac/dkx123;PMID:12345678", {"doi:10.1093/jac/dkx123", "pmid:12345678"}),
+    ("PMIDs: 12345678, 23456789", {"pmid:12345678", "pmid:23456789"}),
+    ("PMID 12345678 and 99999999", {"pmid:12345678", "pmid:99999999"}),
 ])
 def test_citation_forms_are_normalised(text, expected):
     from engine.target_concentration import citation_ids
@@ -497,3 +504,23 @@ def test_a_pma_below_the_gestational_age_is_refused_whatever_else_is_given():
         with pytest.raises(ValueError):
             target_concentration_regimen(dict(VANCO, weight_kg=3.0, gestational_age_weeks=39.0,
                                               pma_weeks=36.0, **{"age_years": 0.0, **extra}))
+
+
+def test_a_blocked_engine_case_keeps_its_warnings_and_alerts_are_a_subset():
+    for fm in ({}, {"renal_gfr": 2.0}):
+        r = target_concentration_regimen(dict(VANCO, weight_kg=8.0, age_years=0.5, fm=fm))
+        assert r["blocked"] and r["block_reason"] in r["alerts"]
+        assert set(r["alerts"]) <= set(r["warnings"]), r
+        assert any("assumed TERM" in w for w in r["warnings"]), r["warnings"]
+    toxic = target_concentration_regimen(dict(VANCO, weight_kg=20.0, age_years=6.0,
+                                              adult_dose_mg_per_day=None,
+                                              toxic_dose_mg_per_kg_per_day=10.0))
+    assert toxic["warnings"].count(toxic["block_reason"]) == 1
+
+
+def test_postnatal_weeks_the_engine_could_not_use_are_an_alert():
+    # Without GA or PMA the engine assumes a term newborn (PMA 40) and ignores the 20 weeks.
+    r = target_concentration_regimen(dict(VANCO, weight_kg=6.0, age_years=0.0,
+                                          postnatal_age_weeks=20.0))
+    assert r["predicted_pk"]["pma_weeks"] == 40.0
+    assert any("postnatal_age_weeks" in a and "gestational_age_weeks" in a for a in r["alerts"]), r["alerts"]
