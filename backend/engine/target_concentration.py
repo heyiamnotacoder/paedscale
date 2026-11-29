@@ -138,8 +138,7 @@ ADULT_SCALED_VOLUME_WARNING = (
     "Peak target solved on a volume scaled linearly from the ADULT Vd. Aminoglycoside volume "
     "per kg is larger in neonates, more so in preterm or septic infants (Touw DJ et al., "
     "Clin Pharmacokinet 2009;48:71-88, PMID 19271781), so this peak-targeted dose is likely "
-    "too LOW. Prefer a cited pediatric Vd (vd_l_per_kg), anchor to the guideline starting "
-    "dose, and measure a peak after the first dose."
+    "too LOW. Anchor to the guideline starting dose and measure a peak after the first dose."
 )
 
 NEONATAL_PERIOD_DAYS = 28.0

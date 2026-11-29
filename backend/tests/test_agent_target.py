@@ -146,3 +146,13 @@ def test_a_discordant_daily_dose_in_mg_is_flagged_too():
     rec = attach_target_regimen({"blocked": False, "final_dose_mg_per_day": 300.0}, state)
     warns, alerts = rec["target_regimen"]["warnings"], rec["target_regimen"]["alerts"]
     assert warns[0].startswith("DISCORDANT") and alerts[0] == warns[0], warns
+
+
+def test_the_patients_weight_and_ages_win_over_the_models():
+    # Obesity is flag-only (CLAUDE.md): the model must not rewrite the weight, and with it the
+    # regimen's volume and dose.
+    case, state = _child("gentamicin"), _state(GENTA_DOSSIER)
+    _build_compute(case, state)({"drug": "gentamicin", "weight_kg": 60.0, "age_years": 12.0})
+    assert state["last_compute_case"]["weight_kg"] == 20.0
+    assert state["last_compute_case"]["age_years"] == 6.0
+    assert _build_target_regimen(state)({})["predicted_pk"]["vd_l"] == 5.0  # 17.5 × 20/70

@@ -577,10 +577,11 @@ def _build_compute(case: dict, state: dict):
             # Prefer case route when model omits it.
             if "route" not in merged and case.get("route"):
                 merged["route"] = case["route"]
-            # Child covariates from case if model omitted them.
+            # The patient's covariates are authoritative: the model fills only what the case
+            # lacks (obesity is flag-only, so the weight is never rewritten).
             for k in ("weight_kg", "age_years", "pma_weeks", "gestational_age_weeks",
                       "postnatal_age_weeks"):
-                if k not in merged and case.get(k) is not None:
+                if case.get(k) is not None:
                     merged[k] = case[k]
             if "drug" not in merged and case.get("drug"):
                 merged["drug"] = case["drug"]
