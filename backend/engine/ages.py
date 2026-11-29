@@ -74,8 +74,12 @@ def resolve_ages(age_years, pma_weeks, gestational_age_weeks, postnatal_age_week
             f"gestational age {ga:g} wk is outside {MIN_GA_WEEKS:g}-{MAX_GA_WEEKS:g} wk"))
 
     problems: list[str] = []
+    if pma is not None and pma < MIN_GA_WEEKS:
+        problems.append(f"postmenstrual age {pma:g} wk is below any viable gestation")
     # age_years = 0 means "neonate" (API contract): it stands for day 0 only when no
-    # postnatal age or PMA was given; otherwise those carry the age.
+    # postnatal age or PMA was given. With a PMA, the postnatal age comes from PMA - GA and
+    # must still be neonatal.
+    neonate_with_pma = age_weeks == 0 and pna is None and pma is not None
     if age_weeks == 0 and (pna is not None or pma is not None):
         age_weeks = None
     if pna is not None and age_weeks is not None:
@@ -87,6 +91,12 @@ def resolve_ages(age_years, pma_weeks, gestational_age_weeks, postnatal_age_week
         pna = age_weeks
     if pna is None and pma is not None and ga is not None:
         pna = pma - ga
+    if neonate_with_pma and pna is not None and pna > AGE_AGREEMENT_WEEKS:
+        problems.append(f"ages are inconsistent: age 0 y (neonate) but postmenstrual {pma:g} wk "
+                        f"minus gestational {ga:g} wk is {pna:g} wk")
+    elif neonate_with_pma and pna is None and pma > MAX_GA_WEEKS + AGE_AGREEMENT_WEEKS:
+        problems.append(f"ages are inconsistent: age 0 y (neonate) but postmenstrual "
+                        f"age {pma:g} wk")
 
     assumed_term = False
     if pma is None and pna is not None:

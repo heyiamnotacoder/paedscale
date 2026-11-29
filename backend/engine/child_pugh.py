@@ -168,10 +168,12 @@ def _lab_scoring_block(case: dict) -> Optional[LabScoringBlock]:
     """
     ages = resolve_case_ages(case)
     if ages.problem:
-        return LabScoringBlock(f"Child-Pugh labs NOT scored: the child's ages cannot be used ({ages.problem}). "
-                "Check the ages, or enter a Child-Pugh class.",
-                f"Hepatic-impairment case with unusable ages ({ages.problem}): correct the "
-                "ages or enter a Child-Pugh class (A/B/C).")
+        return LabScoringBlock(
+            flag=(f"Child-Pugh labs NOT scored: the child's ages cannot be used "
+                  f"({ages.problem}). Check the ages, or enter a Child-Pugh class."),
+            gate_message=(f"Hepatic-impairment case with unusable ages ({ages.problem}): "
+                          "correct the ages or enter a Child-Pugh class (A/B/C)."),
+        )
     pna = ages.postnatal_age_weeks
     if (pna is not None and pna < INFANT_LAB_SCORING_MIN_WEEKS) or (
             ages.pma_weeks < INFANT_LAB_SCORING_MIN_PMA_WEEKS):

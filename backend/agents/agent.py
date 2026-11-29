@@ -622,14 +622,15 @@ def _normalize_case(case: dict) -> dict:
         pna = postnatal_weeks_from_case(c)
         if pna is not None:
             c["postnatal_age_weeks"] = pna
-    # Always assessed, so a supplied fraction cannot bypass the creatinine safety stop; but a
-    # supplied fraction is not credited to the labs (its flag says it was supplied).
+    # Always assessed, so a supplied fraction cannot bypass the creatinine safety stop; a
+    # supplied fraction is used for the dose but flagged as supplied, beside what the labs say.
     renal = renal_assessment_for_case(c)
-    supplied = "renal_function_fraction" in c
-    if renal is not None and (renal.safety_stop or not supplied):
+    if renal is not None:
         c["renal_assessment"] = asdict(renal)
         c["estimated_gfr_ml_min_1_73m2"] = renal.egfr_ml_min_1_73m2
-    if not supplied:
+    if c.get("renal_function_fraction") is not None:
+        c["renal_function_fraction_supplied"] = True
+    else:
         c["renal_function_fraction"] = renal.renal_function_fraction if renal else 1.0
     if "hepatic_function_fraction" not in c:
         c["hepatic_function_fraction"] = 1.0  # drug-specific; note instead of flat modifier
@@ -671,13 +672,16 @@ def _organ_function_flags(case: dict, applied_renal_frac: float | None = None) -
     """
     flags: list[str] = []
     renal = case.get("renal_assessment")
-    if renal:
+    supplied = case.get("renal_function_fraction_supplied")
+    if renal and (renal.get("safety_stop") or not supplied):
         flags.append(_renal_flag(renal, applied_renal_frac))
-    elif case.get("renal_impairment") and renal_reduction_applied(case.get("renal_function_fraction")):
+    elif supplied and (renal or renal_reduction_applied(case.get("renal_function_fraction"))):
         frac = applied_renal_frac if applied_renal_frac is not None else case["renal_function_fraction"]
+        labs = (f" The creatinine estimate gives {renal['renal_function_fraction']:.2f}x "
+                f"({renal['status']}); check which is right.") if renal else ""
         flags.append(
-            f"RENAL impairment: renal clearance scaled to {float(frac):.2f}x (fraction supplied "
-            "with the case, not estimated from labs). Reassess interval and TDM."
+            f"RENAL function: renal clearance scaled to {float(frac):.2f}x (fraction supplied "
+            f"with the case, not estimated from labs).{labs} Reassess interval and TDM."
         )
     elif case.get("renal_impairment"):
         flags.append(
@@ -750,10 +754,7 @@ def run_case(case: dict, on_step=None, max_turns: int = 12) -> dict:
     case = _normalize_case(case)
     from engine.child_pugh import hi_gate_error, resolve_calculator_mode
 
-    try:
-        mode = resolve_calculator_mode(case)
-    except ValueError:
-        mode = "pediatric"
+    mode = case["calculator_mode"]  # resolved by _normalize_case
     gate = hi_gate_error(case)
     if not gate and mode != "adult_hi":
         gate = age_refusal(resolve_case_ages(case))  # the engine would refuse anyway

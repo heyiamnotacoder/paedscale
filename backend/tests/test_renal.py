@@ -479,14 +479,17 @@ def test_pk_endpoint_does_not_turn_engine_errors_into_400():
     assert res.status_code == 400 and "inconsistent" in res.json()["detail"]
 
 
-def test_supplied_fraction_is_not_credited_to_the_labs():
+def test_supplied_fraction_is_not_credited_to_the_labs_but_the_labs_are_shown():
     from agents.agent import _normalize_case, _organ_function_flags
-    c = _normalize_case({"drug": "vancomycin", "age_years": 6, "weight_kg": 20,
-                         "height_cm": 120, "serum_creatinine_mg_dl": 0.5,
-                         "renal_impairment": True, "renal_function_fraction": 0.4})
-    assert "renal_assessment" not in c
-    flags = " ".join(_organ_function_flags(c, 0.4))
-    assert "supplied" in flags and "eGFR" not in flags
+    for supplied, labs_say in ((0.4, "1.00x"), (1.0, "0.18x")):
+        scr = 0.5 if supplied == 0.4 else 3.0
+        c = _normalize_case({"drug": "vancomycin", "age_years": 6, "weight_kg": 20,
+                             "height_cm": 120, "serum_creatinine_mg_dl": scr,
+                             "renal_impairment": True, "renal_function_fraction": supplied})
+        assert c["renal_function_fraction"] == supplied
+        flags = " ".join(_organ_function_flags(c, supplied))
+        assert "supplied" in flags and labs_say in flags, flags
+        assert "were not provided" not in flags
 
 
 def test_run_case_refuses_inconsistent_ages_before_the_model_runs():
@@ -500,7 +503,26 @@ def test_age_zero_with_an_explicit_pma_is_a_neonate_not_day_zero():
     from engine.ages import resolve_ages
     a = resolve_ages(0, 34, 30, None)
     assert a.problem is None and a.postnatal_age_weeks == 4
-    b = resolve_ages(0, 50, None, None)
-    assert b.problem is None and b.pma_weeks == 50
+    b = resolve_ages(0, 46, None, None)
+    assert b.problem is None and b.pma_weeks == 46
     c = resolve_ages(0, None, None, None)
     assert c.problem is None and c.pma_weeks == 40 and c.assumed_term
+
+
+def test_age_zero_still_catches_an_impossible_pma():
+    from engine.ages import resolve_ages
+    for pma, ga in ((10, None), (0, None), (200, None), (70, None), (60, 30)):
+        assert resolve_ages(0, pma, ga, None).problem, (pma, ga)
+
+
+def test_an_explicit_pma_below_any_gestation_is_refused():
+    from engine.ages import resolve_ages
+    assert resolve_ages(None, 12, None, None).problem
+
+
+def test_a_null_supplied_fraction_falls_back_to_the_labs():
+    from agents.agent import _normalize_case
+    c = _normalize_case({"drug": "vancomycin", "age_years": 6, "weight_kg": 20,
+                         "height_cm": 120, "serum_creatinine_mg_dl": 2.0,
+                         "renal_impairment": True, "renal_function_fraction": None})
+    assert 0.2 < c["renal_function_fraction"] < 0.3
