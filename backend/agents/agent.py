@@ -580,6 +580,7 @@ def _build_compute(case: dict, state: dict):
             # The patient's weight and ages come from the case only: the model may not rewrite
             # the weight (obesity is flag-only) or supply a PMA/GA the case lacks, which would
             # displace the patient's ages or hide the "assumed TERM" flag.
+            merged.pop("assume_term", None)  # the engine's default; the model may not hide it
             for k in ("weight_kg", "age_years", "pma_weeks", "gestational_age_weeks",
                       "postnatal_age_weeks"):
                 merged.pop(k, None)
@@ -742,6 +743,12 @@ def _normalize_case(case: dict) -> dict:
             c["postnatal_age_weeks"] = float(c["postnatal_age_days"]) / 7.0
         except (TypeError, ValueError):
             pass
+    # A gestational age with only age in years: the engine uses GA only beside a postnatal age,
+    # so take that from age_years (as the engine itself reads age_years) rather than lose GA
+    # and fall back to an "assumed TERM" PMA.
+    if c.get("gestational_age_weeks") is not None and c.get("postnatal_age_weeks") is None \
+            and c.get("pma_weeks") is None and _is_finite_number(c.get("age_years")):
+        c["postnatal_age_weeks"] = float(c["age_years"]) * 52.0
     return c
 
 

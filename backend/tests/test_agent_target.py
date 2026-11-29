@@ -178,3 +178,21 @@ def test_the_model_cannot_supply_any_age_the_case_does_not_have():
         used = state["last_compute_case"]
         assert used.get("pma_weeks") is None, (extra, used)
         assert used.get("gestational_age_weeks") == extra.get("gestational_age_weeks"), (extra, used)
+
+
+def test_a_gestational_age_with_only_age_in_years_sets_the_postnatal_age():
+    # GA 26 weeks at 0.04 y (about 2 weeks old): PMA about 28, not a term assumption.
+    case = _normalize_case({"drug": "gentamicin", "age_years": 0.04, "weight_kg": 1.0,
+                            "gestational_age_weeks": 26.0})
+    assert abs(case["postnatal_age_weeks"] - 2.08) < 0.01
+    state = _state(GENTA_DOSSIER)
+    _build_compute(case, state)({"drug": "gentamicin", "weight_kg": 1.0, "assume_term": False})
+    pk = _build_target_regimen(state)({})["predicted_pk"]
+    assert abs(pk["pma_weeks"] - 28.08) < 0.01, pk
+
+
+def test_the_model_cannot_switch_off_the_assumed_term_flag():
+    case, state = _normalize_case({"drug": "gentamicin", "age_years": 0.04, "weight_kg": 3.0}), \
+        _state(GENTA_DOSSIER)
+    out = _build_compute(case, state)({"drug": "gentamicin", "assume_term": False})
+    assert any("assumed TERM" in w for w in out["warnings"]), out
