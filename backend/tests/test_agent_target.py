@@ -196,3 +196,11 @@ def test_the_model_cannot_switch_off_the_assumed_term_flag():
         _state(GENTA_DOSSIER)
     out = _build_compute(case, state)({"drug": "gentamicin", "assume_term": False})
     assert any("assumed TERM" in w for w in out["warnings"]), out
+
+
+def test_a_whole_number_age_does_not_set_the_postnatal_age():
+    # 0 or 1 may be an age rounded down to whole years: it cannot give the weeks of life.
+    for age in (0.0, 1.0):
+        case = _normalize_case({"drug": "gentamicin", "age_years": age, "weight_kg": 8.0,
+                                "gestational_age_weeks": 26.0})
+        assert case.get("postnatal_age_weeks") is None, (age, case.get("postnatal_age_weeks"))

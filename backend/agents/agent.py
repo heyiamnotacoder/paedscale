@@ -743,11 +743,12 @@ def _normalize_case(case: dict) -> dict:
             c["postnatal_age_weeks"] = float(c["postnatal_age_days"]) / 7.0
         except (TypeError, ValueError):
             pass
-    # A gestational age with only age in years: the engine uses GA only beside a postnatal age,
-    # so take that from age_years (as the engine itself reads age_years) rather than lose GA
-    # and fall back to an "assumed TERM" PMA.
+    # A gestational age with only a fractional age in years: the engine uses GA only beside a
+    # postnatal age, so take that from age_years rather than lose GA to an "assumed TERM" PMA.
+    # A whole number (0, 1, …) may be rounded down, so it is not read as weeks of life.
+    age = c.get("age_years")
     if c.get("gestational_age_weeks") is not None and c.get("postnatal_age_weeks") is None \
-            and c.get("pma_weeks") is None and _is_finite_number(c.get("age_years")):
+            and c.get("pma_weeks") is None and _is_finite_number(age) and age != int(age):
         c["postnatal_age_weeks"] = float(c["age_years"]) * 52.0
     return c
 
