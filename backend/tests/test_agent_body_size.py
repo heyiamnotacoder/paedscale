@@ -104,3 +104,16 @@ def test_a_recommendation_blocked_at_submit_does_not_name_a_dosing_weight():
                            state, _normalize_case(BOY))
     assert "body_size" not in rec
     assert not any(f.startswith("DOSING WEIGHT") for f in rec["flags"])
+
+
+def test_a_height_the_model_made_up_cannot_raise_an_obesity_flag():
+    from agents.agent import _assess_edge_cases
+    clinician = _normalize_case({"drug": "vancomycin", "age_years": 10, "weight_kg": 55})
+    out = _assess_edge_cases({"case": {**BOY, "weight_kg": 55}}, clinician)
+    assert not any("percentile" in f for f in out["flags"]), out
+
+
+def test_the_recommendation_carries_the_four_weight_comparison():
+    rec = _run({**BOY, "size_descriptor": "ibw"}, {})
+    assert [r["descriptor"] for r in rec["body_size"]["comparison"]] == \
+        ["tbw", "ibw", "lbw", "adjbw"]
