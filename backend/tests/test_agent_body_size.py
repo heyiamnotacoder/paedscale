@@ -178,5 +178,5 @@ def test_a_withheld_dose_drops_the_weight_from_the_real_percentile_flag_text():
     rec = attach_body_size({"blocked": True, "final_dose_mg_per_kg_per_day": None,
                             "flags": [real, note]}, {}, None)
     assert "Dose built on ideal" not in " ".join(rec["flags"])
-    assert "consider TDM" in rec["flags"][0].lower() or "Consider TDM" in rec["flags"][0]
+    assert rec["flags"][0].startswith("OBESITY: BMI 28.1") and "Consider TDM" in rec["flags"][0]
     assert note in rec["flags"]
