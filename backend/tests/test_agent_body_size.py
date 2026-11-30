@@ -1,0 +1,106 @@
+"""The agent builds the dose on the descriptor the CASE chose, never one the model passes
+(#14; deterministic, no API key, no network).
+Run: python3 -m pytest -q tests/test_agent_body_size.py
+"""
+
+import pytest
+
+from agents.agent import _build_compute, _normalize_case
+
+BOY = {"drug": "vancomycin", "age_years": 10, "weight_kg": 55, "height_cm": 140, "sex": "male"}
+
+
+def _state():
+    dossier = {"cl_adult_l_h": 4.6, "vd_adult_l": 49.0, "fm": {"renal_gfr": 0.9},
+               "typical_adult_dose_mg_per_day": 2000.0, "target_metric": "auc"}
+    return {"pk_ok": True, "pk_block_reason": None, "blocked_reason": None,
+            "last_compute_renal_frac": None, "last_dossier": dossier}
+
+
+def _compute(case, model_args):
+    return _build_compute(_normalize_case(case), _state())({"drug": "vancomycin", **model_args})
+
+
+def test_the_case_descriptor_wins_over_the_model():
+    chosen = _compute({**BOY, "size_descriptor": "ibw"},
+                      {"size_descriptor": "tbw", "height_cm": 200, "sex": "female"})
+    assert chosen["body_size"]["descriptor"] == "ibw"
+    assert chosen["body_size"]["dosing_weight_kg"] == pytest.approx(32.63, abs=0.1)
+
+
+def test_the_model_cannot_choose_a_descriptor_the_case_did_not():
+    plain = _compute(BOY, {})
+    tried = _compute(BOY, {"size_descriptor": "ibw"})
+    assert "body_size" not in tried
+    assert tried["recommended_dose_mg_per_day"] == plain["recommended_dose_mg_per_day"]
+
+
+def _run(case, model_compute_args):
+    """End to end through the orchestrator loop with a scripted model (no key, no network)."""
+    from types import SimpleNamespace as NS
+    from unittest.mock import patch
+
+    usage = NS(input_tokens=1, output_tokens=1, cache_read_input_tokens=0,
+               cache_creation_input_tokens=0)
+    tool = lambda i, name, inp: NS(type="tool_use", id=i, name=name, input=inp)
+    script = iter([
+        NS(stop_reason="tool_use", usage=usage, content=[
+            tool("t1", "compute_pediatric_dose", {"drug": "vancomycin", **model_compute_args})]),
+        NS(stop_reason="tool_use", usage=usage, content=[
+            tool("t2", "submit_recommendation", {"drug": "vancomycin", "grade": "B",
+                                                 "blocked": False, "flags": [],
+                                                 "final_dose_mg_per_kg_per_day": 30.0})]),
+    ])
+    fake = NS(messages=NS(create=lambda **kw: next(script)))
+    with patch("agents.agent.Anthropic", return_value=fake), \
+         patch("agents.agent.PK_CACHE.get", return_value={"dossier": _state()["last_dossier"]}):
+        from agents.agent import run_case
+        return run_case({"indication": "sepsis", **case})["recommendation"]
+
+
+def test_the_recommendation_names_the_dosing_weight_and_cites_its_method():
+    rec = _run({**BOY, "size_descriptor": "adjbw"}, {"size_descriptor": "tbw"})
+    assert rec["body_size"]["descriptor"] == "adjbw"
+    assert rec["body_size"]["total_body_weight_kg"] == 55
+    assert any("ADJUSTED BODY WEIGHT" in f.upper() and "55" in f for f in rec["flags"]), rec["flags"]
+    assert any("PMID 22477800" in c.get("source", "") for c in rec.get("citations") or [])
+
+
+def test_without_a_chosen_descriptor_the_recommendation_has_no_body_size_block():
+    rec = _run(BOY, {"size_descriptor": "ibw"})
+    assert "body_size" not in rec
+
+
+def test_a_withheld_dose_does_not_claim_a_dosing_weight():
+    state = _state()
+    state["last_dossier"]["toxic_dose_mg_per_kg_per_day"] = 1.0     # engine dose is far above
+    out = _build_compute(_normalize_case({**BOY, "size_descriptor": "ibw"}), state)(
+        {"drug": "vancomycin"})
+    assert out["blocked"]
+    assert state["last_body_size"] is None
+
+
+def test_obesity_by_percentile_reaches_the_recommendation_with_its_citations():
+    """Deterministic at submit: the model never called assess_edge_cases here."""
+    rec = _run(BOY, {})
+    assert any(f.startswith("OBESITY") and "percentile" in f for f in rec["flags"]), rec["flags"]
+    sources = " ".join(c.get("source", "") for c in rec.get("citations") or [])
+    assert "PMID 12043359" in sources and "PMID 18055651" in sources
+
+
+def test_edge_case_tool_uses_the_clinicians_measurements_not_the_models():
+    from agents.agent import _assess_edge_cases
+    model_case = {"drug": "vancomycin", "age_years": 10, "weight_kg": 30}   # no height, no sex
+    out = _assess_edge_cases({"case": model_case}, _normalize_case(BOY))
+    assert any(f.startswith("OBESITY") and "percentile" in f for f in out["flags"]), out
+
+
+def test_a_recommendation_blocked_at_submit_does_not_name_a_dosing_weight():
+    from agents.agent import attach_body_size
+    state = {"last_body_size": {"descriptor": "ibw", "label": "Ideal body weight",
+                                "dosing_weight_kg": 32.6, "total_body_weight_kg": 55,
+                                "formula": "", "citations": [], "warnings": []}}
+    rec = attach_body_size({"blocked": True, "final_dose_mg_per_kg_per_day": None, "flags": []},
+                           state, _normalize_case(BOY))
+    assert "body_size" not in rec
+    assert not any(f.startswith("DOSING WEIGHT") for f in rec["flags"])
