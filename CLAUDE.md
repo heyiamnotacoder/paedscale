@@ -28,8 +28,10 @@ backend/                    (run all commands from here; backend/ is the package
                             abstains outside cited ranges; creatinine > 10 mg/dL = safety stop
     edge_cases.py           deterministic flags: prodrug / obesity / protein-binding / illness
     body_size.py            clinician-chosen dosing weight: TBW (default) / IBW / LBW / AdjBW, cited
-                            formulas; BMI-for-age from data/cdc_2000_bmi_for_age_lms.csv (the one
-                            bundled public-domain table the engine reads)
+                            formulas; BMI-for-age from data/cdc_2000_bmi_for_age_lms.csv (CDC,
+                            public domain)
+    growth.py               median weight-for-age (WHO 2006 / CDC 2000, Fenton 2013 preterm) from
+                            data/weight_median.csv; the calculator's age sweep and the benchmark use it
     pk_cache.py             bounded in-process LRU for live dossiers (Render single-dyno shared pool)
     mechanism_score.py      mechanistic-reasoning scorer (6 PRD dimensions)
     pathway_map.py          drug / enzyme -> published maturation curve lookup (agent hint only)

@@ -312,7 +312,7 @@ A code review of the Amendment 2 commit found the defects below. This amendment 
   hepatic class or target, so none is an input. `benchmark.run` re-run at cb46c2c and again after 38966c1, from a clean tree,
   matched every number in `output/results.json`; only provenance differed. Outputs were not
   re-committed (see the clearance validation's Amendment 26).
-- **2026-11-30, growth table moved into the engine; benchmark unchanged.** The web calculator
+- **2026-11-30 (post-scoring), growth table moved into the engine; benchmark unchanged.** The web calculator
   (issue #16) needs median weight-for-age, and product code may not import `benchmark`. So
   `benchmark/growth.py` and `data/weight_median.csv` moved unchanged to `engine/growth.py` and
   `engine/data/weight_median.csv`; `benchmark/growth.py` now re-exports them. No value changed.

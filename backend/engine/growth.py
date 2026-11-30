@@ -1,6 +1,6 @@
 """Median weight-for-age reference: a representative body weight for an age.
 
-Used by the web calculator's age sweep (api/main.py) and by the benchmark harness, which
+Product code, for the web calculator's age sweep (issue #16). The benchmark harness
 imports it from here (harness may import product code, never the reverse).
 
 Term infants and children: sex-averaged median weight-for-age, WHO Child Growth Standards
@@ -24,12 +24,15 @@ from functools import lru_cache
 
 HERE = os.path.dirname(__file__)
 
-# Sources of the reference, shown with every weight the calculator derives from it.
+# Sources of the reference, returned with the calculator's age sweep.
 CITATIONS = [
-    "WHO Multicentre Growth Reference Study Group. WHO Child Growth Standards: length/height-"
-    "for-age, weight-for-age... Geneva: WHO; 2006 (weight-for-age expanded tables, column M)",
-    "CDC 2000 growth charts, weight-for-age (https://www.cdc.gov/growthcharts/data/zscore/"
-    "wtage.csv, column M)",
+    "WHO Multicentre Growth Reference Study Group. WHO Child Growth Standards: Length/height-"
+    "for-age, weight-for-age, weight-for-length, weight-for-height and body mass index-for-age."
+    " Geneva: WHO; 2006. ISBN 92-4-154693-X (weight-for-age expanded tables, column M; "
+    "https://www.who.int/tools/child-growth-standards/standards/weight-for-age)",
+    "Kuczmarski RJ et al. 2000 CDC Growth Charts for the United States: methods and "
+    "development. Vital Health Stat 11. 2002;(246):1-190. PMID 12043359 (weight-for-age, "
+    "https://www.cdc.gov/growthcharts/data/zscore/wtage.csv, column M)",
     "Fenton TR, Kim JH. BMC Pediatr 2013;13:59. PMID 23601190; doi:10.1186/1471-2431-13-59 "
     "(preterm 50th centile, read approximately from the charts)",
 ]
