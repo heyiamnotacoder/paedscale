@@ -37,7 +37,7 @@ date: "Draft of 28 November 2026"
 
 **Methods.** PaedScale is an open-source engine that scales adult clearance by (weight/70)^0.75 and by maturation curves for glomerular filtration, CYP3A4 and UGT2B7. Two protocols were committed before any prediction. In a label benchmark, five methods predicted the paediatric intravenous doses in US labels for {{n_drugs}} drugs. In a clearance validation, four methods predicted total clearance in {{ext_n_obs}} groups of children reported in PubMed abstracts ({{ext_n_drugs}} drugs), extracted by two AI-assisted passes and adjudicated. The endpoint was the ratio of typical fold errors, PaedScale to allometry, with 95% cluster-bootstrap confidence intervals over drugs.
 
-**Results.** Against labels, the ratio (comparator: allometry with a drug-class rule) was {{H1_ratio}} in newborns and {{H2_ratio}} under 2 years, but {{H3_ratio}} across all ages. Against published clearance (comparator: allometry), it was {{ext_he1_ratio}} under 2 years ({{ext_he1_drugs}} drugs) and {{ext_he2_ratio}} at all ages. Weight-linear scaling had a lower point estimate of error than PaedScale against neonatal labels (not formally compared) and similar error against published clearance ({{ext_sec_weight_linear}}). The engine's parameter-uncertainty interval contained {{ext_coverage}} of observed clearances.
+**Results.** Against labels, the ratio (comparator: allometry with a drug-class rule) was {{H1_ratio}} in newborns and {{H2_ratio}} under 2 years, but {{H3_ratio}} across all ages. Against published clearance (comparator: allometry), it was {{ext_he1_ratio}} under 2 years ({{ext_he1_drugs}} drugs) and {{ext_he2_ratio}} at all ages. Weight-linear scaling had a lower point estimate of error than PaedScale against neonatal labels (not formally compared) and similar error against published clearance ({{ext_sec_weight_linear}}). A pre-registered extension to new drugs scored only {{xt_xe2_drugs}} and was inconclusive. The parameter-uncertainty interval contained {{ext_coverage}} of observed clearances.
 
 **Conclusion.** Maturation curves corrected most of allometry's overprediction in newborns and infants. They did not outperform weight-linear scaling, and their uncertainty interval is not a prediction interval.
 
@@ -65,7 +65,7 @@ where WT is body weight (kg), PMA is postmenstrual age (weeks), TM50 is the PMA 
 
 ## Pre-registration
 
-Each evaluation has a protocol in the public repository, committed before any prediction was computed (`backend/benchmark/PROTOCOL.md` and `backend/benchmark/external/PROTOCOL.md`). Every change is a dated amendment that states what had been seen when it was made. The label benchmark had three amendments, all before scoring. The clearance validation had 16 amendments before any prediction. Eleven were made before any abstract was screened. Amendments 12 and 13 fixed scoring details and a checker error while the passes ran. Amendment 14 set rules for questions that the screeners had decided inconsistently, after the first pass's records and reports had been read; Amendment 15 added rules during adjudication, after both passes had finished; and Amendment 16 recorded the adjudication; together they list every effect on the dataset. Two amendments after scoring corrected code and documentation, and added Figures 3 and 4; neither changed a scored number.
+Each evaluation has a protocol in the public repository, committed before any prediction was computed (`backend/benchmark/PROTOCOL.md` and `backend/benchmark/external/PROTOCOL.md`). Every change is a dated amendment that states what had been seen when it was made. The label benchmark had three amendments, all before scoring. The clearance validation had 16 amendments before any prediction. Eleven were made before any abstract was screened. Amendments 12 and 13 fixed scoring details and a checker error while the passes ran. Amendment 14 set rules for questions that the screeners had decided inconsistently, after the first pass's records and reports had been read; Amendment 15 added rules during adjudication, after both passes had finished; and Amendment 16 recorded the adjudication; together they list every effect on the dataset. After scoring, Amendments 17–26 corrected code and documentation and added Figures 3 and 4, pre-registered and scored an extension set (19–23), recorded a re-check of the primary dataset (24–25) and confirmed that later software changes left every result unchanged (26). None changed a scored number of the primary analysis.
 
 ## Evaluation 1: label benchmark
 
@@ -88,6 +88,10 @@ Each evaluation has a protocol in the public repository, committed before any pr
 **Predictions.** Every method received the same adult clearance and the same child. For an age range, predictions were made at seven log-spaced ages and their geometric mean was used; a stated postmenstrual age was used directly. Four methods were compared: weight-linear, body surface area, allometry (the primary comparator, which differs from PaedScale only by the maturation term) and PaedScale.
 
 **Hypotheses.** HE1: under 2 years, PaedScale has lower error than allometry. HE1 was confirmatory only if at least 8 drugs contributed. HE2 (all ages) was tested only if HE1 succeeded.
+
+**Extension set.** After the primary results were known, {{xt_n_candidates}} further drugs, chosen by the authors to add hepatic and mixed elimination, were pre-registered before their labels or abstracts were read (Amendment 19), with engine inputs from their labels. Two were excluded ({{xt_excluded}}: no intravenous label, and nonlinear clearance). Of the other {{xt_n_included}}, {{xt_n_e3}} excrete more than half of the dose unchanged or have CYP3A4 as the principal route and formed the main set; the rest ({{xt_e3_fail}}) formed a sensitivity set. Curation followed the primary protocol unchanged. The extension endpoints XE1 and XE2, defined as HE1 and HE2, needed 8 drugs under 2 years to be confirmatory; the pooled analysis was descriptive.
+
+**Re-check.** After scoring, every primary observation and adult value was re-read against its abstract (Amendment 24). The frozen dataset was not edited; its corrections were analysed as a descriptive sensitivity analysis (R1).
 
 ## Endpoints and statistics
 
@@ -143,6 +147,12 @@ Table: **Table 3. Clearance validation: agreement with published clearance by me
 
 ![**Figure 4.** Clearance validation: per-drug ratio of typical fold error, PaedScale ÷ allometry, under 2 years and at all ages, with the all-drug estimates and their 95% BCa confidence intervals.](figures/fig5_external_paired_difference_by_drug.png)
 
+## Clearance validation: extension set and re-check
+
+The extension search found {{xt_ped_hits}} paediatric and {{xt_adult_hits}} adult records, and the two passes agreed on inclusion with κ = {{xt_kappa}} over {{xt_both_read}} abstracts. Yield was low. No qualifying adult abstract was found for {{xt_no_adult}}, and no paediatric study qualified for {{xt_no_ped}}, so the main extension set scored only {{xt_scored}} ({{xt_obs_under2}}). The ratio against allometry was {{xt_xe1_ratio}}; two drugs can neither support nor contradict the primary result. With all {{xt_xs1_drugs}} screened drugs that had data it was {{xt_xs1_ratio}} under 2 years, and pooled with the primary set it was {{xt_pe1_ratio}} across {{xt_pe1_drugs}} drugs, mostly the primary data (Supporting Table S10). For fentanyl, PaedScale underpredicted newborn clearance (fold errors {{xt_fentanyl_newborn_fe}}).
+
+The re-check found no mistranscribed value. It found three missing flags and one adult study published twice; with these corrected (R1), the ratio under 2 years was {{xt_r1_he1_ratio}}.
+
 ## Sensitivity analyses and uncertainty
 
 In the clearance validation, the under-2 interval excluded 1 in {{ext_n_sens_excluding_1}} of the {{ext_n_sens}} sensitivity analyses that give an interval, and leaving one drug out at a time gave estimates from {{ext_e6_he1}} (Table 4). Excluding imputed weights or gestational ages (E1) left {{ext_e1_drugs}} drugs under 2 years, so that analysis is {{ext_e1_status}}. In the label benchmark, the newborn interval included 1 in {{label_n_sens_crossing_1}} of the {{label_n_sens}} sensitivity analyses that give an interval. PaedScale's 90% parameter-uncertainty interval contained {{ext_coverage}} of the observed clearances and {{coverage}} of the labelled doses.
@@ -161,13 +171,17 @@ Second, PaedScale still overpredicted clearance in newborns, on average {{ext_st
 
 The parameter-uncertainty interval contained almost none of the observed clearances. This is the expected result for an interval that reflects uncertainty in two curve parameters only, and it confirms that the interval must not be read as a prediction interval for a child or a study group. A useful interval would also need between-subject and between-study variability.
 
-The clearance validation was designed to limit the usual weaknesses of literature-based validation. The search, the screening order and the stopping rule were fixed before any abstract was read, so studies could not be picked by their results. Two passes screened with high agreement, every number is tied to a verbatim quote that a script checks, and the rules the adjudicator needed were written as dated amendments, with their effect on the dataset listed. Removing the studies most affected by those rules, whose abstracts state no route (E9), strengthened the result.
+The clearance validation limits the usual weaknesses of literature-based validation. The search, screening order and stopping rule were fixed before any abstract was read, two passes screened with high agreement, every number is tied to a quote that a script checks, and the adjudicator's rules are dated amendments with their effects listed. Removing the studies most affected by those rules, whose abstracts state no route (E9), strengthened the result.
+
+The extension, meant to add drugs cleared by metabolism, scored only two. Its one informative pattern is fentanyl: the CYP3A4 curve, fitted to midazolam [6], matured too slowly for fentanyl, which CYP3A4 metabolises [16] but whose high hepatic extraction ties its clearance to liver blood flow. An enzyme curve from one probe drug may not transfer to a drug with different extraction.
+
+**Software changes after scoring.** Four changes followed scoring; re-running every analysis showed that none altered a reported result (Amendment 26), and none was evaluated here. The uncertainty output now names the curve parameter that drives the interval: the TM50 near a curve's midpoint, the Hill coefficient far from it. Seven further published maturation curves were added. A review found that the kidney-function adjustment compared a child's estimated GFR with an adult value on top of the maturation curve, counting immaturity twice in healthy newborns. It now compares the estimate with the GFR expected for the child's weight and postmenstrual age [5], using the bedside Schwartz equation from 1 to 16 years [17] and a neonatal coefficient for term newborns [18], and abstains for preterm-born infants in their first year and in the first five days of life. Child-Pugh scores are no longer computed from laboratory values under 6 months of corrected age, because physiological jaundice [19] and maturing coagulation [20] would make a healthy infant look hepatically impaired. Finally, target-concentration regimens were added for vancomycin and gentamicin.
 
 ## Limitations
 
 - **Abstracts only.** Only values printed in abstracts were used. Abstracts summarise small studies with different designs, assays and sampling, and population typical values depend on the authors' models.
-- **Sample.** Only {{ext_n_drugs}} drugs were scored, mostly renally cleared anti-infectives, and only clindamycin among them maps to an enzyme curve. The results say little about drugs cleared mainly by metabolism.
-- **Adult reference.** Several drugs rested on one or two adult abstracts, and {{ext_n_no_adult}} drugs had none that qualified.
+- **Sample.** Only {{ext_n_drugs}} drugs were scored in the primary set, mostly renally cleared anti-infectives, and only clindamycin among them maps to an enzyme curve. The extension added fentanyl but too few drugs to test. The results say little about drugs cleared mainly by metabolism.
+- **Adult reference.** Several drugs rested on one or two adult abstracts, and {{ext_n_no_adult}} primary and {{xt_n_no_adult}} extension drugs had none that qualified. Requiring adult values from abstracts was the main cause of the extension's low yield.
 - **AI-assisted curation.** Both screening passes, and the drafting of adjudication records, used the same AI assistant directed by the authors. The passes ran separately, but the same model may share systematic errors, and agreement between them is not agreement between independent human reviewers. The protocol records four departures from strict blinding (Methods). The pass-2 use of Amendment 14 could only raise agreement; the agreement figures should be read with all four in mind. The authors must verify the final dataset before publication.
 - **Rules set during screening.** Amendments 14 and 15 set inclusion and extraction rules after the first pass's records, and for Amendment 15 both passes' records, were known. They are dated, their effects are listed, and sensitivity analysis E9 removes the studies most affected.
 - **Uncertainty interval.** The interval covers curve parameters only.
@@ -187,7 +201,7 @@ Published maturation curves corrected most of the large overprediction that allo
 
 **Ethics.** The study used only public drug labels, published abstracts and published growth references. No human participants or patient data were involved.
 
-**Nomenclature.** Terms to be linked to the IUPHAR/BPS Guide to Pharmacology at first mention before submission: CYP3A4, UGT2B7, and the drugs aciclovir, amikacin, ampicillin, aztreonam, benzylpenicillin, cefepime, cefoxitin, ceftazidime, cefuroxime, clindamycin, daptomycin, famotidine, fluconazole, gentamicin, levetiracetam, meropenem, midazolam, morphine, piperacillin, tazobactam, tobramycin, vancomycin and zidovudine.
+**Nomenclature.** Terms to be linked to the IUPHAR/BPS Guide to Pharmacology at first mention before submission: CYP3A4, UGT2B7, and the drugs aciclovir, amikacin, ampicillin, aztreonam, benzylpenicillin, cefepime, cefoxitin, ceftazidime, cefuroxime, clindamycin, daptomycin, famotidine, fluconazole, gentamicin, levetiracetam, meropenem, midazolam, morphine, piperacillin, tazobactam, tobramycin, vancomycin and zidovudine, and in the extension cefazolin, cefotaxime, ceftriaxone, digoxin, fentanyl, ganciclovir, levofloxacin, metronidazole, milrinone and sufentanil.
 
 # References
 
@@ -206,6 +220,11 @@ Published maturation curves corrected most of the large overprediction that allo
 13. Efron B. Better bootstrap confidence intervals. J Am Stat Assoc. 1987;82(397):171–185.
 14. Holm S. A simple sequentially rejective multiple test procedure. Scand J Stat. 1979;6(2):65–70.
 15. Collins GS, Moons KGM, Dhiman P, et al. TRIPOD+AI statement: updated guidance for reporting clinical prediction models that use regression or machine learning methods. BMJ. 2024;385:e078378. doi:10.1136/bmj-2023-078378.
+16. Labroo RB, Paine MF, Thummel KE, Kharasch ED. Fentanyl metabolism by human hepatic and intestinal cytochrome P450 3A4: implications for interindividual variability in disposition, efficacy, and drug interactions. Drug Metab Dispos. 1997;25(9):1072–1080.
+17. Schwartz GJ, Muñoz A, Schneider MF, et al. New equations to estimate GFR in children with CKD. J Am Soc Nephrol. 2009;20(3):629–637. doi:10.1681/ASN.2008030287.
+18. Smeets NJL, IntHout J, van der Burgh MJP, et al. Maturation of GFR in term-born neonates: an individual participant data meta-analysis. J Am Soc Nephrol. 2022;33(7):1277–1292. doi:10.1681/ASN.2021101326.
+19. Kemper AR, Newman TB, Slaughter JL, et al. Clinical practice guideline revision: management of hyperbilirubinemia in the newborn infant 35 or more weeks of gestation. Pediatrics. 2022;150(3):e2022058859. doi:10.1542/peds.2022-058859.
+20. Andrew M, Paes B, Milner R, et al. Development of the human coagulation system in the full-term infant. Blood. 1987;70(1):165–172.
 
 # Supporting information
 
@@ -258,6 +277,12 @@ Drug-weighted point estimates. Several strata contain few drugs.
 {{table_secondary}}
 
 Ratio of typical fold errors, PaedScale ÷ comparator, with its 95% BCa confidence interval; Wilcoxon signed-rank tests on drug-level differences with Holm adjustment.
+
+## Table S10. Clearance validation: extension set, pooled set and re-check
+
+{{table_extension}}
+
+Ratio of typical fold errors, PaedScale ÷ allometry, with its 95% BCa cluster-bootstrap confidence interval. Only the primary set is confirmatory; the others are descriptive (Amendments 19–24). † With two drugs the bootstrap falls back to a percentile interval, which only spans the two drugs' differences. R1 adds three missing flags and drops one duplicated adult publication.
 
 ## Figure S1. Label benchmark: per-drug ratio of typical fold error, PaedScale ÷ A1
 

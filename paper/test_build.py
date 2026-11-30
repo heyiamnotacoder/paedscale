@@ -219,3 +219,46 @@ def test_drugs_take_their_international_nonproprietary_names():
 
 def test_an_afe_interval_that_barely_crosses_one_is_not_rounded_onto_it():
     assert build._fold(0.83, [0.643, 1.0019]) == "0.83 (0.64–1.0019)"
+
+
+def test_the_extension_flow_counts_without_grouping_reasons():
+    flow = build.external_flow(build.EXTENSION, group_reasons=False)
+    assert flow["drugs"] == 10 and flow["ped_hits"] == 197 and flow["ped_prefilter"] == 103
+    assert "ped_reasons" not in flow
+
+
+def test_extension_values_come_from_the_extension_outputs():
+    v = build.extension_values(build.load_extension())
+    assert v["xt_n_candidates"] == 12 and v["xt_n_included"] == 10 and v["xt_n_e3"] == 7
+    assert v["xt_excluded"] == "alfentanil and linezolid"
+    assert v["xt_e3_fail"] == "cefotaxime, ceftriaxone and metronidazole"
+    assert v["xt_no_adult"] == "cefazolin, ganciclovir, levofloxacin and sufentanil"
+    assert v["xt_no_ped"] == "digoxin" and v["xt_scored"] == "fentanyl and milrinone"
+    assert v["xt_kappa"] == "0.95" and v["xt_both_read"] == 276
+    assert v["xt_xe1_ratio"].startswith("0.82") and v["xt_xs1_ratio"].startswith("0.90")
+    assert v["xt_pe1_ratio"].startswith("0.64") and v["xt_r1_he1_ratio"].startswith("0.61")
+    assert v["xt_fentanyl_newborn_fe"] == "0.19 and 0.29"
+
+
+def test_a_two_drug_percentile_interval_is_marked_as_spanning_the_drugs():
+    h = {"mean_abs_log10_diff": -0.087, "ci95": [-0.39, 0.22], "ci_method": "percentile", "n_drugs": 2}
+    assert "spans the two drugs" in build.extension_cell(h)
+
+
+def test_the_extension_table_has_a_row_per_analysis_set():
+    t = build.extension_table(build.load_extension(), _ext())
+    for row in ("Primary", "Extension (main)", "Extension, all screened", "Pooled", "Re-check (R1)"):
+        assert f"| {row} " in t, row
+
+
+def test_dirty_extension_outputs_stop_the_build():
+    x = build.load_extension()
+    x["pooled"] = {**x["pooled"], "provenance": {**x["pooled"]["provenance"], "working_tree_dirty": True}}
+    results, refset = _committed()
+    with pytest.raises(ValueError, match="dirty"):
+        build.all_values(results, refset, *build.load_external(), x)
+
+
+def test_the_extension_observation_count_reads_naturally():
+    assert build._obs_under2(4, 4) == "all 4 observations under 2 years"
+    assert build._obs_under2(13, 14) == "14 observations, 13 under 2 years"

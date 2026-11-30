@@ -24,6 +24,7 @@ BENCH = os.path.join(ROOT, "backend", "benchmark")
 OUTPUT = os.path.join(BENCH, "output")
 EXT = os.path.join(BENCH, "external")
 EXT_OUTPUT = os.path.join(EXT, "output")
+EXTENSION = os.path.join(EXT, "extension")
 HERE = os.path.dirname(os.path.abspath(__file__))
 BUILD = os.path.join(HERE, "build")
 
@@ -143,7 +144,7 @@ def label_method_table(results: dict) -> str:
     return "\n".join(rows)
 
 
-def external_flow(ext_dir: str) -> dict:
+def external_flow(ext_dir: str, group_reasons: bool = True) -> dict:
     """Search, pre-filter, screening and inclusion counts from the committed snapshot and final record."""
     from collections import Counter
     flow = Counter()
@@ -161,9 +162,10 @@ def external_flow(ext_dir: str) -> dict:
             flow[f"{tag}_included"] += sum(s["decision"] == "include" for s in fin[k])
         flow["ped_obs"] += sum(len(s["observations"]) for s in fin["pediatric"] if s["decision"] == "include")
         for s in fin["pediatric"]:
-            if s["decision"] == "exclude":
+            if group_reasons and s["decision"] == "exclude":
                 reasons[_reason_group(s["reason"])] += 1
-    return {**flow, "drugs": len(names), "ped_reasons": dict(reasons)}
+    out = {**flow, "drugs": len(names)}
+    return {**out, "ped_reasons": dict(reasons)} if group_reasons else out
 
 
 REASON_GROUPS = [   # (prefixes of the recorded reason, group shown in the manuscript)
@@ -548,8 +550,94 @@ def load_external() -> tuple[dict, dict, dict]:
     return ext, agreement, external_flow(EXT)
 
 
-def all_values(results: dict, refset: dict, ext: dict, agreement: dict, flow: dict) -> dict:
-    for prov in (results["provenance"], ext["provenance"]):
+EXT_SETS = ("extension", "extension_all", "pooled", "recheck")
+
+
+def load_extension() -> dict:
+    """The pre-registered extension (Amendments 19-23) and the R1 re-check (Amendment 24)."""
+    x = {}
+    for s in EXT_SETS:
+        with open(os.path.join(EXT_OUTPUT, s, "results.json")) as f:
+            x[s] = json.load(f)
+    with open(os.path.join(EXTENSION, "dataset", "agreement.json")) as f:
+        x["agreement"] = json.load(f)
+    with open(os.path.join(EXTENSION, "extension_set.json")) as f:
+        x["inputs"] = json.load(f)["drugs"]
+    x["flow"] = external_flow(EXTENSION, group_reasons=False)
+    x["observations"] = _read_csv(os.path.join(EXT_OUTPUT, "extension", "observations.csv"))
+    return x
+
+
+def _read_csv(path: str) -> list[dict]:
+    import csv
+    with open(path, newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def extension_cell(h: dict, label: bool = False, note: bool = True) -> str:
+    """A ratio and interval; a two-drug percentile interval only spans the two drugs' differences
+    (said in words, or marked † for a table caption to explain)."""
+    cell = ratio_with_ci(h, label=label)
+    if h.get("ci_method") == "percentile" and h.get("n_drugs") == 2:
+        cell += ", an interval that only spans the two drugs" if note else "†"
+    return cell
+
+
+def _obs_under2(under2: int, total: int) -> str:
+    return (f"all {total} observations under 2 years" if under2 == total
+            else f"{total} observations, {under2} under 2 years")
+
+
+def extension_values(x: dict) -> dict:
+    inputs = x["inputs"]
+    names = lambda ds: _and(sorted(drug_name(d) for d in ds))
+    included = [d for d, i in inputs.items() if i["included"]]
+    e3 = [d for d in included if (i := inputs[d].get("e3")) and i.get("passes")]
+    adult = {**x["extension"]["adult_reference"], **x["extension_all"]["adult_reference"]}
+    no_adult = [d for d in e3 if adult.get(d, {}).get("median_l_h") is None]
+    scored = list(x["extension"]["hypotheses"]["HE2_all_ages"]["per_drug_mean_d"])
+    ag = x["agreement"]
+    v = {"xt_n_candidates": len(inputs), "xt_n_included": len(included), "xt_n_e3": len(e3),
+         "xt_excluded": names(d for d in inputs if d not in included),
+         "xt_e3_fail": names(d for d in included if d not in e3),
+         "xt_no_adult": names(no_adult), "xt_n_no_adult": len(no_adult),
+         "xt_no_ped": names(d for d in e3 if d not in no_adult and d not in scored),
+         "xt_scored": names(scored),
+         "xt_kappa": f"{ag['kappa_overall']:.2f}", "xt_both_read": ag["both_read"],
+         "xt_dec_dis": ag["n_decision_disagreements"], "xt_val_dis": ag["n_value_disagreements"],
+         "xt_ped_hits": x["flow"]["ped_hits"], "xt_adult_hits": x["flow"]["adult_hits"]}
+    for tag, s in (("xe", "extension"), ("xs", "extension_all"), ("pe", "pooled"), ("r1_he", "recheck")):
+        for n, k in (("1", "HE1_under2"), ("2", "HE2_all_ages")):
+            h = x[s]["hypotheses"][k]
+            v[f"xt_{tag}{n}_ratio"] = extension_cell(h, label=True)
+            v[f"xt_{tag}{n}_drugs"], v[f"xt_{tag}{n}_obs"] = h["n_drugs"], h["n_obs"]
+    v["xt_obs_under2"] = _obs_under2(v["xt_xe1_obs"], v["xt_xe2_obs"])
+    fe = sorted(float(r["fe"]) for r in x["observations"] if r["drug"] == "fentanyl"
+                and r["method"] == "paedscale" and r["stratum"].endswith("newborn"))
+    v["xt_fentanyl_newborn_fe"] = _and([f"{f:.2f}" for f in fe])
+    return v
+
+
+EXT_SET_ROWS = [("Primary", None), ("Extension (main)", "extension"),
+                ("Extension, all screened", "extension_all"), ("Pooled", "pooled"),
+                ("Re-check (R1)", "recheck")]
+
+
+def extension_table(x: dict, ext: dict) -> str:
+    rows = ["| Analysis set | Drugs (observations) under 2 years | Ratio under 2 years (95% CI) | "
+            "Drugs (observations), all ages | Ratio, all ages (95% CI) |", "|---|---|---|---|---|"]
+    for label, s in EXT_SET_ROWS:
+        res = ext if s is None else x[s]
+        h1, h2 = res["hypotheses"]["HE1_under2"], res["hypotheses"]["HE2_all_ages"]
+        rows.append(f"| {label} | {h1['n_drugs']} ({h1['n_obs']}) | {extension_cell(h1, note=False)} | "
+                    f"{h2['n_drugs']} ({h2['n_obs']}) | {extension_cell(h2, note=False)} |")
+    return "\n".join(rows)
+
+
+def all_values(results: dict, refset: dict, ext: dict, agreement: dict, flow: dict,
+               x: dict | None = None) -> dict:
+    x = x if x is not None else load_extension()
+    for prov in (results["provenance"], ext["provenance"], *(x[s]["provenance"] for s in EXT_SETS)):
         check_provenance(prov)
     if ext["provenance"]["versions"] != results["provenance"]["versions"]:
         raise ValueError("the two evaluations' outputs were made with different software versions")
@@ -560,6 +648,8 @@ def all_values(results: dict, refset: dict, ext: dict, agreement: dict, flow: di
     v["table_ext_strata"] = external_stratum_table(ext)
     v["table_ext_drugs"] = external_drug_table(ext, EXT)
     v["ext_engine_commit"] = ext["provenance"]["engine_commit"][:7]
+    v.update(extension_values(x))
+    v["table_extension"] = extension_table(x, ext)
     for pop in ("newborn", "under2", "all"):
         v[f"table_label_methods_{pop}"] = method_table(results, pop)
     return v
