@@ -238,6 +238,8 @@ def test_a_parameter_with_no_published_uncertainty_never_drives_the_interval():
     # Morse 2020 fixed the Hill at 1: no CI, so it carries none of the spread
     assert pi["parameter_share"]["dexmedetomidine.hill"] == pytest.approx(0.0, abs=1e-12)
     assert pi["dominant_parameter"]["key"] == "dexmedetomidine.tm50_weeks"
+    # the pathway target mixes a sampled TM50 with a held Hill: it must still be sampled
+    assert pi["variance_share"]["dexmedetomidine"] == pytest.approx(1.0)
     assert pi["dominant_parameter"]["ci95"] == list(PUBLISHED["dexmedetomidine"][2])
 
 
@@ -316,4 +318,5 @@ def test_ui_does_not_call_a_curve_complete_when_its_uncertainty_was_not_publishe
               + f"\nprocess.stdout.write(paramUncertaintyHtml({json.dumps(pu)}, null));")
     text = subprocess.run([node, "-e", script], capture_output=True, text=True, check=True).stdout
     assert "essentially complete" not in text
+    assert "true spread may be wider" in text  # the flat sentence itself, not only the notes
     assert "TM50 of CYP2D6 maturation" in text and "wider than shown" in text
