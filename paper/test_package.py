@@ -112,10 +112,18 @@ title: "Short title"
 
 
 def test_the_checklist_counts_come_from_the_built_text():
-    c = package.checks(BOXES)
+    c = package.measures(BOXES)
     assert (c["title_chars"], c["known_bullets"], c["known_words"], c["adds_bullets"], c["adds_words"]) == (11, 2, 4, 1, 2)
     assert c["abstract_words"] == 7
 
 
 def test_the_preprint_form_gets_the_abstract_as_plain_text():
     assert package.abstract_plain(BOXES) == "Aim. To test it.\n\nMethods. x^0.75 done."
+
+
+def test_a_table_without_a_caption_or_an_unrecognised_figure_stops_the_package():
+    import pytest
+    with pytest.raises(ValueError, match="caption"):
+        package.submission_manuscript(MD.replace("Table: **Table 1. Hypotheses.** Note.", "Text."))
+    with pytest.raises(ValueError, match="figure"):
+        package.submission_manuscript(MD.replace(".png)", ".png){width=50%}", 1))

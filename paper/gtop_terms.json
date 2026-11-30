@@ -43,5 +43,8 @@
     "fluconazole",
     "ganciclovir",
     "UGT2B7"
-  ]
+  ],
+  "guide_names": {
+    "benzylpenicillin": "penicillin G"
+  }
 }

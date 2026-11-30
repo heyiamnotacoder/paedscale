@@ -311,7 +311,23 @@ def test_the_first_mention_in_running_text_links_to_the_guide_to_pharmacology():
 
 
 def test_the_nomenclature_statement_lists_the_linked_terms_and_those_without_an_entry():
-    s = build.nomenclature_statement(["CYP3A4", "vancomycin"], GTOP)
+    s = build.nomenclature_statement(["CYP3A4", "vancomycin"], GTOP, "no UGT2B7 curve")
     assert "[CYP3A4](T1)" in s and "[vancomycin](L2)" in s and "UGT2B7 has no entry" in s
     assert "Fluconazole has no entry" in build.nomenclature_statement(
-        [], {**GTOP, "no_entry": ["fluconazole"]})
+        [], {**GTOP, "no_entry": ["fluconazole"]}, "fluconazole")
+    assert "has no entry" not in build.nomenclature_statement([], GTOP, "nothing else")
+
+
+def test_links_are_not_put_inside_code_math_urls_or_other_links():
+    md = ("# Introduction\n\n`cyp3a4` key, $vancomycin$, https://x.org/vancomycin and "
+          "[the vancomycin label](u).\n\n$$\nmorphine\n$$\n\nThen vancomycin, morphine and CYP3A4.\n\n"
+          "# Declarations\n")
+    out, _ = build.link_gtop(md, GTOP)
+    assert "`cyp3a4`" in out and "$vancomycin$" in out and "https://x.org/vancomycin " in out
+    assert "[the vancomycin label](u)" in out and "\nmorphine\n" in out
+    assert "Then [vancomycin](L2), [morphine](L3) and [CYP3A4](T1)." in out
+
+
+def test_a_term_the_guide_names_differently_is_said_so():
+    s = build.nomenclature_statement(["morphine"], {**GTOP, "guide_names": {"morphine": "morphia"}}, "")
+    assert "Morphine is listed in the Guide as morphia." in s

@@ -34,6 +34,14 @@ DATE = re.compile(r'^date: ".*"$', flags=re.M)
 TIFF_DPI = 600  # Wiley: line art at 600 dpi
 
 
+def _title(markdown: str) -> str:
+    return re.search(r'^title: "(.*)"$', markdown, flags=re.M).group(1)
+
+
+def _main_part(markdown: str) -> str:
+    return markdown[:markdown.index("# Supporting information")]
+
+
 def _front_and_body(markdown: str) -> tuple[str, str]:
     end = markdown.index("\n---\n", 4) + len("\n---\n")
     return markdown[:end], markdown[end:]
@@ -51,8 +59,7 @@ def submission_manuscript(markdown: str, date: str | None = None) -> str:
     """The main document in the journal's order: title page, boxes, abstract, main text,
     declarations, references, then each table on its own page, then the figure legends.
     The supporting information and the figure images are separate files."""
-    main = markdown[:markdown.index("# Supporting information")]
-    main = SUBTITLE.sub('subtitle: "Original Article"', main)
+    main = SUBTITLE.sub('subtitle: "Original Article"', _main_part(markdown))
     front, body = _front_and_body(DATE.sub(f'date: "{date}"', main) if date else main)
     boxes = body.index("## What is already known")
     title_block, rest = body[:boxes], body[boxes:]
@@ -66,6 +73,11 @@ def submission_manuscript(markdown: str, date: str | None = None) -> str:
             tables.append(blocks[i] + "\n\n" + blocks[i + 1])
             i += 2
             continue
+        if _is_table(blocks[i]) or blocks[i].startswith("Table: "):
+            raise ValueError(f"a table needs its 'Table:' caption right after it: {blocks[i][:60]!r}")
+        if "![" in blocks[i]:
+            raise ValueError(f"a figure is not in the form ![**Figure N.** legend](figures/x.png): "
+                             f"{blocks[i][:60]!r}")
         kept.append(blocks[i])
         i += 1
     out = [front.rstrip("\n"), title_block.strip("\n"), PAGE_BREAK, "\n\n".join(kept)]
@@ -83,7 +95,8 @@ def title_page(markdown: str) -> str:
 
 
 def supporting_information(markdown: str) -> str:
-    title = re.search(r'^title: "(.*)"$', markdown, flags=re.M).group(1)
+    """The supporting tables and figures as their own document, under the article's title."""
+    title = _title(markdown)
     authors = re.search(r'^author: ".*"$', markdown, flags=re.M).group(0)
     supp = markdown[markdown.index("# Supporting information") + len("# Supporting information"):]
     return (f'---\ntitle: "Supporting information for: {title}"\n{authors}\n---\n\n'
@@ -92,8 +105,7 @@ def supporting_information(markdown: str) -> str:
 
 def figure_sources(markdown: str) -> list[tuple[int, str]]:
     """(figure number, benchmark output file stem) for each main-text figure, in order."""
-    main = markdown[:markdown.index("# Supporting information")]
-    return [(int(m.group(2)), m.group(3)) for m in FIGURE.finditer(main)]
+    return [(int(m.group(2)), m.group(3)) for m in FIGURE.finditer(_main_part(markdown))]
 
 
 def preprint(markdown: str, date: str) -> str:
@@ -104,21 +116,22 @@ def preprint(markdown: str, date: str) -> str:
 
 
 def _bullets(markdown: str, heading: str) -> list[str]:
-    return [b[2:] for b in build._section(markdown, heading).splitlines() if b.startswith("- ")]
+    return [b[2:] for b in build.section(markdown, heading).splitlines() if b.startswith("- ")]
 
 
-def checks(markdown: str) -> dict:
-    """The journal's limits measured on the built text, for the submission checklist."""
+def measures(markdown: str) -> dict:
+    """The quantities the journal limits, measured on the built text, for the checklist."""
     known = _bullets(markdown, "## What is already known about this subject")
     adds = _bullets(markdown, "## What this study adds")
-    return {"title_chars": len(re.search(r'^title: "(.*)"$', markdown, flags=re.M).group(1)),
-            "abstract_words": len(build._section(markdown, "# Abstract").split()),
+    return {"title_chars": len(_title(markdown)),
+            "abstract_words": len(build.section(markdown, "# Abstract").split()),
             "known_bullets": len(known), "known_words": sum(len(b.split()) for b in known),
             "adds_bullets": len(adds), "adds_words": sum(len(b.split()) for b in adds)}
 
 
 def abstract_plain(markdown: str) -> str:
-    text = build._section(markdown, "# Abstract").strip()
+    """The abstract without Markdown, for the bioRxiv form."""
+    text = build.section(markdown, "# Abstract").strip()
     text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
     text = re.sub(r"\^([^^\s]+)\^", r"^\1", text)
     return text.replace("**", "").replace("*", "")
@@ -226,7 +239,7 @@ def _documents(md: str, out_dir: str, name: str, docx: bool = True, manuscript: 
         return
     subprocess.run(["pandoc", md_path, "-s", "-o", html, "--css", "style.css", "--embed-resources",
                     "--mathml", *common], check=True, cwd=build.BUILD)
-    build._pdf(html, os.path.join(out_dir, f"{name}.pdf"))
+    build.print_pdf(html, os.path.join(out_dir, f"{name}.pdf"))
 
 
 def _figures(text: str) -> list[int]:
@@ -234,8 +247,11 @@ def _figures(text: str) -> list[int]:
     from PIL import Image
     widths = []
     for number, stem in figure_sources(text):
-        src = next(os.path.join(d, f"{stem}.pdf") for d in (build.OUTPUT, build.EXT_OUTPUT)
-                   if os.path.exists(os.path.join(d, f"{stem}.pdf")))
+        found = [os.path.join(d, f"{stem}.pdf") for d in (build.OUTPUT, build.EXT_OUTPUT)
+                 if os.path.exists(os.path.join(d, f"{stem}.pdf"))]
+        if not found:
+            raise FileNotFoundError(f"no vector PDF of figure {number} ({stem}.pdf) in the outputs")
+        src = found[0]
         base = os.path.join(SUBMISSION, f"Figure_{number}")
         shutil.copy(src, base + ".pdf")
         subprocess.run(["pdftoppm", "-tiff", "-tiffcompression", "lzw", "-r", str(TIFF_DPI),
@@ -257,7 +273,8 @@ def main() -> None:
     build.main(pdf=True)
     with open(os.path.join(build.BUILD, "manuscript.md")) as f:
         text = f.read()
-    date = f"{datetime.date.today():%-d %B %Y}"
+    today = datetime.date.today()
+    date = f"{today.day} {today:%B %Y}"
     for d in (SUBMISSION, PREPRINT):
         shutil.rmtree(d, ignore_errors=True)
         os.makedirs(d)
@@ -269,8 +286,8 @@ def main() -> None:
 
     counts = build.table_and_figure_counts(text)
     nomenclature = next(line for line in text.splitlines() if line.startswith("**Nomenclature.**"))
-    v = {**build.load_values(), **checks(text), "date": date, "commit": _commit(),
-         "title": re.search(r'^title: "(.*)"$', text, flags=re.M).group(1),
+    v = {**build.load_values(), **measures(text), "date": date, "commit": _commit(),
+         "title": _title(text),
          "word_count": f"{build.word_count(text):,}", "n_tables": counts["tables"],
          "n_figures": counts["figures"], "n_supp_tables_num": counts["supp_tables"],
          "n_gtop": nomenclature.count("guidetopharmacology.org"),

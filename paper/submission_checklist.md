@@ -8,9 +8,12 @@ Built {{date}} from commit {{commit}}. The journal's rules, with their sources, 
 2. **Corresponding author:** confirm, and add the postal address and email. The journal also wants an email address for every co-author on the title page.
 3. **ORCID:** the submitting author must give an ORCID iD in the submission system; the others are optional.
 4. **Author contributions:** fill in the CRediT roles in the Declarations and in the submission system.
-5. **Dataset check:** check the frozen clearance dataset against the abstracts. Then change "must verify the final dataset and every statement before submission" in "Use of AI tools" to say that the authors have verified them.
-6. **Preprint:** post the bioRxiv version (see `preprint/bioRxiv_submission.md`) before or at submission, and put its DOI in the cover letter; otherwise delete that sentence.
-7. **Optional:** archive a release of the repository on Zenodo and add its DOI to the data availability statement, so that the data outlive the GitHub repository. Suggested or opposed reviewers can be added in the submission system.
+5. **Dataset check:** check the frozen clearance dataset against the abstracts. Then change the two sentences that say the authors must still verify it, in "Use of AI tools" ("must verify the final dataset and every statement before submission") and in the Limitations ("must verify the final dataset before publication"), to say that they have.
+6. **Approval:** every author must approve the submitted version; the cover letter says they have.
+7. **Preprint:** post the bioRxiv version (see `preprint/bioRxiv_submission.md`) before or at submission, and put its DOI in the cover letter; otherwise delete that sentence.
+8. **Optional:** archive a release of the repository on Zenodo and add its DOI to the data availability statement, so that the data outlive the GitHub repository. Suggested or opposed reviewers can be added in the submission system.
+
+All of these are edits to `paper/manuscript.md` or `paper/cover_letter.md`; then rebuild with `python3 -m paper.package` from the repository root.
 
 ## Files to upload
 

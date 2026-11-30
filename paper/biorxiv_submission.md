@@ -1,6 +1,6 @@
 # bioRxiv submission notes
 
-Built {{date}} from commit {{commit}}. Upload `PaedScale_preprint.pdf`; it holds the full article with the figures in place and the supporting information at the end. Fill the placeholders on its title page first.
+Built {{date}} from commit {{commit}}. Upload `PaedScale_preprint.pdf`; it holds the full article with the figures in place and the supporting information at the end. Before posting, make the same edits as for the journal (see the submission checklist): the placeholders on the title page, the Author contributions, and the two sentences that say the authors must still verify the dataset. Make them in `paper/manuscript.md` and rebuild with `python3 -m paper.package`; the posted version is public and permanent.
 
 ## Form fields
 

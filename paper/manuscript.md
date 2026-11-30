@@ -5,7 +5,7 @@ author: "Dhruvik Pandya¹, Surjit Singh¹, Shoban Babu Varthia¹, Pradeep Trived
 date: "Draft of 30 November 2026"
 ---
 
-**Affiliation:** ¹ [Department to confirm], All India Institute of Medical Sciences (AIIMS), [campus to confirm], India. ORCID iDs to be added.
+**Affiliation:** ¹ [Department to confirm], All India Institute of Medical Sciences (AIIMS), [campus to confirm], India.
 
 **Author positions:** Dhruvik Pandya, Junior Resident; Surjit Singh, Professor; Shoban Babu Varthia and Pradeep Trivedi, Additional Professors; Mohammed Aqib Shamin, Senior Resident; Ayushman Sadhu, Junior Resident.
 
@@ -13,7 +13,7 @@ date: "Draft of 30 November 2026"
 
 **Corresponding author:** Dhruvik Pandya [to confirm], [department to confirm], All India Institute of Medical Sciences, [campus and postal address to confirm], India. Email: [to be added]. ORCID: [to be added].
 
-**Author emails:** [one institutional email per author, to be added]
+**Author emails and ORCID iDs:** Dhruvik Pandya, [email], [ORCID]; Surjit Singh, [email], [ORCID]; Shoban Babu Varthia, [email], [ORCID]; Pradeep Trivedi, [email], [ORCID]; Mohammed Aqib Shamin, [email], [ORCID]; Ayushman Sadhu, [email], [ORCID].
 
 **Principal Investigator statement:** There is no Principal Investigator. The study used only published drug labels and published abstracts, and no patients or volunteers were involved.
 
