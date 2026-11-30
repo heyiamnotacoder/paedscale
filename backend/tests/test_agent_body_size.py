@@ -155,3 +155,15 @@ def test_an_obesity_flag_the_model_copied_is_replaced_not_duplicated():
     obesity = [f for f in rec["flags"] if f.startswith("OBESITY")]
     assert len(obesity) == 1 and "Dose built on" not in obesity[0], rec["flags"]
     assert "TDM: confirm by levels." in rec["flags"]
+
+
+def test_a_model_written_obesity_note_survives_and_a_withheld_fallback_flag_loses_its_weight():
+    from agents.agent import attach_body_size
+    note = "OBESITY: vancomycin is hydrophilic; ideal weight is often favoured for loading."
+    fallback = ("OBESITY / high weight-for-age (30.0 kg at 4.00 y). Weight-linear or allometric "
+                "dose on total body weight may overestimate exposure for some drugs — consider "
+                "adjusted body weight and TDM where used. Dose built on total body weight.")
+    rec = attach_body_size({"blocked": True, "final_dose_mg_per_kg_per_day": None,
+                            "flags": [note, fallback]}, {}, None)
+    assert note in rec["flags"]
+    assert not any("Dose built on" in f for f in rec["flags"]), rec["flags"]

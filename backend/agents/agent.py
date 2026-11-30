@@ -15,6 +15,7 @@ import math
 from dataclasses import asdict
 from typing import Optional
 import os
+import re
 
 from anthropic import Anthropic
 
@@ -505,14 +506,17 @@ def attach_body_size(rec: dict, state: dict, case: Optional[dict] = None) -> dic
             cites.append({"claim": claim, "source": source})
 
     dose_given = _has_final_dose(rec)
+    if not dose_given:   # no dose, so no flag may say what one was built on
+        flags = [re.sub(r" Dose built on [^.]*\.$", "", f)
+                 if isinstance(f, str) and f.startswith("OBESITY") else f for f in flags]
     try:
         obesity = percentile_obesity(case, dose_given=dose_given) if case else None
     except Exception:   # optional context: never lose the recommendation over it
         obesity = None
     if obesity:
         flag, sources = obesity
-        # One obesity flag: the deterministic one replaces any the model merged in.
-        flags = [f for f in flags if not (isinstance(f, str) and f.startswith("OBESITY:"))]
+        # One percentile flag: the deterministic one replaces any copy the model merged in.
+        flags = [f for f in flags if not (isinstance(f, str) and f.startswith("OBESITY: BMI "))]
         flags.append(flag)
         for c in sources:
             cite("Obesity by BMI-for-age percentile", c)
