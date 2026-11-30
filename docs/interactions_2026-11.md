@@ -18,7 +18,8 @@ uses. Each number was read in the place named, not filled from memory. Model (Oh
 Thresholds and time course:
 
 - Strong interaction: AUC ratio ≥ 5 (strong inhibitor) or ≤ 0.2 (strong inducer, ≥ 80%
-  decrease): FDA, Clinical Drug Interaction Studies guidance, January 2020.
+  decrease): FDA potency categories on "FDA's Examples of Drugs that Interact with CYP Enzymes
+  and Transporter Systems" (fda.gov, read 2026-11-30; no PMID or DOI exists).
 - Inducer time course: full induction about 1 week after starting rifampicin and dissipation
   in roughly 2 weeks after stopping (Niemi et al., Clin Pharmacokinet 2003;42:819-50, PMID
   12882588, abstract).
@@ -39,6 +40,12 @@ Thresholds and time course:
 - **Refusals.** An inhibitor plus an inducer on one pathway, or two inducers on one pathway,
   is not combined (no cited rule): the pathway is left unadjusted with an alert. Two inhibitors
   multiply, (1 − IR1)(1 − IR2), as the spec states.
+- **Grade cap on a refusal too.** A refused (mixed or multiple-inducer) pathway leaves the dose
+  unadjusted for a known interaction, so it also caps the grade at B, beside its alert.
+- **Inducer doses.** The Ohno 2008 abstract does not state the inducer doses, and the table
+  says so instead of guessing.
+- **Inducer time course.** Only rifampicin's is cited (Niemi 2003); the flag says other
+  inducers' time course is not cited.
 - **Adult values in a child.** Every applied value was measured in adults with an oral victim
   drug (gut and liver lumped), so every adjusted result is flagged and the grade is capped at B.
 - **Uncertainty.** The band samples maturation TM50/Hill only; applied IR/IC values are listed

@@ -62,6 +62,7 @@ class PathwayResult:
     organ_function_modifier: float # OF (renal/hepatic impairment), 1.0 = normal
     cl_child_l_h: float            # this pathway's contribution to child clearance
     source: str
+    interaction_modifier: float = 1.0  # cited CYP inhibition/induction (engine/interactions.py)
 
 
 @dataclass
@@ -263,6 +264,7 @@ def compute_pediatric_dose(
                 organ_function_modifier=of,
                 cl_child_l_h=cl_pathway,
                 source=params["source"],
+                interaction_modifier=mods.get(pathway, 1.0),
             )
         )
 
@@ -486,6 +488,9 @@ def result_to_dict(r: DoseResult) -> dict:
                 "organ_function_modifier": p.organ_function_modifier,
                 "cl_child_l_h": round(p.cl_child_l_h, 3),
                 "source": p.source,
+                # Only when an interaction was applied, so outputs without one are unchanged.
+                **({"interaction_modifier": round(p.interaction_modifier, 4)}
+                   if p.interaction_modifier != 1.0 else {}),
             }
             for p in r.pathways
         ],

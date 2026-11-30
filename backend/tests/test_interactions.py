@@ -6,6 +6,7 @@ import re
 
 import pytest
 
+from engine.interactions import assess_interactions
 from engine.pk_engine import compute_pediatric_dose, result_to_dict
 
 ADULT = dict(drug="testdrug", weight_kg=70.0, age_years=40.0, cl_adult_l_h=10.0,
@@ -44,8 +45,6 @@ def test_a_modifier_for_a_pathway_the_drug_lacks_or_a_bad_multiplier_is_refused(
 # ---------------------------------------------------------------------------
 # Slice 2: one perpetrator end to end (cited table -> resolver -> report)
 # ---------------------------------------------------------------------------
-from engine.interactions import assess_interactions  # noqa: E402
-
 # Midazolam CR(CYP3A4) 0.91 and clarithromycin IR(CYP3A4) 0.94 are the final estimates in
 # Loue & Tod 2014 (PMID 25274605), Tables IV and V. Ohno's AUC ratio 1/(1 - CR x IR):
 # 1 / (1 - 0.91 x 0.94) = 1 / 0.1446 = 6.9156
@@ -187,11 +186,19 @@ def test_an_inhibitor_with_an_inducer_on_one_pathway_is_refused():
     assert rep["grade_cap"] == "B"
 
 
-def test_a_mixed_pathway_does_not_block_an_interaction_on_another_pathway():
+def test_a_no_curve_effect_is_still_reported_when_the_other_enzyme_is_mixed():
     rep = assess_interactions(["fluconazole", "rifampicin"],
                               **dict(ADULT, drug="testdrug", fm={"cyp3a4": 0.91}))
-    assert rep["pathway_modifiers"] == {}  # only CYP3A4 here, and it is mixed
-    assert rep["comedications"][0]["effects"][1]["status"] == "not_assessed_no_curve"
+    assert rep["pathway_modifiers"] == {}  # CYP3A4 is mixed, so nothing is applied
+    by = {e["enzyme"]: e["status"] for e in rep["comedications"][0]["effects"]}
+    assert by == {"CYP3A4": "not_assessed_mixed", "CYP2C19": "not_assessed_no_curve"}
+    assert any("CYP2C19" in f for f in rep["flags"])
+
+
+def test_the_caller_cannot_hand_in_its_own_modifiers():
+    with pytest.raises(TypeError):
+        assess_interactions(["clarithromycin"], pathway_modifiers={"cyp3a4": 0.5},
+                            **MIDAZOLAM_ADULT)
 
 
 def test_two_inducers_on_one_pathway_are_not_combined():
@@ -265,3 +272,30 @@ def test_no_band_change_without_an_applied_interaction():
     pu = {"parameters_without_uncertainty": ["cyp3a4.hill"], "method": "m"}
     assert interaction_uncertainty(pu, None) == pu
     assert interaction_uncertainty(None, {"comedications": []}) is None
+
+
+# ---------------------------------------------------------------------------
+# Review fixes: the alert must fit what the engine did with the dose
+# ---------------------------------------------------------------------------
+def test_a_peak_matched_drug_is_told_the_dose_does_not_change_but_exposure_does():
+    rep = assess_interactions(["clarithromycin"], **dict(MIDAZOLAM_ADULT, target_metric="cmax",
+                                                         adult_interval_h=8.0))
+    assert rep["adjusted_dose_mg_per_day"] == pytest.approx(rep["unadjusted_dose_mg_per_day"])
+    (alert,) = rep["alerts"]
+    assert "STRONG INTERACTION" in alert and "give the adjusted dose" not in alert
+    assert "peak" in alert and "interval" in alert
+
+
+def test_no_dose_advice_in_the_alert_when_the_engine_withheld_the_dose():
+    rep = assess_interactions(["clarithromycin"], **dict(MIDAZOLAM_ADULT, route="oral",
+                                                         oral_bioavailability=None))
+    assert rep["adjusted_dose_mg_per_day"] is None
+    (alert,) = rep["alerts"]
+    assert "give the adjusted dose" not in alert and "no dose" in alert.lower()
+
+
+def test_each_pathway_shows_its_interaction_multiplier_only_when_one_was_applied():
+    plain = result_to_dict(compute_pediatric_dose(**MIDAZOLAM_ADULT))
+    assert "interaction_modifier" not in plain["pathways"][0]
+    hit = result_to_dict(compute_pediatric_dose(pathway_modifiers={"cyp3a4": 0.06}, **MIDAZOLAM_ADULT))
+    assert hit["pathways"][0]["interaction_modifier"] == pytest.approx(0.06)
