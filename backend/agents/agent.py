@@ -510,12 +510,14 @@ def attach_body_size(rec: dict, state: dict, case: Optional[dict] = None) -> dic
     if cites:
         rec["citations"] = cites
     size = state.get("last_body_size")
-    if not size or _dose_withheld(rec):
+    # Withheld = blocked, or no final dose in either unit (a mg/day-only dose still counts).
+    if not size or rec.get("blocked") or (rec.get("final_dose_mg_per_kg_per_day") is None
+                                          and rec.get("final_dose_mg_per_day") is None):
         return rec
     rec["body_size"] = {k: v for k, v in size.items() if k != "warnings"}
     if size["descriptor"] == "tbw":
         flags.append(f"DOSING WEIGHT: the engine dose is built on total body weight "
-                     f"{size['total_body_weight_kg']:g} kg, as chosen by the clinician.")
+                     f"{size['total_body_weight_kg']:g} kg (the default).")
     else:
         flags.append(
             f"DOSING WEIGHT: the engine dose is built on {size['label'].lower()} "
@@ -742,8 +744,11 @@ def _build_compute(case: dict, state: dict):
             r = compute_pediatric_dose(**merged)
             out = result_to_dict(r)
             if case.get("size_descriptor") is not None:
-                out["body_size"] = {**body_size_to_dict(r.body_size),
-                                    "comparison": size_descriptor_comparison(**merged)}
+                out["body_size"] = body_size_to_dict(r.body_size)
+                try:   # optional context: a failure here must never discard the engine dose
+                    out["body_size"]["comparison"] = size_descriptor_comparison(**merged)
+                except Exception:
+                    out["body_size"]["comparison"] = None
             if out.get("blocked"):
                 state["blocked_reason"] = out.get("block_reason") or "not prescribable"
             else:

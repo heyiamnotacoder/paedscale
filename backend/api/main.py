@@ -326,8 +326,11 @@ def pk(case: Case):
     result = compute_pediatric_dose(**kwargs)
     out = result_to_dict(result)
     if case.size_descriptor is not None:
-        out["body_size"] = {**body_size_to_dict(result.body_size),
-                            "comparison": size_descriptor_comparison(**kwargs)}
+        out["body_size"] = body_size_to_dict(result.body_size)
+        try:   # optional context: a failure here must never discard the engine dose
+            out["body_size"]["comparison"] = size_descriptor_comparison(**kwargs)
+        except Exception:
+            out["body_size"]["comparison"] = None
     out["renal_assessment"] = asdict(renal) if renal else None
     if not out.get("blocked"):
         # Same seeded 90% parameter-uncertainty interval the agent attaches. Optional context:

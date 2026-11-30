@@ -27,6 +27,10 @@ Weight status: BMI-for-age percentile from the same CDC LMS table; obesity is BM
 PMID 18055651, doi:10.1542/peds.2007-2329C). The CDC table covers 2 to < 20 years, so no
 descriptor other than TBW is offered outside that range.
 
+Not implemented (future work, docs/obesity_dosing_weight.md): normal fat mass with a
+drug-specific Ffat (Anderson BJ & Holford NHG, Paediatr Anaesth 2017;27:1176-84, PMID 29076211,
+doi:10.1111/pan.13272) needs a published Ffat per drug.
+
 Table provenance: engine/data/cdc_2000_bmi_for_age_lms.csv is
 https://www.cdc.gov/growthcharts/data/zscore/bmiagerev.csv verbatim (public domain),
 sha256 cbeea0e8d500ee15c652f3fdc45bcd02cb9c15d4d1e86f4d8048bbfea8d166e5, downloaded
