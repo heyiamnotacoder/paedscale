@@ -123,3 +123,33 @@ def test_pk_refuses_a_descriptor_it_cannot_compute_with_a_reason(case, word):
     r = TestClient(app).post("/pk", json=case)
     assert r.status_code == 400
     assert word in r.json()["detail"]
+
+
+def test_pk_compares_the_dose_on_all_four_weights():
+    client = TestClient(app)
+    plain = client.post("/pk", json=PK_BOY).json()
+    body = client.post("/pk", json={**PK_BOY, "size_descriptor": "lbw"}).json()
+    rows = {r["descriptor"]: r for r in body["body_size"]["comparison"]}
+    assert list(rows) == ["tbw", "ibw", "lbw", "adjbw"]
+    assert rows["tbw"]["dose_mg_per_day"] == plain["recommended_dose_mg_per_day"]
+    assert rows["lbw"]["dose_mg_per_day"] == body["recommended_dose_mg_per_day"]
+    assert rows["ibw"]["dosing_weight_kg"] == pytest.approx(32.63, abs=0.1)
+    assert rows["ibw"]["dose_mg_per_day"] < rows["adjbw"]["dose_mg_per_day"] \
+        < rows["tbw"]["dose_mg_per_day"]
+
+
+def test_a_weight_that_cannot_be_computed_shows_in_the_comparison_with_its_reason():
+    body = TestClient(app).post("/pk", json={**PK_BOY, "sex": None,
+                                             "size_descriptor": "lbw"}).json()
+    rows = {r["descriptor"]: r for r in body["body_size"]["comparison"]}
+    assert rows["lbw"]["available"] and not rows["ibw"]["available"]
+    assert "sex" in rows["ibw"]["reason"] and rows["ibw"]["dose_mg_per_day"] is None
+
+
+def test_the_uncertainty_band_is_on_the_chosen_weight():
+    body = TestClient(app).post("/pk", json={**PK_BOY, "size_descriptor": "ibw"}).json()
+    pu = body["parameter_uncertainty"]
+    assert pu["engine_dose_mg_per_kg_per_day"] == pytest.approx(
+        body["recommended_dose_mg_per_kg_per_day"], rel=1e-3)
+    q = pu["dose_mg_per_day"]
+    assert q["p05"] <= body["recommended_dose_mg_per_day"] <= q["p95"]

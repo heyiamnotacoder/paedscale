@@ -46,6 +46,44 @@ def _ideal_weight_kg(age_years: float) -> Optional[float]:
     return None  # adolescent: skip auto obesity flag without height
 
 
+def _percentile_status(case: dict) -> tuple[Optional[dict], Optional[str]]:
+    """(BMI-for-age status or None, label of the descriptor in use or None if malformed)."""
+    try:
+        size_label = LABELS[normalise_descriptor(case.get("size_descriptor"))].lower()
+    except ValueError:
+        size_label = None
+    try:
+        wt = float(case["weight_kg"])
+        age = case.get("age_years")
+        height = case.get("height_cm")
+        status = weight_status(
+            weight_kg=wt, height_cm=float(height) if height is not None else None,
+            sex=case.get("sex"),
+            age_years=size_age_years(float(age) if age is not None else None,
+                                     case.get("postnatal_age_weeks")))
+    except (KeyError, TypeError, ValueError, ZeroDivisionError):
+        status = None
+    return status, size_label
+
+
+def _percentile_obesity_flag(status: dict, size_label: Optional[str]) -> str:
+    return (
+        f"OBESITY: BMI {status['bmi']:.1f} kg/m² is at the {status['percentile']:.1f}th "
+        "percentile for age and sex (CDC 2000; obesity ≥ 95th)."
+        + (f" Dose built on {size_label}." if size_label else "")
+        + " Total-body-weight allometry may overestimate clearance and volume for some drugs; "
+        "the clinician can choose ideal, lean or adjusted weight. Consider TDM where used."
+    )
+
+
+def percentile_obesity(case: dict) -> Optional[tuple[str, list[str]]]:
+    """(flag, citations) when the child is obese by BMI-for-age percentile, else None."""
+    status, size_label = _percentile_status(case)
+    if status is None or not status["obese"]:
+        return None
+    return _percentile_obesity_flag(status, size_label), list(status["citations"])
+
+
 def assess_edge_cases(
     case: dict,
     dossier: Optional[dict] = None,
@@ -87,30 +125,11 @@ def assess_edge_cases(
     # ---- obesity ----
     # BMI-for-age percentile when height and sex allow it (CDC 2000, >= 95th); otherwise the
     # rough weight-for-age guess below stays as the fallback.
-    try:
-        size_label = LABELS[normalise_descriptor(case.get("size_descriptor"))].lower()
-    except ValueError:
-        size_label = f"an unrecognised weight descriptor ({case.get('size_descriptor')!r})"
-    status = None
     citations: list[str] = []
-    size_age = None
-    try:
-        size_age = size_age_years(age_f, case.get("postnatal_age_weeks"))
-        if wt is not None:
-            status = weight_status(weight_kg=wt, height_cm=float(case["height_cm"])
-                                   if case.get("height_cm") is not None else None,
-                                   sex=case.get("sex"), age_years=size_age)
-    except (TypeError, ValueError, ZeroDivisionError):
-        status = None
+    status, size_label = _percentile_status(case)
     if status is not None:
         if status["obese"]:
-            flags.append(
-                f"OBESITY: BMI {status['bmi']:.1f} kg/m² is at the {status['percentile']:.1f}th "
-                f"percentile for age and sex (CDC 2000; obesity ≥ 95th). Dose built on "
-                f"{size_label}. Total-body-weight allometry may overestimate clearance and "
-                "volume for some drugs; the clinician can choose ideal, lean or adjusted "
-                "weight. Consider TDM where used."
-            )
+            flags.append(_percentile_obesity_flag(status, size_label))
             citations.extend(status["citations"])
     elif age_f is not None and wt is not None:
         ideal = _ideal_weight_kg(age_f)
@@ -128,7 +147,8 @@ def assess_edge_cases(
                 + "). Weight-linear or allometric dose on total body weight may overestimate "
                 "exposure for some drugs — consider adjusted body weight and TDM where used."
                 # Unchanged text when no descriptor was chosen (benchmark guard, #14).
-                + (f" Dose built on {size_label}." if case.get("size_descriptor") else "")
+                + (f" Dose built on {size_label}." if case.get("size_descriptor") and size_label
+                   else "")
             )
             if ideal:
                 adjustments["dosing_weight_kg_hint"] = round(dosing_wt, 2)
