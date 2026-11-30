@@ -64,6 +64,7 @@ class PathwayResult:
     organ_function_modifier: float # OF (renal/hepatic impairment), 1.0 = normal
     cl_child_l_h: float            # this pathway's contribution to child clearance
     source: str
+    interaction_modifier: float = 1.0  # cited CYP inhibition/induction (engine/interactions.py)
 
 
 @dataclass
@@ -149,6 +150,9 @@ def compute_pediatric_dose(
     # Sampled curves from engine/uncertainty.py only. Not in the agent tool schema or
     # _COMPUTE_KEYS, so the model can never pass invented curves.
     maturation: Optional[dict] = None,
+    # Per-pathway clearance multipliers from engine/interactions.py only (cited CYP inhibition
+    # or induction). Like `maturation`, not in the agent tool schema or _COMPUTE_KEYS.
+    pathway_modifiers: Optional[dict[str, float]] = None,
     # Clinician-chosen body-size descriptor (engine/body_size.py): "tbw" (default) | "ibw" |
     # "lbw" | "adjbw". Copied from the case only; never in the agent tool schema.
     size_descriptor: str = "tbw",
@@ -218,6 +222,14 @@ def compute_pediatric_dose(
             "incomplete or inconsistent; treat clearance estimate as uncertain."
         )
 
+    mods = pathway_modifiers or {}
+    for key, mult in mods.items():
+        if key not in fm:
+            raise ValueError(f"Interaction modifier for pathway '{key}', which is not in fm {sorted(fm)}.")
+        if isinstance(mult, bool) or not isinstance(mult, (int, float)) \
+                or not math.isfinite(mult) or mult <= 0:
+            raise ValueError(f"Interaction modifier for '{key}' must be a positive finite number, got {mult!r}.")
+
     curves = MATURATION if maturation is None else maturation
     cl_scale = allometric_scale(size_wt, CL_EXPONENT)
     pathways: list[PathwayResult] = []
@@ -245,7 +257,7 @@ def compute_pediatric_dose(
             warnings.append(f"Maturation curve note ({pathway}): {params['caveats']}")
         mf = maturation_factor(pma, params["tm50_weeks"], params["hill"])
         of = renal_function_fraction if params.get("organ") == "renal" else hepatic_function_fraction
-        cl_pathway = cl_adult_l_h * fraction * cl_scale * mf * of
+        cl_pathway = cl_adult_l_h * fraction * cl_scale * mf * of * mods.get(pathway, 1.0)
         cl_child += cl_pathway
         pathways.append(
             PathwayResult(
@@ -256,6 +268,7 @@ def compute_pediatric_dose(
                 organ_function_modifier=of,
                 cl_child_l_h=cl_pathway,
                 source=params["source"],
+                interaction_modifier=mods.get(pathway, 1.0),
             )
         )
 
@@ -495,6 +508,9 @@ def result_to_dict(r: DoseResult) -> dict:
                 "organ_function_modifier": p.organ_function_modifier,
                 "cl_child_l_h": round(p.cl_child_l_h, 3),
                 "source": p.source,
+                # Only when an interaction was applied, so outputs without one are unchanged.
+                **({"interaction_modifier": round(p.interaction_modifier, 4)}
+                   if p.interaction_modifier != 1.0 else {}),
             }
             for p in r.pathways
         ],

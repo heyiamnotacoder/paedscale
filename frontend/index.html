@@ -1154,6 +1154,13 @@
       </div>
 
       <div class="field">
+        <label for="comedications">Other medicines <span style="font-weight:400;color:var(--ink-3)">(optional)</span></label>
+        <input id="comedications" type="text" placeholder="e.g. clarithromycin, rifampicin — comma-separated"
+               autocomplete="off">
+        <div class="hint">Cited CYP inhibitors and inducers adjust the dose; any other medicine is listed as "interaction not assessed".</div>
+      </div>
+
+      <div class="field">
         <label>Organ function</label>
         <div class="toggles">
           <label class="toggle"><input type="checkbox" id="renal"> Renal impairment</label>
@@ -1764,6 +1771,8 @@ $("form").addEventListener("submit", async (e)=>{
   const conditions = splitList($("conditions").value);
   if(allergies.length) payload.allergies = allergies;
   if(conditions.length) payload.conditions = conditions;
+  const comedications = splitList($("comedications").value);
+  if(comedications.length) payload.comedications = comedications;
   currentCase = payload;
 
   // prep loading screen
@@ -1963,6 +1972,35 @@ function targetRegimenHtml(tr){
   return h;
 }
 
+const IX_STATUS = {applied: "applied"};  // every other entry carries its own reason
+function interactionsHtml(ix, blocked){
+  if(!ix) return "";
+  let h = `<div class="sec" id="interactions"><h3>Interactions</h3>`;
+  // A withheld dose gets no dose advice: only the list of what was and was not assessed.
+  const loud = blocked ? [] : (ix.alerts || []);
+  if(loud.length) h += `<div class="pu-warn" role="alert">${loud.map(esc).join("<br>")}</div>`;
+  if(!blocked && ix.auc_ratio != null && Object.keys(ix.pathway_modifiers||{}).length){
+    h += `<div class="tr-dose">Predicted AUC ratio <b>${(+ix.auc_ratio).toFixed(2)}×</b>`;
+    if(ix.adjusted_dose_mg_per_kg_per_day != null && ix.unadjusted_dose_mg_per_kg_per_day != null)
+      h += ` · engine dose <b>${fmtDose(ix.adjusted_dose_mg_per_kg_per_day)}</b> mg/kg/day with the co-medications, `
+         + `${fmtDose(ix.unadjusted_dose_mg_per_kg_per_day)} mg/kg/day without`;
+    h += `</div>`;
+  }
+  h += `<ul class="tr-flags">` + (ix.comedications||[]).map(c => {
+    const effects = (c.effects||[]).map(e => {
+      // Labels come from the backend; anything unlabelled reads as not assessed, never as safe.
+      const st = e.status === "applied" ? `applied to ${(e.pathways||[]).join(", ")}` : (e.label || "not assessed");
+      return `${esc(e.enzyme)} ${esc(e.effect)}, ${esc(e.kind)} ${esc(String(e.value))} (${esc(e.perpetrator_dose)}; ${esc(e.population)}; ${esc(e.citation)}): ${esc(st)}`;
+    }).join("<br>");
+    const head = `<b>${esc(c.name)}</b>: ${esc(c.reason || IX_STATUS[c.status] || "not assessed")}`;
+    return `<li>${head}${effects ? `<br><span style="font-size:.85rem">${effects}</span>` : ""}</li>`;
+  }).join("") + `</ul>`;
+  const rest = blocked ? [] : (ix.flags||[]);
+  if(rest.length) h += `<ul class="tr-flags">${rest.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`;
+  h += `<div class="hint" style="margin-top:8px">Static Ohno model on the child's matured pathway clearances: inhibitor CL × (1 − IR), inducer CL × (1 + IC). Sources are listed per value; all were measured in adults.</div></div>`;
+  return h;
+}
+
 function bodySizeHtml(bs){
   if(!bs) return "";
   const fmt = (x,d)=> x==null ? "—" : Number(x).toFixed(d);
@@ -2006,6 +2044,7 @@ function renderResult(data){
     + (c.renal_impairment?` · renal impairment`:"") + (c.hepatic_impairment?` · hepatic impairment`:"")
     + (c.allergies&&c.allergies.length?` · allergies: ${esc(c.allergies.join(", "))}`:"")
     + (c.conditions&&c.conditions.length?` · conditions: ${esc(c.conditions.join(", "))}`:"")
+    + (c.comedications&&c.comedications.length?` · with: ${esc(c.comedications.join(", "))}`:"")
     + (c.formulation_mg_per_ml?` · ${esc(String(c.formulation_mg_per_ml))} mg/mL`:"")
     + (r.body_size?` · dosed on ${esc(r.body_size.label.toLowerCase())} ${esc(String(r.body_size.dosing_weight_kg))} kg`:"");
 
@@ -2084,6 +2123,8 @@ function renderResult(data){
   // parameter uncertainty (engine dose; prescribable cases only)
   if(!blocked && !adultHi) h += paramUncertaintyHtml(r.parameter_uncertainty, dpk);
   if(!blocked && !adultHi) h += targetRegimenHtml(r.target_regimen);
+  // Same rule as the backend: a blocked or grade-D recommendation gets no dose advice.
+  if(!adultHi) h += interactionsHtml(r.interactions, blocked || g === "D");
   if(!blocked && !adultHi) h += bodySizeHtml(r.body_size);
 
   // concordance

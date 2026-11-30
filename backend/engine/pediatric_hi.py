@@ -205,7 +205,7 @@ def run_pediatric_hi_facade(
     return out
 
 
-def cap_grade(rec: dict, cap: str) -> None:
+def cap_grade(rec: dict, cap: str, reason: str = "pediatric HI facade") -> None:
     """Never raise a grade; only lower toward D. D stays D."""
     if rec.get("blocked"):
         return
@@ -215,7 +215,7 @@ def cap_grade(rec: dict, cap: str) -> None:
     have = _GRADE_ORDER.get(str(rec.get("grade") or ""), 0)
     if have < want:
         rec["grade"] = cap
-        extra = f"Grade capped at {cap} (pediatric HI facade)."
+        extra = f"Grade capped at {cap} ({reason})."
         prev = (rec.get("grade_rationale") or "").strip()
         rec["grade_rationale"] = f"{prev} {extra}".strip() if prev else extra
 

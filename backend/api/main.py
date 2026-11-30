@@ -28,6 +28,7 @@ load_dotenv()  # pulls ANTHROPIC_API_KEY from backend/.env
 from agents.agent import ORCHESTRATOR_MODEL, run_case  # noqa: E402  (after load_dotenv)
 from engine.child_pugh import hi_gate_error  # noqa: E402
 from engine.uncertainty import INTERACTIVE_DRAWS, dose_uncertainty_interval  # noqa: E402
+from engine.interactions import assess_interactions, interaction_uncertainty  # noqa: E402
 from engine.pk_engine import (compute_pediatric_dose, result_to_dict,  # noqa: E402
                               size_descriptor_comparison)
 from engine.ages import age_refusal, resolve_case_ages  # noqa: E402
@@ -116,6 +117,9 @@ class Case(BaseModel):
     )
     # Facade: age must not switch this. adult_hi implies hepatic impairment on.
     calculator_mode: Literal["pediatric", "adult_hi"] = "pediatric"
+    # Other medicines the child takes. Cited CYP inhibitors/inducers adjust clearance
+    # (engine/interactions.py); unknown ones are reported as "interaction not assessed".
+    comedications: list[str] | None = None
 
 
 @app.get("/")
@@ -323,6 +327,9 @@ def pk(case: Case):
         effective_dose_mg_per_kg_per_day=seed.get("effective_dose_mg_per_kg_per_day"),
     )
     kwargs.update(size_kwargs(case.model_dump()))
+    interactions = assess_interactions(case.comedications, **kwargs)
+    if interactions and interactions["pathway_modifiers"]:
+        kwargs["pathway_modifiers"] = interactions["pathway_modifiers"]
     result = compute_pediatric_dose(**kwargs)
     out = result_to_dict(result)
     if case.size_descriptor is not None:
@@ -333,7 +340,10 @@ def pk(case: Case):
         # Same seeded 90% parameter-uncertainty interval the agent attaches. Optional context:
         # a failure here must never discard the engine dose.
         try:
-            out["parameter_uncertainty"] = dose_uncertainty_interval(n_draws=INTERACTIVE_DRAWS, **kwargs)
+            out["parameter_uncertainty"] = interaction_uncertainty(
+                dose_uncertainty_interval(n_draws=INTERACTIVE_DRAWS, **kwargs), interactions)
         except Exception:
             out["parameter_uncertainty"] = None
+    if interactions is not None:
+        out["interactions"] = interactions
     return out
