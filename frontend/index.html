@@ -1726,9 +1726,10 @@ $("form").addEventListener("submit", async (e)=>{
     hepatic_impairment: hepaticOn,
     route: document.querySelector('input[name="route"]:checked').value,
   };
-  // Named only when the clinician picks a weight other than total: otherwise the case
-  // (including a renal case with a height) stays exactly as before.
-  if(sizeDesc !== "tbw") payload.size_descriptor = sizeDesc;
+  // Named when the clinician picks a weight other than total, or gives sex (a body-size-only
+  // input) so the four-weight comparison shows on the default too. A renal case with only a
+  // height stays exactly as before.
+  if(sizeDesc !== "tbw" || sex) payload.size_descriptor = sizeDesc;
   if(Number.isFinite(sizeHt) && sizeHt > 0) payload.height_cm = sizeHt;
   if(sex) payload.sex = sex;
   const conc = parseFloat($("formulation").value);

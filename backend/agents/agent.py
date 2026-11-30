@@ -463,9 +463,15 @@ def apply_final_dose_safety_flags(rec: dict, dossier: Optional[dict],
 def _dose_withheld(rec: dict) -> bool:
     """No final mg/kg/day to put an interval around: blocked, or titration / M-M drugs.
 
-    attach_body_size uses a looser test on purpose: a mg/day-only dose still names its weight.
+    attach_body_size uses _has_final_dose on purpose: a mg/day-only dose still names its weight.
     """
     return bool(rec.get("blocked")) or rec.get("final_dose_mg_per_kg_per_day") is None
+
+
+def _has_final_dose(rec: dict) -> bool:
+    """A prescribable final dose in either unit (mg/kg/day or mg/day only)."""
+    return not rec.get("blocked") and (rec.get("final_dose_mg_per_kg_per_day") is not None
+                                       or rec.get("final_dose_mg_per_day") is not None)
 
 
 def attach_parameter_uncertainty(rec: dict, state: dict) -> dict:
@@ -498,16 +504,16 @@ def attach_body_size(rec: dict, state: dict, case: Optional[dict] = None) -> dic
         if not any(c.get("source") == source for c in cites if isinstance(c, dict)):
             cites.append({"claim": claim, "source": source})
 
-    dose_given = not rec.get("blocked") and (rec.get("final_dose_mg_per_kg_per_day") is not None
-                                             or rec.get("final_dose_mg_per_day") is not None)
+    dose_given = _has_final_dose(rec)
     try:
         obesity = percentile_obesity(case, dose_given=dose_given) if case else None
     except Exception:   # optional context: never lose the recommendation over it
         obesity = None
     if obesity:
         flag, sources = obesity
-        if flag not in flags:
-            flags.append(flag)
+        # One obesity flag: the deterministic one replaces any the model merged in.
+        flags = [f for f in flags if not (isinstance(f, str) and f.startswith("OBESITY:"))]
+        flags.append(flag)
         for c in sources:
             cite("Obesity by BMI-for-age percentile", c)
     if flags or "flags" in rec:
@@ -664,8 +670,7 @@ def _build_compute(case: dict, state: dict):
                 merged["route"] = case["route"]
             # The patient's weight and ages come from the case only: the model may not rewrite
             # the weight (a dosing weight is the clinician's choice, below) or supply a PMA/GA the
-            # case lacks, which would
-            # displace the patient's ages or hide the "assumed TERM" flag.
+            # case lacks, which would displace the patient's ages or hide the "assumed TERM" flag.
             merged.pop("assume_term", None)  # the engine's default; the model may not hide it
             for k in ("weight_kg", "age_years", "pma_weeks", "gestational_age_weeks",
                       "postnatal_age_weeks"):

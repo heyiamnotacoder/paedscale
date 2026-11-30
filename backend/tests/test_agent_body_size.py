@@ -143,3 +143,15 @@ def test_a_withheld_dose_keeps_the_obesity_flag_but_does_not_say_what_it_was_bui
                            {}, _normalize_case({**BOY, "weight_kg": 55}))
     obesity = [f for f in rec["flags"] if f.startswith("OBESITY")]
     assert obesity and "Dose built on" not in obesity[0]
+
+
+def test_an_obesity_flag_the_model_copied_is_replaced_not_duplicated():
+    """The model may merge the edge-case flag (built for a given dose); the deterministic one wins."""
+    from agents.agent import attach_body_size
+    copied = "OBESITY: BMI 28.1 kg/m² is at the 98.9th percentile ... Dose built on total body weight."
+    rec = attach_body_size({"blocked": True, "final_dose_mg_per_kg_per_day": None,
+                            "flags": [copied, "TDM: confirm by levels."]},
+                           {}, _normalize_case({**BOY, "weight_kg": 55}))
+    obesity = [f for f in rec["flags"] if f.startswith("OBESITY")]
+    assert len(obesity) == 1 and "Dose built on" not in obesity[0], rec["flags"]
+    assert "TDM: confirm by levels." in rec["flags"]
