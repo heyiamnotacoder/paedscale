@@ -293,3 +293,25 @@ def test_extension_outputs_with_other_software_versions_stop_the_build():
     results, refset = _committed()
     with pytest.raises(ValueError, match="software versions"):
         build.all_values(results, refset, *build.load_external(), x)
+
+
+GTOP = {"ligand_url": "L{id}", "target_url": "T{id}", "targets": {"CYP3A4": 1},
+        "ligands": {"vancomycin": 2, "morphine": 3}, "no_entry": ["UGT2B7"]}
+
+
+def test_the_first_mention_in_running_text_links_to_the_guide_to_pharmacology():
+    md = ("# Abstract\n\nvancomycin\n\n# Introduction\n\n## Vancomycin heading\n\n"
+          "| vancomycin |\n\nTable: **Table 1.** vancomycin\n\n"
+          "Vancomycin and CYP3A4; vancomycin again; morphine-6-glucuronide, then morphine.\n\n"
+          "# Declarations\n\nmorphine\n")
+    out, linked = build.link_gtop(md, GTOP)
+    assert "[Vancomycin](L2) and [CYP3A4](T1); vancomycin again; morphine-6-glucuronide, then [morphine](L3)." in out
+    assert out.count("](L2)") == 1 and out.startswith("# Abstract\n\nvancomycin\n")
+    assert linked == ["CYP3A4", "morphine", "vancomycin"]
+
+
+def test_the_nomenclature_statement_lists_the_linked_terms_and_those_without_an_entry():
+    s = build.nomenclature_statement(["CYP3A4", "vancomycin"], GTOP)
+    assert "[CYP3A4](T1)" in s and "[vancomycin](L2)" in s and "UGT2B7 has no entry" in s
+    assert "Fluconazole has no entry" in build.nomenclature_statement(
+        [], {**GTOP, "no_entry": ["fluconazole"]})

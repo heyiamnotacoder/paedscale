@@ -1,0 +1,47 @@
+{
+  "version": "2026.3.1",
+  "source": "IUPHAR/BPS Guide to Pharmacology data download (ligands.csv, targets_and_families.csv), GtoPdb version 2026.3.1 published 2026-10-12, read 2026-11-30",
+  "ligand_url": "https://www.guidetopharmacology.org/GRAC/LigandDisplayForward?ligandId={id}",
+  "target_url": "https://www.guidetopharmacology.org/GRAC/ObjectDisplayForward?objectId={id}",
+  "targets": {
+    "CYP3A4": 1337
+  },
+  "ligands": {
+    "aciclovir": 4829,
+    "amikacin": 10894,
+    "ampicillin": 10896,
+    "aztreonam": 10763,
+    "benzylpenicillin": 4796,
+    "cefepime": 10772,
+    "cefoxitin": 10937,
+    "ceftazidime": 10762,
+    "cefuroxime": 10900,
+    "clindamycin": 10607,
+    "daptomycin": 10904,
+    "famotidine": 7074,
+    "gentamicin": 2427,
+    "levetiracetam": 6826,
+    "meropenem": 10829,
+    "midazolam": 3342,
+    "morphine": 1627,
+    "piperacillin": 10921,
+    "tazobactam": 10789,
+    "tobramycin": 10930,
+    "vancomycin": 10932,
+    "zidovudine": 4825,
+    "cefazolin": 10935,
+    "cefotaxime": 10893,
+    "ceftriaxone": 5326,
+    "digoxin": 4726,
+    "fentanyl": 1626,
+    "levofloxacin": 10911,
+    "metronidazole": 10914,
+    "milrinone": 5225,
+    "sufentanil": 3534
+  },
+  "no_entry": [
+    "fluconazole",
+    "ganciclovir",
+    "UGT2B7"
+  ]
+}

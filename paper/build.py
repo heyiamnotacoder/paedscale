@@ -527,14 +527,62 @@ def bjcp_problems(markdown: str) -> list[str]:
     return out
 
 
+with open(os.path.join(HERE, "gtop_terms.json")) as _f:
+    GTOP_TERMS = json.load(_f)
+_NOT_PROSE = ("#", "|", "Table:", "![", "$$")
+
+
+def _gtop_url(term: str, gtop: dict) -> str:
+    if term in gtop["targets"]:
+        return gtop["target_url"].format(id=gtop["targets"][term])
+    return gtop["ligand_url"].format(id=gtop["ligands"][term])
+
+
+def link_gtop(markdown: str, gtop: dict) -> tuple[str, list[str]]:
+    """Link each Guide to Pharmacology term at its first mention in the running text of the
+    main body (Introduction to Declarations; not headings, tables, captions or equations)."""
+    start, end = markdown.index("# Introduction"), markdown.index("# Declarations")
+    lines = markdown[start:end].split("\n")
+    linked = []
+    for term in [*gtop["targets"], *gtop["ligands"]]:
+        pattern = re.compile(rf"(?<![-\w\[]){re.escape(term)}(?![-\w])", flags=re.I)
+        for i, line in enumerate(lines):
+            if line.startswith(_NOT_PROSE):
+                continue
+            m = pattern.search(line)
+            if m:
+                lines[i] = f"{line[:m.start()]}[{m.group(0)}]({_gtop_url(term, gtop)}){line[m.end():]}"
+                linked.append(term)
+                break
+    return markdown[:start] + "\n".join(lines) + markdown[end:], sorted(linked, key=str.lower)
+
+
+def nomenclature_statement(linked: list[str], gtop: dict, text: str = "") -> str:
+    terms = _and([f"[{t}]({_gtop_url(t, gtop)})" for t in linked])
+    version = f" (version {gtop['version']})" if gtop.get("version") else ""
+    missing = [t for t in gtop["no_entry"] if not text or re.search(rf"\b{re.escape(t)}\b", text, re.I)]
+    out = (f"**Nomenclature.** Key ligands and targets are named as in the IUPHAR/BPS Guide to "
+           f"Pharmacology{version} and linked to it at first mention in the text: {terms}.")
+    if missing:
+        names = _and(missing)
+        out += f" {names[0].upper()}{names[1:]} {'has' if len(missing) == 1 else 'have'} no entry in the Guide."
+    return out
+
+
+NOMENCLATURE_SLOT = "\x00nomenclature\x00"
+
+
 def render_manuscript(template: str, v: dict) -> str:
     """Fill the template, with the word, table and figure counts of the filled text itself."""
-    draft = render(template, {**v, "word_count": "0", "n_tables": "0", "n_figures": "0",
+    draft = render(template, {**v, "word_count": "0", "n_tables": "0", "n_figures": "0", "nomenclature": "",
                               "n_supp_tables": "0", "n_supp_figures": "0"})
     c = table_and_figure_counts(draft)
-    return render(template, {**v, "word_count": f"{word_count(draft):,}", "n_tables": c["tables"],
+    text = render(template, {**v, "word_count": f"{word_count(draft):,}", "n_tables": c["tables"],
                              "n_figures": c["figures"], "n_supp_tables": _n_of(c["supp_tables"], "table"),
-                             "n_supp_figures": _n_of(c["supp_figures"], "figure")})
+                             "n_supp_figures": _n_of(c["supp_figures"], "figure"),
+                             "nomenclature": NOMENCLATURE_SLOT})
+    text, linked = link_gtop(text, GTOP_TERMS)
+    return text.replace(NOMENCLATURE_SLOT, nomenclature_statement(linked, GTOP_TERMS, text))
 
 
 def check_provenance(prov: dict) -> None:
@@ -682,14 +730,19 @@ def _pdf(html_path: str, pdf_path: str) -> None:
     subprocess.run(["node", os.path.join(HERE, "pdf.js"), html_path, pdf_path], check=True)
 
 
-def main(pdf: bool = False) -> None:
+def load_values() -> dict:
+    """Every manuscript value, from the committed outputs (provenance checked)."""
     with open(os.path.join(OUTPUT, "results.json")) as f:
         results = json.load(f)
     with open(os.path.join(BENCH, "reference_set.json")) as f:
         refset = json.load(f)
+    return all_values(results, refset, *load_external())
+
+
+def main(pdf: bool = False) -> None:
     with open(os.path.join(HERE, "manuscript.md")) as f:
         template = f.read()
-    text = render_manuscript(template, all_values(results, refset, *load_external()))
+    text = render_manuscript(template, load_values())
     problems = bjcp_problems(text)
     if problems:
         raise ValueError("the manuscript breaks the journal's limits: " + "; ".join(problems))
