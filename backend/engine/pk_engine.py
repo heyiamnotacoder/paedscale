@@ -16,6 +16,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Optional
 
+from engine.ages import age_refusal, resolve_ages
 from engine.constants import (
     ADULT_PMA_WEEKS,
     CL_EXPONENT,
@@ -25,53 +26,6 @@ from engine.constants import (
     VD_EXPONENT,
 )
 from engine.pathway_map import curve_for_drug, is_probe_drug
-
-
-# ---------------------------------------------------------------------------
-# Renal function estimation (labs -> organ-function modifier)
-# ---------------------------------------------------------------------------
-# Bedside Schwartz constant (Schwartz GJ et al., J Am Soc Nephrol 2009): a
-# height/creatinine estimate validated in CHILDREN. Cockcroft-Gault is adult-
-# derived (uses 140 - age) and materially overestimates GFR in the young, so it
-# is deliberately NOT used here.
-SCHWARTZ_K_BEDSIDE = 0.413
-NORMAL_GFR_ML_MIN_1_73M2 = 100.0  # approx normal pediatric / young-adult GFR reference
-
-
-def estimate_gfr_bedside_schwartz(
-    height_cm: Optional[float],
-    serum_creatinine_mg_dl: Optional[float],
-) -> Optional[float]:
-    """Bedside Schwartz eGFR (mL/min/1.73 m^2) = 0.413 * height_cm / SCr(mg/dL).
-
-    Returns None when inputs are missing or non-physiological, so callers fall
-    back to a data-gap flag rather than a fabricated number.
-    """
-    try:
-        h = float(height_cm)
-        scr = float(serum_creatinine_mg_dl)
-    except (TypeError, ValueError):
-        return None
-    if h <= 0 or scr <= 0:
-        return None
-    return SCHWARTZ_K_BEDSIDE * h / scr
-
-
-def renal_function_fraction_from_labs(
-    height_cm: Optional[float],
-    serum_creatinine_mg_dl: Optional[float],
-    normal_gfr: float = NORMAL_GFR_ML_MIN_1_73M2,
-) -> Optional[float]:
-    """Renal organ-function modifier (OF) in (0, 1] from labs, relative to normal GFR.
-
-    OF multiplies the maturation-adjusted renal clearance in compute_pediatric_dose;
-    it represents impairment on top of age maturation. Clamped to [0.1, 1.0] (never
-    amplifies above normal). Returns None when GFR cannot be estimated.
-    """
-    egfr = estimate_gfr_bedside_schwartz(height_cm, serum_creatinine_mg_dl)
-    if egfr is None:
-        return None
-    return max(0.1, min(1.0, egfr / normal_gfr))
 
 
 # ---------------------------------------------------------------------------
@@ -134,34 +88,33 @@ class DoseResult:
     block_reason: str = ""
 
 
+# Gestational age assumed when PMA and GA are not given (term).
+TERM_GA_WEEKS = 40.0
+
+
 def _resolve_pma_weeks(
     age_years: Optional[float],
     pma_weeks: Optional[float],
     gestational_age_weeks: Optional[float],
     postnatal_age_weeks: Optional[float],
-    assume_term: bool = True,
 ) -> tuple[float, list[str]]:
-    """Resolve postmenstrual age in weeks from whatever the caller supplied.
+    """Postmenstrual age (weeks) for the dose, via engine.ages (shared with the renal step).
 
-    Priority: explicit pma_weeks > (gestational + postnatal) > age_years.
-    If age < 2 yr and no PMA info, assume term (40 wk gestation) and warn.
+    A child < 2 yr with no gestational age is assumed term and the warning is ALWAYS returned
+    (CLAUDE.md: assume term AND surface it). Raises ValueError (with the reason) when no
+    usable PMA can be formed or the ages disagree, even with an explicit pma_weeks: a PMA
+    that is too high for the child's real age would over-dose.
     """
+    ages = resolve_ages(age_years, pma_weeks, gestational_age_weeks, postnatal_age_weeks)
+    if ages.problem:
+        raise ValueError(age_refusal(ages))
     warnings: list[str] = []
-    if pma_weeks is not None:
-        return pma_weeks, warnings
-    if gestational_age_weeks is not None and postnatal_age_weeks is not None:
-        return gestational_age_weeks + postnatal_age_weeks, warnings
-    if age_years is None:
-        raise ValueError("Provide one of: pma_weeks, (gestational+postnatal), or age_years.")
-    postnatal_weeks = age_years * 52.0
-    if age_years < 2.0 and assume_term:
+    if ages.assumed_term:
         warnings.append(
             "PMA not supplied for a child < 2 yr — assumed TERM gestation (40 wk). "
             "For a preterm infant this understates immaturity and OVER-estimates the dose."
         )
-        return 40.0 + postnatal_weeks, warnings
-    # older child: gestational contribution is negligible relative to postnatal age
-    return 40.0 + postnatal_weeks, warnings
+    return ages.pma_weeks, warnings
 
 
 def compute_pediatric_dose(
@@ -186,7 +139,6 @@ def compute_pediatric_dose(
     # None = unknown F (oral hard-stops as data gap). Do not default to 1.0 — that invents absorption.
     oral_bioavailability: Optional[float] = None,
     routes_allowed: Optional[list[str]] = None,  # explicit viable routes; None = infer from F
-    assume_term: bool = True,
     # Sampled curves from engine/uncertainty.py only. Not in the agent tool schema or
     # _COMPUTE_KEYS, so the model can never pass invented curves.
     maturation: Optional[dict] = None,
@@ -204,7 +156,7 @@ def compute_pediatric_dose(
     is raised because pediatric absorption can differ).
     """
     pma, warnings = _resolve_pma_weeks(
-        age_years, pma_weeks, gestational_age_weeks, postnatal_age_weeks, assume_term
+        age_years, pma_weeks, gestational_age_weeks, postnatal_age_weeks
     )
 
     fm = fm or {}

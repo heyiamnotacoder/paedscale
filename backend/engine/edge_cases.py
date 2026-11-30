@@ -8,6 +8,7 @@ Hints (e.g. dosing_weight_kg) are suggestions for the agent — never silent rew
 from __future__ import annotations
 
 from typing import Any, Optional
+from engine.renal import renal_reduction_applied
 
 # Known prodrugs (parent name → active moiety note). Extend carefully.
 _PRODRUGS = {
@@ -149,9 +150,21 @@ def assess_edge_cases(
 
     # ---- illness / organ impairment ----
     if renal:
+        estimate = case.get("renal_assessment") or {}
+        if estimate.get("safety_stop"):
+            why = "creatinine SAFETY STOP, so no dose was calculated"
+        elif renal_reduction_applied(case.get("renal_function_fraction")):
+            why = "organ-function modifier applied to renal pathways"
+        elif case.get("renal_function_fraction_supplied"):
+            why = ("the renal fraction supplied with the case was used (values above 1 are "
+                   "capped at 1.0), so NO renal reduction was applied")
+        elif estimate.get("status") == "estimated":
+            why = "creatinine-based estimate is normal for age, so NO renal reduction was applied"
+        else:
+            why = "NO renal clearance reduction was applied (no usable creatinine-based estimate)"
         flags.append(
-            "RENAL impairment flagged — organ-function modifier applied to renal pathways; "
-            "reassess interval and TDM for renally cleared / NTI drugs."
+            f"RENAL impairment flagged — {why}; reassess interval and TDM for renally cleared / "
+            "NTI drugs."
         )
     if hepatic:
         flags.append(

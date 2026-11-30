@@ -486,6 +486,7 @@ def test_child_pugh():
     assert mid["class"] == "B" and 7 <= mid["score"] <= 9, mid
 
     patch = resolve_child_pugh({
+        "age_years": 10,  # scoring needs a known age (infants are not scored)
         "bilirubin_mg_dl": 1.0, "albumin_g_dl": 4.0, "inr": 1.0,
         "ascites": "none", "encephalopathy": "none",
         "child_pugh": "C",  # complete labs win when ascites/enceph are explicit
@@ -494,6 +495,7 @@ def test_child_pugh():
 
     # Labs without explicit ascites/encephalopathy must not silently default to none.
     no_signs = resolve_child_pugh({
+        "age_years": 10,  # scoring needs a known age (infants are not scored)
         "bilirubin_mg_dl": 1.0, "albumin_g_dl": 4.0, "inr": 1.0,
         "child_pugh": "C",
     })

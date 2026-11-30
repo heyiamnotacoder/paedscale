@@ -96,10 +96,12 @@ def test_normalize_adult_hi_sets_hepatic_and_flags_child_pugh_on_child():
 
 def test_resolve_does_not_default_missing_signs():
     entered = resolve_child_pugh({
+        "age_years": 10,  # scoring needs a known age (infants are not scored)
         "bilirubin_mg_dl": 1.0, "albumin_g_dl": 4.0, "inr": 1.0, "child_pugh": "B",
     })
     assert entered["child_pugh"] == "B" and entered["child_pugh_source"] == "entered"
     calc = resolve_child_pugh({
+        "age_years": 10,  # scoring needs a known age (infants are not scored)
         "bilirubin_mg_dl": 1.0, "albumin_g_dl": 4.0, "inr": 1.0,
         "ascites": "none", "encephalopathy": "none",
     })
