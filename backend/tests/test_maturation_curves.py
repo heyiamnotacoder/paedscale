@@ -261,16 +261,14 @@ def ui_html():
 
 def test_ui_has_a_label_for_every_curve(ui_html):
     import re
-    html = ui_html
-    labels = re.search(r"const PATHWAY_LABEL = \{(.*?)\};", html).group(1)
+    labels = re.search(r"const PATHWAY_LABEL = \{(.*?)\};", ui_html).group(1)
     for key in MATURATION:
         assert f"{key}:" in labels, key
 
 
 def test_ui_leaves_zero_shares_out_of_the_spread_lines(ui_html):
-    html = ui_html
-    assert "pu.variance_share||{}).filter(([,v])=>v>0)" in html
-    assert "pu.parameter_share||{}).filter(([,v])=>v>0)" in html
+    assert "pu.variance_share||{}).filter(([,v])=>v>0)" in ui_html
+    assert "pu.parameter_share||{}).filter(([,v])=>v>0)" in ui_html
 
 
 def test_a_parameter_with_no_ci_gets_exactly_zero_share():
