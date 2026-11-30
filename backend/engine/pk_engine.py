@@ -6,8 +6,9 @@ scaling (WT^0.75 for clearance) and the Anderson–Holford maturation function
 (pathway by pathway) to turn adult PK into a pediatric clearance/volume, then solves
 for the dose that reproduces the adult exposure on the drug's effect-driving metric.
 
-Pure functions only — no I/O, no LLM. Callable both as a Claude tool and from unit
-tests with no API key.
+Pure functions only — no LLM, and no I/O beyond the bundled CDC table that body_size.py
+reads for ideal/adjusted weight. Callable both as a Claude tool and from unit tests with no
+API key.
 """
 
 from __future__ import annotations
@@ -17,6 +18,8 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from engine.ages import age_refusal, resolve_ages
+from engine.body_size import (ABOVE_TBW_WARNING, LABELS, SIZE_DESCRIPTORS, DosingWeight,
+                               dosing_weight)
 from engine.constants import (
     ADULT_PMA_WEEKS,
     CL_EXPONENT,
@@ -86,6 +89,10 @@ class DoseResult:
     # When True, recommended_dose_* is held at None and block_reason carries the message.
     blocked: bool = False
     block_reason: str = ""
+    # Body size (engine/body_size.py). weight_kg above is always the child's total body
+    # weight; CL and Vd are scaled on body_size.weight_kg, which differs only when the
+    # clinician chose a descriptor other than TBW. Every mg/kg figure is per kg TBW.
+    body_size: Optional[DosingWeight] = None
 
 
 # Gestational age assumed when PMA and GA are not given (term).
@@ -142,6 +149,11 @@ def compute_pediatric_dose(
     # Sampled curves from engine/uncertainty.py only. Not in the agent tool schema or
     # _COMPUTE_KEYS, so the model can never pass invented curves.
     maturation: Optional[dict] = None,
+    # Clinician-chosen body-size descriptor (engine/body_size.py): "tbw" (default) | "ibw" |
+    # "lbw" | "adjbw". Copied from the case only; never in the agent tool schema.
+    size_descriptor: str = "tbw",
+    height_cm: Optional[float] = None,
+    sex: Optional[str] = None,
 ) -> DoseResult:
     """Scale adult PK to a pediatric dose via allometry × pathway-wise maturation.
 
@@ -158,6 +170,16 @@ def compute_pediatric_dose(
     pma, warnings = _resolve_pma_weeks(
         age_years, pma_weeks, gestational_age_weeks, postnatal_age_weeks
     )
+    size = dosing_weight(size_descriptor, weight_kg=weight_kg, height_cm=height_cm, sex=sex,
+                         age_years=age_years, postnatal_age_weeks=postnatal_age_weeks)
+    size_wt = size.weight_kg   # CL and Vd scale on the dosing weight; per-kg doses stay per TBW
+    if size_wt > weight_kg:
+        # CL and Vd both rise with the dosing weight, so any such dose exceeds the TBW dose.
+        warnings.append(
+            f"{ABOVE_TBW_WARNING}: {size.label.lower()} ({size_wt:.1f} kg) is more "
+            f"than the child's total body weight ({weight_kg:g} kg), so this dose is higher than "
+            "the dose built on total body weight. Check the descriptor fits this child."
+        )
 
     fm = fm or {}
     fm_total = sum(fm.values()) if fm else 0.0
@@ -168,7 +190,7 @@ def compute_pediatric_dose(
         blocked = DoseResult(
             pma_weeks=pma, weight_kg=weight_kg, cl_child_l_h=0.0, vd_child_l=0.0,
             half_life_h=float("inf"), cl_fraction_of_adult=0.0, target_metric=target_metric,
-            warnings=list(warnings), blocked=True,
+            warnings=list(warnings), blocked=True, body_size=size,
             block_reason=(
                 "SAFETY STOP — empty or zero fm attribution; refusing to dose without a "
                 "maturing pathway map (cite-or-abstain)."
@@ -181,7 +203,7 @@ def compute_pediatric_dose(
         blocked = DoseResult(
             pma_weeks=pma, weight_kg=weight_kg, cl_child_l_h=0.0, vd_child_l=0.0,
             half_life_h=float("inf"), cl_fraction_of_adult=0.0, target_metric=target_metric,
-            warnings=list(warnings), blocked=True,
+            warnings=list(warnings), blocked=True, body_size=size,
             block_reason=(
                 f"SAFETY STOP — fm fractions sum to {fm_total:.2f} (>1.05); refusing to "
                 "double-count clearance pathways."
@@ -197,7 +219,7 @@ def compute_pediatric_dose(
         )
 
     curves = MATURATION if maturation is None else maturation
-    cl_scale = allometric_scale(weight_kg, CL_EXPONENT)
+    cl_scale = allometric_scale(size_wt, CL_EXPONENT)
     pathways: list[PathwayResult] = []
     cl_child = 0.0
 
@@ -254,7 +276,7 @@ def compute_pediatric_dose(
             "and was scaled by size only (assumed adult-like) — a source of error in the young."
         )
 
-    vd_child = vd_adult_l * allometric_scale(weight_kg, VD_EXPONENT)
+    vd_child = vd_adult_l * allometric_scale(size_wt, VD_EXPONENT)
     half_life = math.log(2) * vd_child / cl_child if cl_child > 0 else float("inf")
     cl_fraction_adult = cl_child / cl_adult_l_h if cl_adult_l_h else float("nan")
 
@@ -268,6 +290,7 @@ def compute_pediatric_dose(
         pathways=pathways,
         target_metric=target_metric,
         warnings=warnings,
+        body_size=size,
     )
 
     # ---- route viability HARD STOP ----------------------------------------
@@ -412,6 +435,33 @@ def compute_pediatric_dose(
             )
 
     return result
+
+
+def size_descriptor_comparison(**case) -> list[dict]:
+    """The same case dosed on each size descriptor (TBW, IBW, LBW, AdjBW), in that order.
+
+    `case` takes compute_pediatric_dose's keyword arguments; its own size_descriptor is ignored.
+    A descriptor that cannot be computed for this child stays in the list (available False)
+    with its reason; a safety stop on one weight is blocked True with the block reason.
+    Doses are rounded as in result_to_dict, and mg/kg is per kg total body weight.
+    """
+    base = {k: v for k, v in case.items() if k != "size_descriptor"}
+    rows = []
+    for d in SIZE_DESCRIPTORS:
+        row = {"descriptor": d, "label": LABELS[d], "available": False, "blocked": False,
+               "reason": "", "dosing_weight_kg": None, "dose_mg_per_day": None,
+               "dose_mg_per_kg_per_day": None}
+        try:
+            r = compute_pediatric_dose(size_descriptor=d, **base)
+        except ValueError as e:   # this weight cannot be computed for this child
+            rows.append({**row, "reason": str(e)})
+            continue
+        out = result_to_dict(r)   # same rounding as the main result
+        rows.append({**row, "available": True, "blocked": r.blocked, "reason": r.block_reason,
+                     "dosing_weight_kg": round(r.body_size.weight_kg, 2),
+                     "dose_mg_per_day": out["recommended_dose_mg_per_day"],
+                     "dose_mg_per_kg_per_day": out["recommended_dose_mg_per_kg_per_day"]})
+    return rows
 
 
 def result_to_dict(r: DoseResult) -> dict:

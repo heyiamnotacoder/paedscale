@@ -20,13 +20,16 @@ PaedScale encodes the gap between the naive linear line and the true maturation 
 ```
 frontend/index.html         self-contained UI (form → /calculate/stream → graded result + chat)
 backend/                    (run all commands from here; backend/ is the package root)
-  engine/                   deterministic backbone (no I/O, no LLM)
+  engine/                   deterministic backbone (no LLM; no I/O except engine/data/ tables)
     constants.py            MATURATION params (TM50/Hill) ONLY — engine backbone. NO per-drug PK.
     pk_engine.py            DETERMINISTIC math: allometry × maturation, dose solve, oral-F, safety
     ages.py                 ONE resolver for PMA / GA / postnatal age (dose and renal share it)
     renal.py                kidney function: Schwartz eGFR vs normal for the child → renal OF,
                             abstains outside cited ranges; creatinine > 10 mg/dL = safety stop
     edge_cases.py           deterministic flags: prodrug / obesity / protein-binding / illness
+    body_size.py            clinician-chosen dosing weight: TBW (default) / IBW / LBW / AdjBW, cited
+                            formulas; BMI-for-age from data/cdc_2000_bmi_for_age_lms.csv (the one
+                            bundled public-domain table the engine reads)
     pk_cache.py             bounded in-process LRU for live dossiers (Render single-dyno shared pool)
     mechanism_score.py      mechanistic-reasoning scorer (6 PRD dimensions)
     pathway_map.py          drug / enzyme -> published maturation curve lookup (agent hint only)
@@ -130,7 +133,9 @@ Grades: **A** passes concordance vs a real guideline · **B** solid PK, no guide
   - **Michaelis–Menten** drugs (phenytoin): no linear CL invent; guideline-only or abstain.
   - **Titration** drugs without adult mg/day (midazolam/fentanyl): no false absolute dose.
   - Pediatric CL may exceed adult allometry for some drugs (e.g. fluconazole) — flag discordance.
-  - Obesity: flag only; do not silently rewrite weight in the engine.
+  - Obesity: TBW stays the default and is never silently rewritten. The clinician may CHOOSE
+    ideal / lean / adjusted weight (`size_descriptor`, copied from the case only, never from the
+    model); the result names the descriptor, the dosing weight and TBW, and mg/kg stays per kg TBW.
 - **Validation harness** (`validation_set/`, `result*.md`, `results.csv`) is completed and
   removed from the product tree — do not re-add; product path never imports them.
 
