@@ -432,7 +432,7 @@ def test_safety_flags_are_marked_as_alerts_and_assumptions_are_not():
         assert not any(a.startswith("Assumption:") for a in r["alerts"]), r["alerts"]
 
 
-def test_postnatal_age_comes_from_pma_minus_gestational_age_when_age_is_zero():
+def test_postnatal_age_comes_from_pma_minus_gestational_age():
     # GA 26 + 20 weeks of life = PMA 46: 140 days old, past 3 months, so the q6–8h band.
     v = target_concentration_regimen(dict(VANCO, weight_kg=4.0,
                                           gestational_age_weeks=26.0, pma_weeks=46.0))
@@ -534,6 +534,7 @@ def test_postnatal_weeks_without_a_gestational_age_build_a_term_pma():
                                           postnatal_age_weeks=20.0))
     assert r["predicted_pk"]["pma_weeks"] == 60.0
     assert not any("postnatal_age_weeks" in a for a in r["alerts"]), r["alerts"]
+    assert any("assumed term" in w.lower() for w in r["warnings"]), r["warnings"]  # CLAUDE.md: surface it
 
 
 def test_postnatal_weeks_that_agree_with_the_age_raise_no_alert():

@@ -564,6 +564,8 @@ def load_extension() -> dict:
     with open(os.path.join(EXTENSION, "extension_set.json")) as f:
         x["inputs"] = json.load(f)["drugs"]
     x["flow"] = external_flow(EXTENSION, group_reasons=False)
+    with open(os.path.join(EXT, "dataset", "source_recheck.json")) as f:
+        x["recheck_findings"] = json.load(f)["findings"]
     x["observations"] = _read_csv(os.path.join(EXT_OUTPUT, "extension", "observations.csv"))
     return x
 
@@ -581,6 +583,21 @@ def extension_cell(h: dict, label: bool = False, note: bool = True) -> str:
     if h.get("ci_method") == "percentile" and h.get("n_drugs") == 2:
         cell += ", an interval that only spans the two drugs" if note else "†"
     return cell
+
+
+WORDS = "zero one two three four five six seven eight nine ten".split()
+
+
+def _word(n: int) -> str:
+    return WORDS[n] if 0 <= n < len(WORDS) else str(n)
+
+
+EXCLUDED_BY = {"label": "no intravenous label", "E4": "nonlinear clearance"}
+
+
+def _excluded_with_reasons(inputs: dict) -> str:
+    return _and([f"{drug_name(d)} ({EXCLUDED_BY[i['excluded_by']]})"
+                 for d, i in sorted(inputs.items()) if not i["included"]])
 
 
 def _obs_under2(under2: int, total: int) -> str:
@@ -612,6 +629,11 @@ def extension_values(x: dict) -> dict:
             v[f"xt_{tag}{n}_ratio"] = extension_cell(h, label=True)
             v[f"xt_{tag}{n}_drugs"], v[f"xt_{tag}{n}_obs"] = h["n_drugs"], h["n_obs"]
     v["xt_obs_under2"] = _obs_under2(v["xt_xe1_obs"], v["xt_xe2_obs"])
+    v["xt_n_scored_word"] = _word(len(scored))
+    v["xt_excluded_reasons"] = _excluded_with_reasons(inputs)
+    verdicts = [f["verdict"] for f in x["recheck_findings"]]
+    v["xt_r1_missing_flags"] = _word(verdicts.count("flag_missing"))
+    v["xt_r1_duplicates"] = _word(verdicts.count("duplicate"))
     fe = sorted(float(r["fe"]) for r in x["observations"] if r["drug"] == "fentanyl"
                 and r["method"] == "paedscale" and r["stratum"].endswith("newborn"))
     v["xt_fentanyl_newborn_fe"] = _and([f"{f:.2f}" for f in fe])
@@ -637,10 +659,11 @@ def extension_table(x: dict, ext: dict) -> str:
 def all_values(results: dict, refset: dict, ext: dict, agreement: dict, flow: dict,
                x: dict | None = None) -> dict:
     x = x if x is not None else load_extension()
-    for prov in (results["provenance"], ext["provenance"], *(x[s]["provenance"] for s in EXT_SETS)):
+    provs = [results["provenance"], ext["provenance"], *(x[s]["provenance"] for s in EXT_SETS)]
+    for prov in provs:
         check_provenance(prov)
-    if ext["provenance"]["versions"] != results["provenance"]["versions"]:
-        raise ValueError("the two evaluations' outputs were made with different software versions")
+    if any(p["versions"] != results["provenance"]["versions"] for p in provs):
+        raise ValueError("the evaluations' outputs were made with different software versions")
     v = {**values(results, refset), **external_values(ext, agreement, flow)}
     v["table_hypotheses"] = hypothesis_table(results, ext)
     v["table_sensitivity"] = sensitivity_table(results, ext)

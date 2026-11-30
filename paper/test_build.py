@@ -262,3 +262,34 @@ def test_dirty_extension_outputs_stop_the_build():
 def test_the_extension_observation_count_reads_naturally():
     assert build._obs_under2(4, 4) == "all 4 observations under 2 years"
     assert build._obs_under2(13, 14) == "14 observations, 13 under 2 years"
+
+
+def test_small_counts_are_words():
+    assert build._word(2) == "two" and build._word(10) == "ten" and build._word(12) == "12"
+
+
+def test_exclusions_carry_their_reason_and_an_unknown_one_stops_the_build():
+    inputs = {"a": {"included": False, "excluded_by": "label"}, "b": {"included": False, "excluded_by": "E4"}}
+    assert build._excluded_with_reasons(inputs) == "a (no intravenous label) and b (nonlinear clearance)"
+    with pytest.raises(KeyError):
+        build._excluded_with_reasons({"c": {"included": False, "excluded_by": "E9"}})
+
+
+def test_the_recheck_counts_come_from_its_findings():
+    v = build.extension_values(build.load_extension())
+    assert v["xt_r1_missing_flags"] == "three" and v["xt_r1_duplicates"] == "one"
+    assert v["xt_excluded_reasons"] == "alfentanil (no intravenous label) and linezolid (nonlinear clearance)"
+    assert v["xt_n_scored_word"] == "two"
+
+
+def test_the_two_drug_interval_is_daggered_in_a_table():
+    h = {"mean_abs_log10_diff": -0.087, "ci95": [-0.39, 0.22], "ci_method": "percentile", "n_drugs": 2}
+    assert build.extension_cell(h, note=False).endswith("†")
+
+
+def test_extension_outputs_with_other_software_versions_stop_the_build():
+    x = build.load_extension()
+    x["recheck"] = {**x["recheck"], "provenance": {**x["recheck"]["provenance"], "versions": {"python": "0"}}}
+    results, refset = _committed()
+    with pytest.raises(ValueError, match="software versions"):
+        build.all_values(results, refset, *build.load_external(), x)

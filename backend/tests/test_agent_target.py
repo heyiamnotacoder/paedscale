@@ -180,7 +180,7 @@ def test_the_model_cannot_supply_any_age_the_case_does_not_have():
         assert used.get("gestational_age_weeks") == extra.get("gestational_age_weeks"), (extra, used)
 
 
-def test_a_gestational_age_with_only_age_in_years_sets_the_postnatal_age():
+def test_a_gestational_age_with_only_age_in_years_gives_ga_plus_age_as_pma():
     # GA 26 weeks at 0.04 y (about 2 weeks old): PMA about 28, not a term assumption.
     case = _normalize_case({"drug": "gentamicin", "age_years": 0.04, "weight_kg": 1.0,
                             "gestational_age_weeks": 26.0})

@@ -25,3 +25,5 @@ caption { caption-side: top; text-align: left; font-family: "Charter", "Georgia"
 /* A bare image (the supporting figure) fits the page and stays with its heading. */
 img { max-width: 88%; display: block; margin: 0 auto; page-break-inside: avoid; }
 h2:has(+ p > img) { break-after: avoid; page-break-after: avoid; }
+/* A heading never ends a page on its own. */
+h1, h2, h3 { break-after: avoid; page-break-after: avoid; }
