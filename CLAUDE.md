@@ -31,6 +31,8 @@ backend/                    (run all commands from here; backend/ is the package
     mechanism_score.py      mechanistic-reasoning scorer (6 PRD dimensions)
     pathway_map.py          drug / enzyme -> published maturation curve lookup (agent hint only)
     uncertainty.py          seeded 90% parameter-uncertainty interval (published TM50/Hill CIs only)
+    target_concentration.py cited PD windows (vancomycin AUC24, gentamicin peak/trough) → starting
+                            regimen from engine CL/V (one-compartment infusion); decision support, TDM
   retrieval/                retrieval subagent + tools (package; `import retrieval` → __init__.py)
     __init__.py             RETRIEVAL SUBAGENT → live | cache | abstain
     retrieval_tools.py      httpx: PubMed E-utilities + openFDA + web_fetch
@@ -116,6 +118,11 @@ Grades: **A** passes concordance vs a real guideline · **B** solid PK, no guide
 - **PMA for under-2s.** If unknown, assume term AND surface that assumption.
 - **Safety bounds.** Never present a dose above toxic / below effective without a prominent flag.
 - **NTI drugs (vancomycin, aminoglycosides) recommend TDM**; **active metabolites (M6G) flagged.**
+- **Target-concentration regimens** (`compute_target_regimen`, `rec.target_regimen`): only cited
+  windows in `TARGETS`; every uncited choice (aim, infusion time, interval rule) is listed and
+  flagged; adult-scaled Vd for a peak target is flagged as likely low; always "confirm by TDM".
+  The agent tool takes no pediatric Vd (a model-chosen number cannot be tied to its source);
+  safety flags go in `alerts`, which the UI shows prominently.
 - **Known engine limits** (engine kept as-is):
   - allometry×Cmax **underdoses concentration-dependent aminoglycosides** — agent must
     guideline-anchor + flag exposure-target mismatch + TDM (verified gentamicin/amikacin).

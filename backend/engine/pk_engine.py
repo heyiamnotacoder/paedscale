@@ -88,6 +88,10 @@ class DoseResult:
     block_reason: str = ""
 
 
+# Gestational age assumed when PMA and GA are not given (term).
+TERM_GA_WEEKS = 40.0
+
+
 def _resolve_pma_weeks(
     age_years: Optional[float],
     pma_weeks: Optional[float],

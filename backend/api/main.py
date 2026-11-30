@@ -73,7 +73,10 @@ def _enforce_hi_gate(case: "Case") -> None:
 class Case(BaseModel):
     drug: str
     indication: str | None = None
-    age_years: float = Field(..., ge=0, description="Postnatal age in years (0 = neonate day 0)")
+    age_years: float = Field(..., ge=0, description=(
+        "Postnatal age in years; fractional for infants. 0 with no PMA is read as a term "
+        "newborn: for an older infant give pma_weeks, or gestational_age_weeks with "
+        "postnatal_age_weeks"))
     weight_kg: float = Field(..., gt=0, description="Body weight in kg; must be positive")
     pma_weeks: float | None = None
     gestational_age_weeks: float | None = None

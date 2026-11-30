@@ -23,6 +23,7 @@ from engine.formulation import attach_administration
 from engine.pathway_map import curve_catalogue, curve_suggestions
 from engine.pk_cache import CACHE as PK_CACHE
 from engine.uncertainty import INTERACTIVE_DRAWS, dose_uncertainty_interval
+from engine.target_concentration import TARGETS, add_alert, target_concentration_regimen
 from engine.pk_engine import compute_pediatric_dose, result_to_dict
 from engine.ages import age_refusal, non_negative, postnatal_weeks_from_case, resolve_case_ages
 from engine.renal import OF_FLOOR, renal_assessment_for_case, renal_reduction_applied
@@ -71,7 +72,11 @@ Engine vs guideline (validated limits — act on them):
 - time_mic β-lactams: daily-dose match is a PROXY for fT>MIC — guideline-anchor interval/infusion;
   flag proxy; grade ceiling B.
 - Michaelis–Menten / null adult CL (e.g. phenytoin): do NOT invent linear CL; guideline-only or D.
-- Titration drugs with no adult mg/day: no false precision; guideline/titrate language, not fake CSS."""
+- Titration drugs with no adult mg/day: no false precision; guideline/titrate language, not fake CSS.
+- Cited exposure target (vancomycin AUC, gentamicin peak/trough): after compute, call
+  compute_target_regimen (it uses the engine's adult-scaled Vd; a peak target flags it as
+  likely too low).
+  It is a TDM-confirmed STARTING regimen, decision support only; report its flags."""
 
 TOOLS = [
     {
@@ -137,6 +142,21 @@ TOOLS = [
                 },
             },
             "required": ["drug", "weight_kg", "cl_adult_l_h", "vd_adult_l", "fm"],
+        },
+    },
+    {
+        "name": "compute_target_regimen",
+        "description": "Deterministic target-concentration regimen from the LAST compute_pediatric_dose "
+                       "call: dose + interval that put predicted levels in a cited window "
+                       "(vancomycin AUC24 400-600; gentamicin peak/trough). Omit target_id to "
+                       "auto-select by drug and age. Decision support; confirm by TDM.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "target_id": {"type": "string", "enum": sorted(TARGETS)},
+                "aim": {"type": "number", "description": "Aim inside the cited window."},
+                "interval_h": {"type": "number"},
+            },
         },
     },
     {
@@ -444,6 +464,74 @@ def attach_parameter_uncertainty(rec: dict, state: dict) -> dict:
     return rec
 
 
+_TARGET_TOOL_KEYS = tuple(next(t for t in TOOLS if t["name"] == "compute_target_regimen")
+                          ["input_schema"]["properties"])
+_CONCORDANCE_BAND = (0.67, 1.5)
+
+
+def _target_regimen_for(state: dict, args: dict) -> dict:
+    """Run the target-concentration solver on the last prescribable engine case."""
+    engine_case = state.get("last_compute_case")
+    if not engine_case:
+        return {"error": "Call compute_pediatric_dose successfully first: the target regimen "
+                         "uses its predicted clearance and volume."}
+    opts = {k: args[k] for k in _TARGET_TOOL_KEYS if args.get(k) is not None}
+    if any(k.startswith("vd_") for k in args):
+        # Cite-or-abstain: a model-chosen volume cannot be tied reliably to a retrieved source,
+        # so the regimen uses the engine's adult-scaled Vd and flags it for peak targets.
+        return {"error": "A pediatric volume cannot be supplied here: the regimen uses the "
+                         "engine's adult-scaled volume (flagged as likely too low for a peak "
+                         "target). Anchor to the guideline dose and recommend TDM instead."}
+    try:
+        out = target_concentration_regimen(dict(engine_case), opts.pop("target_id", None),
+                                           n_draws=INTERACTIVE_DRAWS, **opts)
+    except Exception as e:  # a tool error goes back to the model; it must never end the run
+        return {"error": f"{type(e).__name__}: {e}"}
+    state["last_target_regimen"] = out
+    return out
+
+
+def _build_target_regimen(state: dict):
+    """compute_target_regimen tool handler (cite-or-abstain lives in the engine module)."""
+    return lambda args: _target_regimen_for(state, args or {})
+
+
+def attach_target_regimen(rec: dict, state: dict) -> dict:
+    """Attach the target-concentration regimen to a prescribable recommendation.
+
+    Uses the model's own compute_target_regimen result when there is one, else the default
+    target for the drug and age, so a drug with a cited window always shows it. Dropped on a
+    blocked or grade-D recommendation and for drugs without a cited window; a regimen that is
+    itself a SAFETY STOP is kept so its reason is shown. A regimen outside the 0.67–1.5×
+    concordance band of the recommended dose is flagged.
+    """
+    reg = None
+    if not rec.get("blocked") and str(rec.get("grade") or "").upper() != "D":
+        reg = state.get("last_target_regimen")
+        if reg is None and state.get("last_compute_case"):
+            reg = _target_regimen_for(state, {})
+        if not reg or "error" in reg or not (reg.get("available") or reg.get("blocked")):
+            reg = None
+    final = rec.get("final_dose_mg_per_kg_per_day")
+    weight = (state.get("last_compute_case") or {}).get("weight_kg")
+    per_day = rec.get("final_dose_mg_per_day")
+    if not (_is_finite_number(final) and final > 0) and _is_finite_number(per_day) \
+            and _is_finite_number(weight) and weight > 0:
+        final = per_day / weight
+    if reg and reg.get("regimen") and _is_finite_number(final) and final > 0:
+        reg = dict(reg, **{k: [w for w in reg.get(k) or [] if not w.startswith("DISCORDANT")]
+                           for k in ("warnings", "alerts")})
+        ratio = reg["regimen"]["daily_dose_mg_per_kg"] / final
+        if not (_CONCORDANCE_BAND[0] <= ratio <= _CONCORDANCE_BAND[1]):
+            flag = (f"DISCORDANT with the recommended dose: the target regimen gives "
+                    f"{reg['regimen']['daily_dose_mg_per_kg']:.1f} mg/kg/day, {ratio:.2f}× the "
+                    f"recommended {final:.3g} mg/kg/day (outside 0.67–1.5×). Check which one the "
+                    "evidence supports.")
+            add_alert(reg, flag, first=True)
+    rec["target_regimen"] = reg
+    return rec
+
+
 def _build_compute(case: dict, state: dict):
     """Return a compute_pediatric_dose tool handler closed over case + retrieval state.
 
@@ -455,6 +543,8 @@ def _build_compute(case: dict, state: dict):
         # Live-or-abstain: refuse pediatric compute without core PK. Adult HI is
         # label lookup and does not need CL/Vd.
         state["last_parameter_uncertainty"] = None  # only the latest successful engine call counts
+        state["last_compute_case"] = None
+        state["last_target_regimen"] = None
         try:
             from engine.child_pugh import resolve_calculator_mode as _mode
             try:
@@ -499,16 +589,15 @@ def _build_compute(case: dict, state: dict):
             # Prefer case route when model omits it.
             if "route" not in merged and case.get("route"):
                 merged["route"] = case["route"]
-            # Child covariates: the case is authoritative. When the case carries any age, the
-            # model's age keys are dropped so dose and renal assessment resolve the same PMA.
-            age_keys = ("age_years", "pma_weeks", "gestational_age_weeks", "postnatal_age_weeks")
-            if any(case.get(k) is not None for k in age_keys):
-                for k in age_keys:
-                    merged.pop(k, None)
-                    if case.get(k) is not None:
-                        merged[k] = case[k]
-            if case.get("weight_kg") is not None:
-                merged["weight_kg"] = case["weight_kg"]
+            # The patient's weight and ages come from the case only: the model may not rewrite
+            # the weight (obesity is flag-only) or supply a PMA/GA the case lacks, which would
+            # displace the patient's ages or hide the "assumed TERM" flag.
+            merged.pop("assume_term", None)  # the engine's default; the model may not hide it
+            for k in ("weight_kg", "age_years", "pma_weeks", "gestational_age_weeks",
+                      "postnatal_age_weeks"):
+                merged.pop(k, None)
+                if case.get(k) is not None:
+                    merged[k] = case[k]
             if "drug" not in merged and case.get("drug"):
                 merged["drug"] = case["drug"]
             dossier = state.get("last_dossier") or {}
@@ -592,6 +681,7 @@ def _build_compute(case: dict, state: dict):
                     pu = None
                 out["parameter_uncertainty"] = pu
                 state["last_parameter_uncertainty"] = pu
+                state["last_compute_case"] = dict(merged)
                 # Successful non-blocked compute clears a prior engine latch only if
                 # this run is prescribable (PK-not-ready never latched blocked_reason).
                 state["blocked_reason"] = None
@@ -857,6 +947,7 @@ def run_case(case: dict, on_step=None, max_turns: int = 12) -> dict:
     messages = [{"role": "user", "content": user_msg}]
     local_tools = {
         "compute_pediatric_dose": _build_compute(case, state),
+        "compute_target_regimen": _build_target_regimen(state),
         "load_skill": lambda a: load_skill(a.get("name", "")),
         "assess_edge_cases": _assess_edge_cases,
     }
@@ -991,6 +1082,7 @@ def run_case(case: dict, on_step=None, max_turns: int = 12) -> dict:
                     merge_pediatric_hi_into_recommendation(rec, ped_hi)
                 apply_final_dose_safety_flags(rec, state.get("last_dossier"), case.get("weight_kg"))
                 attach_parameter_uncertainty(rec, state)
+                attach_target_regimen(rec, state)
                 attach_administration(rec, case)
                 return {
                     "recommendation": rec,
