@@ -208,7 +208,7 @@ These changes answer an internal methodological review of the first version of t
 15. **Dose caps.** Labeled absolute caps ("not to exceed the adult dose", mg/day maxima) are not applied to the reference or to any prediction, so all methods are treated alike.
 16. **Units.** Penicillin G is in units. It enters only through the dimensionless fold error.
 17. **Reproducibility.**
-    * The growth table (`data/weight_median.csv`) and the label snapshots are committed.
+    * The growth table (`data/weight_median.csv`; since 2026-11-30 at `engine/data/weight_median.csv`, values unchanged, see the scoring record) and the label snapshots are committed.
     * Interpolation is linear in age.
     * Every output records the git commit of the engine.
     * Product code must never import `benchmark`, and a test enforces this.
@@ -312,3 +312,11 @@ A code review of the Amendment 2 commit found the defects below. This amendment 
   hepatic class or target, so none is an input. `benchmark.run` re-run at cb46c2c and again after 38966c1, from a clean tree,
   matched every number in `output/results.json`; only provenance differed. Outputs were not
   re-committed (see the clearance validation's Amendment 26).
+- **2026-11-30, growth table moved into the engine; benchmark unchanged.** The web calculator
+  (issue #16) needs median weight-for-age, and product code may not import `benchmark`. So
+  `benchmark/growth.py` and `data/weight_median.csv` moved unchanged to `engine/growth.py` and
+  `engine/data/weight_median.csv`; `benchmark/growth.py` now re-exports them. No value changed.
+  `benchmark.run` (10,000 replicates) and `benchmark.external.score` (all four sets, 200
+  replicates) were run before and after the move: every CSV, JSON and PNG was byte-identical
+  apart from provenance fields, and the PDFs differed only in their `/CreationDate`. Outputs were
+  not re-committed.
