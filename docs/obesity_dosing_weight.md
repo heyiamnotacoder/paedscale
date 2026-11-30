@@ -32,7 +32,9 @@ partly lipophilic → AdjBW for loading doses; LBW for maintenance (Matson 2017,
   return exactly what they did before (guard test against a captured `/pk` fixture; benchmark
   numbers re-run unchanged). A descriptor, a height or sex is new input and can add output.
 - **Comparison:** when a descriptor is named, the result lists the engine dose on all four
-  weights; a weight that cannot be computed stays in the list with its reason.
+  weights; a weight that cannot be computed stays in the list with its reason. The UI names
+  the descriptor (TBW included) whenever the clinician gives sex, so the comparison shows on the
+  default weight too; a height alone (as in a renal case) does not add it.
 - **Expected values in the tests** are hand-calculated from the published equations; neither
   Peters 2011 nor Kendrick 2010 prints a worked example to copy.
 

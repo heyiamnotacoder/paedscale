@@ -276,15 +276,15 @@ def size_refusal_for_case(case: dict) -> Optional[str]:
     return None
 
 
-def body_size_payload(size: DosingWeight, comparison) -> dict:
-    """body_size_to_dict plus the four-weight comparison, computed lazily by `comparison()`.
+def body_size_payload(size: DosingWeight, compute_comparison: Callable[[], list]) -> dict:
+    """body_size_to_dict plus the four-weight comparison, computed lazily by `compute_comparison()`.
 
     The comparison is optional context: if it fails, the payload says so (None) and the
     caller keeps its dose.
     """
     out = body_size_to_dict(size)
     try:
-        out["comparison"] = comparison()
+        out["comparison"] = compute_comparison()
     except Exception:
         out["comparison"] = None
     return out

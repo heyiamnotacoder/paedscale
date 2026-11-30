@@ -143,3 +143,40 @@ def test_a_withheld_dose_keeps_the_obesity_flag_but_does_not_say_what_it_was_bui
                            {}, _normalize_case({**BOY, "weight_kg": 55}))
     obesity = [f for f in rec["flags"] if f.startswith("OBESITY")]
     assert obesity and "Dose built on" not in obesity[0]
+
+
+def test_an_obesity_flag_the_model_copied_is_replaced_not_duplicated():
+    """The model may merge the edge-case flag (built for a given dose); the deterministic one wins."""
+    from agents.agent import attach_body_size
+    copied = "OBESITY: BMI 28.1 kg/m² is at the 98.9th percentile ... Dose built on total body weight."
+    rec = attach_body_size({"blocked": True, "final_dose_mg_per_kg_per_day": None,
+                            "flags": [copied, "TDM: confirm by levels."]},
+                           {}, _normalize_case({**BOY, "weight_kg": 55}))
+    obesity = [f for f in rec["flags"] if f.startswith("OBESITY")]
+    assert len(obesity) == 1 and "Dose built on" not in obesity[0], rec["flags"]
+    assert "TDM: confirm by levels." in rec["flags"]
+
+
+def test_a_model_written_obesity_note_survives_and_a_withheld_fallback_flag_loses_its_weight():
+    from agents.agent import attach_body_size
+    note = "OBESITY: vancomycin is hydrophilic; ideal weight is often favoured for loading."
+    fallback = ("OBESITY / high weight-for-age (30.0 kg at 4.00 y). Weight-linear or allometric "
+                "dose on total body weight may overestimate exposure for some drugs — consider "
+                "adjusted body weight and TDM where used. Dose built on total body weight.")
+    rec = attach_body_size({"blocked": True, "final_dose_mg_per_kg_per_day": None,
+                            "flags": [note, fallback]}, {}, None)
+    assert note in rec["flags"]
+    assert not any("Dose built on" in f for f in rec["flags"]), rec["flags"]
+
+
+def test_a_withheld_dose_drops_the_weight_from_the_real_percentile_flag_text():
+    """The clause sits mid-flag in the percentile text; with no case context it must still go."""
+    from agents.agent import attach_body_size
+    from engine.edge_cases import _percentile_obesity_flag
+    real = _percentile_obesity_flag({"bmi": 28.1, "percentile": 98.9}, "ideal body weight")
+    note = "OBESITY: give the loading dose on day 1. Dose built on day 1."
+    rec = attach_body_size({"blocked": True, "final_dose_mg_per_kg_per_day": None,
+                            "flags": [real, note]}, {}, None)
+    assert "Dose built on ideal" not in " ".join(rec["flags"])
+    assert rec["flags"][0].startswith("OBESITY: BMI 28.1") and "Consider TDM" in rec["flags"][0]
+    assert note in rec["flags"]
