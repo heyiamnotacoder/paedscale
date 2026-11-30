@@ -22,11 +22,17 @@ frontend/index.html         self-contained UI (form → /calculate/stream → gr
 backend/                    (run all commands from here; backend/ is the package root)
   engine/                   deterministic backbone (no I/O, no LLM)
     constants.py            MATURATION params (TM50/Hill) ONLY — engine backbone. NO per-drug PK.
-    pk_engine.py            DETERMINISTIC math: allometry × maturation, dose solve, oral-F, safety,
-                            renal eGFR (bedside Schwartz) → organ-function modifier
+    pk_engine.py            DETERMINISTIC math: allometry × maturation, dose solve, oral-F, safety
+    ages.py                 ONE resolver for PMA / GA / postnatal age (dose and renal share it)
+    renal.py                kidney function: Schwartz eGFR vs normal for the child → renal OF,
+                            abstains outside cited ranges; creatinine > 10 mg/dL = safety stop
     edge_cases.py           deterministic flags: prodrug / obesity / protein-binding / illness
     pk_cache.py             bounded in-process LRU for live dossiers (Render single-dyno shared pool)
     mechanism_score.py      mechanistic-reasoning scorer (6 PRD dimensions)
+    pathway_map.py          drug / enzyme -> published maturation curve lookup (agent hint only)
+    uncertainty.py          seeded 90% parameter-uncertainty interval (published TM50/Hill CIs only)
+    target_concentration.py cited PD windows (vancomycin AUC24, gentamicin peak/trough) → starting
+                            regimen from engine CL/V (one-compartment infusion); decision support, TDM
   retrieval/                retrieval subagent + tools (package; `import retrieval` → __init__.py)
     __init__.py             RETRIEVAL SUBAGENT → live | cache | abstain
     retrieval_tools.py      httpx: PubMed E-utilities + openFDA + web_fetch
@@ -35,12 +41,18 @@ backend/                    (run all commands from here; backend/ is the package
   api/
     main.py                 FastAPI: /, /calculate, /calculate/stream, /chat, /pk, /health
     mcp_server.py           MCP server for the same retrieval tools (FastMCP, stdio)
-  tests/                    test_pk.py / test_agent.py
+  tests/                    pytest; test_agent.py needs key + network, the rest run in CI
+  benchmark/                FDA-label benchmark (harness only; product code never imports it)
+    PROTOCOL.md             pre-registered protocol + dated amendments — read before touching benchmark/
   skills/                   lean markdown skills (mechanism, pubmed, openfda, webfetch, edge_cases)
   eval_data/                ANSWER KEYS ONLY — harness never product path
 ```
 
 **On master:** no hardcoded per-drug PK in the product path — live retrieve or abstain.
+
+**Benchmark integrity.** The benchmark was pre-registered. A change to label selection, the
+reference set, the growth table or the analysis is a dated amendment in `PROTOCOL.md`, and once
+`benchmark/output/` is committed the amendment must say it came after scoring.
 
 Split of labour: **Python does the arithmetic; Claude does the judgment** (drug → pathway
 → maturation-curve mapping and the written justification). This is the whole point — the
@@ -67,7 +79,13 @@ MF(PMA)  = PMA^H / (TM50^H + PMA^H)      # normalised so adult ≈ 1
   **flags** unattributed clearance rather than hiding it. This is cite-or-abstain in code.
 
 Known pathway keys: `renal_gfr` (Rhodin 2009), `cyp3a4` (Anderson/Larsson 2011 midazolam),
-`ugt2b7` (Anand 2008 morphine). Extend MATURATION only with **published** TM50/Hill — never invent.
+`ugt2b7` (Anand 2008 morphine), `ugt1a_sult` (paracetamol), `cyp2d6` (tramadol), `gsta1`
+(busulfan), `renal_secretion` (hydrochlorothiazide). Drug-specific keys
+(engine refuses them for any other drug): `clindamycin`, `dexmedetomidine`, `ibuprofen`.
+A pathway curve used for a drug other than its probe is flagged as a surrogate.
+`engine/pathway_map.py` looks up a curve by drug or enzyme; sources and how each number was read
+are in `docs/maturation_curves_2026-11.md`. Only the original three are benchmark inputs (Fig 1).
+Extend MATURATION only with **published** TM50/Hill — never invent.
 
 **Skills:** lean files in `backend/skills/` loaded via `load_skill` — keep agent SYSTEM short.
 **Edge cases:** `assess_edge_cases` flags prodrug/obesity/high-PB/illness when evidence exists.
@@ -100,6 +118,11 @@ Grades: **A** passes concordance vs a real guideline · **B** solid PK, no guide
 - **PMA for under-2s.** If unknown, assume term AND surface that assumption.
 - **Safety bounds.** Never present a dose above toxic / below effective without a prominent flag.
 - **NTI drugs (vancomycin, aminoglycosides) recommend TDM**; **active metabolites (M6G) flagged.**
+- **Target-concentration regimens** (`compute_target_regimen`, `rec.target_regimen`): only cited
+  windows in `TARGETS`; every uncited choice (aim, infusion time, interval rule) is listed and
+  flagged; adult-scaled Vd for a peak target is flagged as likely low; always "confirm by TDM".
+  The agent tool takes no pediatric Vd (a model-chosen number cannot be tied to its source);
+  safety flags go in `alerts`, which the UI shows prominently.
 - **Known engine limits** (engine kept as-is):
   - allometry×Cmax **underdoses concentration-dependent aminoglycosides** — agent must
     guideline-anchor + flag exposure-target mismatch + TDM (verified gentamicin/amikacin).
@@ -117,6 +140,9 @@ cd backend                         # backend/ is the package root — run everyt
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python3 -m tests.test_pk           # deterministic core + scorers — NO key needed
+pip install -r requirements-dev.txt -r benchmark/requirements.txt
+python3 -m pytest -q tests --ignore=tests/test_agent.py   # what CI runs (no key)
+python3 -m benchmark.run           # regenerate every benchmark number + figure (benchmark/output/)
 cp .env.example .env               # ANTHROPIC_API_KEY (+ optional OPENFDA_API_KEY / NCBI_API_KEY)
 uvicorn api.main:app --reload --port 8000
 # open http://localhost:8000

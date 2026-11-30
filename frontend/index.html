@@ -49,6 +49,8 @@
   .brand-mark{width:28px;height:28px;border-radius:7px;display:block;flex-shrink:0}
   .brand b{color:var(--ink)}
   .topnav{display:flex;align-items:center;gap:8px}
+  @media (max-width:640px){.topbar .inner{padding:8px 16px;height:auto;min-height:60px;flex-wrap:wrap;gap:4px 10px}
+    .topnav{flex-wrap:wrap;align-items:center;gap:2px 4px}.topnav .link{padding:6px 8px}.topnav .btn{padding:7px 12px;font-size:.85rem}}
   .topnav .link{background:none;border:0;font:inherit;font-size:.85rem;color:var(--ink-2);cursor:pointer;padding:8px 12px;border-radius:8px}
   .topnav .link:hover{color:var(--teal);background:var(--teal-wash)}
   .btn{font:inherit;cursor:pointer;border:0;border-radius:10px;font-weight:600;
@@ -331,7 +333,7 @@
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
   @media(max-width:560px){.grid2{grid-template-columns:1fr}}
   .seg{display:flex;gap:8px}
-  .seg label{flex:1;margin:0}
+  .seg label{flex:1;margin:0;position:relative}
   .seg input{position:absolute;opacity:0;pointer-events:none}
   .seg .opt{display:block;text-align:center;padding:11px;border:1px solid var(--line);border-radius:11px;
     font-size:.92rem;font-weight:500;color:var(--ink-2);cursor:pointer;transition:.12s;background:#fff}
@@ -502,6 +504,22 @@
   .stopbanner b{font-size:1.02rem;color:var(--red)}
   .stopbanner .msg{font-size:.9rem;margin-top:3px;color:#7a2a2a}
   .conc{font-size:.94rem;padding:14px 16px;border-radius:12px;background:var(--teal-wash);color:var(--teal-deep)}
+  .pu-strip{position:relative;height:30px;margin:10px 0 4px}
+  .pu-strip .track{position:absolute;left:0;right:0;top:14px;height:2px;background:var(--line)}
+  .pu-strip .band{position:absolute;top:9px;height:12px;border-radius:6px;background:var(--teal-wash);border:1px solid var(--teal)}
+  .pu-strip .mark{position:absolute;top:5px;width:2px;height:20px;margin-left:-1px;border-radius:1px}
+  .pu-strip .mark.mid{background:var(--teal-deep)}
+  .pu-strip .mark.final{width:10px;height:10px;top:10px;margin-left:-5px;transform:rotate(45deg);background:var(--amber);border-radius:1px}
+  .pu-strip .mark.toxic{background:var(--red);width:2px;top:2px;height:26px}
+  .pu-strip .mark.effective{background:var(--ink-2);width:2px;top:2px;height:26px}
+  .pu-warn{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--red-wash);color:var(--red);font-size:.9rem;font-weight:600}
+  .tr-banner{padding:9px 12px;border-radius:10px;background:var(--amber-wash);border:1px solid #EBD9B4;color:#6b4a07;font-size:.86rem;font-weight:600;margin-bottom:10px}
+  .tr-dose{font-size:1.05rem;color:var(--ink);margin:4px 0 6px}
+  .tr-dose b{font-family:var(--mono)}
+  .tr-levels{font-size:.9rem;color:var(--ink-2);line-height:1.6}
+  .tr-flags{margin:8px 0 0;padding-left:18px;font-size:.86rem;color:var(--ink-2);line-height:1.55}
+  .pu-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.82rem;color:var(--ink-2);margin-top:6px}
+  .pu-legend .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
   .conc.fail{background:var(--red-wash);color:#7a2a2a}
   .conc .ratio{font-family:var(--mono);font-weight:600}
   .md{font-size:.96rem;color:var(--ink);line-height:1.65}
@@ -790,7 +808,7 @@
           <tr><th>MF(PMA)</th><td>Maturation fraction from postmenstrual age. Sigmoid Hill function reaches ~1 in adults.</td></tr>
           <tr><th>PMA</th><td>Postmenstrual age in weeks (gestational + postnatal). Required for under-2s; if unknown we assume term and flag it.</td></tr>
           <tr><th>TM50, H</th><td>Age at 50% maturation and Hill coefficient for a pathway (e.g. renal_gfr, cyp3a4). Published parameters only — the engine refuses unknown pathways.</td></tr>
-          <tr><th>OF</th><td>Organ-function modifier. Renal: bedside Schwartz eGFR from height + creatinine. Hepatic: Child-Pugh noted only (drug-specific; no silent OF invent).</td></tr>
+          <tr><th>OF</th><td>Organ-function modifier. Renal: Schwartz eGFR from height + creatinine, compared with what is normal for the child (under 2 y: Rhodin 2009 GFR for age and size; 2–16 y: 90 mL/min/1.73m²), so immaturity is not counted twice. Hepatic: Child-Pugh noted only (drug-specific; no silent OF invent).</td></tr>
           <tr><th>Target metric</th><td>Css/AUC scale dose rate on clearance; Cmax on volume; time&gt;MIC uses the Css solve but is flagged as a proxy for fT&gt;MIC.</td></tr>
         </tbody>
       </table>
@@ -1126,7 +1144,7 @@
             <input id="height" type="number" step="0.5" min="0" placeholder="e.g. 110">
           </div>
         </div>
-        <div class="hint">Uses bedside Schwartz eGFR from height and creatinine.</div>
+        <div class="hint">Schwartz eGFR from height and creatinine (k=0.31 for term babies under 4 weeks, 0.413 after). Under 2 years it is compared with the GFR expected for age and size; from 2 to 16 years with the normal of 90. Not used for preterm-born infants, the first 5 days, or over 16 years.</div>
       </div>
 
       <div class="neo info" id="hepatic-detail">
@@ -1367,7 +1385,8 @@ function scrollToId(id){
   const run = ()=>{
     const el = document.getElementById(id);
     if(!el) return;
-    const y = el.getBoundingClientRect().top + window.scrollY - 72;
+    const bar = document.querySelector(".topbar");
+    const y = el.getBoundingClientRect().top + window.scrollY - ((bar ? bar.offsetHeight : 60) + 12);
     window.scrollTo({top: Math.max(0, y), behavior:"smooth"});
   };
   if(needSwitch){
@@ -1425,7 +1444,8 @@ $("hepatic").addEventListener("change", checkOrgan);
 document.querySelectorAll('input[name="calculator-mode"]').forEach(r=>{
   r.addEventListener("change", applyCalculatorMode);
 });
-age.addEventListener("input", updateCpChildFlag);
+age.addEventListener("input", ()=>{ updateCpChildFlag(); updateCpPreview(); });
+["pna","ga"].forEach(id=>{ const el = $(id); if(el) el.addEventListener("input", updateCpPreview); });
 applyCalculatorMode();
 
 /* ---------------- Child-Pugh enter vs calculate ---------------- */
@@ -1440,9 +1460,23 @@ function albPts(a){ return a>3.5?1:a>=2.8?2:3; }
 function inrPts(i){ return i<1.7?1:i<=2.3?2:3; }
 function ascitesPts(v){ return v==="none"?1:v==="mild"?2:3; }
 function encephPts(v){ return v==="none"?1:v==="1-2"?2:3; }
+const INFANT_CP_MSG = "Not calculated under 6 months (corrected for prematurity): newborn jaundice and the naturally longer infant INR would inflate adult Child-Pugh points. Enter a class instead.";
+// Same rule as engine/child_pugh.py: postnatal age < 26 wk, or PMA < 66 wk (corrected age < 26 wk).
+// Postnatal days and GA are only sent (and only counted) under 2 years, like the payload.
+function infantUnder6m(){
+  const y = parseFloat(age.value);
+  const under2 = Number.isFinite(y) && y >= 0 && y < 2;
+  const d = under2 && $("pna") ? parseFloat($("pna").value) : NaN;
+  const ga = under2 && $("ga") ? parseFloat($("ga").value) : NaN;
+  const wk = Number.isFinite(d) && d >= 0 ? d/7 : (Number.isFinite(y) && y >= 0 ? y*52 : NaN);
+  if(!Number.isFinite(wk)) return false;
+  const pma = (Number.isFinite(ga) ? ga : 40) + wk;
+  return wk < 26 || pma < 66;
+}
 function updateCpPreview(){
   const el = $("cp-preview");
   if(!el) return;
+  if(infantUnder6m()){ el.classList.remove("ready"); el.textContent = INFANT_CP_MSG; return; }
   const b = parseFloat($("bili").value), a = parseFloat($("albumin").value), i = parseFloat($("inr").value);
   const ascites = $("ascites").value, enceph = $("enceph").value;
   if(!Number.isFinite(b) || !Number.isFinite(a) || !Number.isFinite(i) || i<=0 || !ascites || !enceph){
@@ -1546,7 +1580,7 @@ function pushLine(html, cls){
   div.appendChild(caretEl);
   c.scrollTop = c.scrollHeight;
 }
-function esc(s){ return (s||"").replace(/[&<>]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[m])); }
+function esc(s){ return (s||"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m])); }
 
 /* turn a raw backend step into a cutesy, human-readable console line + stage move */
 function handleStep(text){
@@ -1617,6 +1651,7 @@ $("form").addEventListener("submit", async (e)=>{
         formError("Child-Pugh class A, B, or C is required (or calculate from complete labs)."); return;
       }
     } else {
+      if(infantUnder6m()){ formError(INFANT_CP_MSG); return; }
       const b = parseFloat($("bili").value), al = parseFloat($("albumin").value), i = parseFloat($("inr").value);
       if(!Number.isFinite(b) || b<0 || !Number.isFinite(al) || al<0 || !Number.isFinite(i) || i<=0){
         formError("Complete labs are required: bilirubin, albumin, and INR."); return;
@@ -1651,6 +1686,9 @@ $("form").addEventListener("submit", async (e)=>{
   }
   if($("renal").checked){
     const scr = parseFloat($("scr").value), ht = parseFloat($("height").value);
+    if(Number.isFinite(scr) && scr > 10){
+      formError(`Creatinine ${scr} mg/dL: if this is µmol/L, enter ${(scr/88.4).toFixed(2)} mg/dL. Kidney failure needs a specialist regimen.`); return;
+    }
     if(Number.isFinite(scr) && scr > 0) payload.serum_creatinine_mg_dl = scr;
     if(Number.isFinite(ht) && ht > 0) payload.height_cm = ht;
   }
@@ -1757,6 +1795,118 @@ function mdToHtml(s){
 function linkify(s){ return esc(s).replace(/(https?:\/\/[^\s)]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>'); }
 function fmtList(a){ return (a&&a.length)? a.join(", ") : null; }
 
+function fmtDose(x){
+  if(x==null || !isFinite(x)) return "—";
+  const a = Math.abs(x);
+  return a>=100 ? x.toFixed(0) : a>=10 ? x.toFixed(1) : a>=0.01 ? x.toPrecision(2) : x.toExponential(1);
+}
+function fmtShare(f){ const p = f*100; return p>0 && p<1 ? "<1%" : p>99 && p<100 ? ">99%" : Math.round(p)+"%"; }
+const PU_FLAT_FOLD = 1.01;     // a 90% interval narrower than this is shown as "about X"
+const PU_ANCHOR_TOL = 0.05;    // final dose this far from the engine dose is called out
+const PATHWAY_LABEL = {renal_gfr:"renal (GFR) maturation", cyp3a4:"CYP3A4 maturation", ugt2b7:"UGT2B7 maturation", ugt1a_sult:"UGT1A + sulphation maturation", cyp2d6:"CYP2D6 maturation", gsta1:"GSTA1 maturation", renal_secretion:"renal tubular secretion maturation", dexmedetomidine:"dexmedetomidine clearance maturation", clindamycin:"clindamycin clearance maturation", ibuprofen:"ibuprofen clearance maturation"};
+const PARAM_INFO = {tm50_weeks:{label:"TM50", unit:" weeks PMA"}, hill:{label:"Hill coefficient", unit:""}};
+function paramName(key){
+  const [pw, field] = key.split(".");
+  return `${(PARAM_INFO[field]||{label:field}).label} of ${PATHWAY_LABEL[pw]||pw}`;
+}
+function parameterDriverHtml(pu){
+  const d = pu.dominant_parameter, shares = Object.entries(pu.parameter_share||{}).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
+  if(d && d.share!=null){
+    const info = PARAM_INFO[d.parameter]||{label:d.parameter, unit:""};
+    const ci = Array.isArray(d.ci95) && d.ci95.length===2 ? `, 95% CI ${fmtDose(d.ci95[0])}–${fmtDose(d.ci95[1])}` : "";
+    const cite = d.citation || "";
+    const val = d.value!=null ? ` (published ${fmtDose(d.value)}${info.unit}${ci}${cite ? "; "+cite : ""})` : "";
+    return `<div class="md" id="pu-driver" style="font-size:.9rem;margin-top:8px"${d.source ? ` title="${esc(d.source)}"` : ""}>`
+         + `Most of this spread (${fmtShare(d.share)}) comes from the <b>${esc(paramName(d.key))}</b>${esc(val)}. `
+         + `To first order, a narrower published CI for that parameter would shrink the interval the most.</div>`;
+  }
+  if(shares.length < 2) return "";
+  return `<div class="md" id="pu-driver" style="font-size:.9rem;margin-top:8px">No parameter clearly dominates. The spread is shared ${shares.length > 3 ? "mainly " : ""}by `
+       + shares.slice(0,3).map(([k,v])=>`the ${esc(paramName(k))} (${fmtShare(v)})`).join(", ").replace(/, (?=[^,]*$)/, " and ") + `.</div>`;
+}
+function paramUncertaintyHtml(pu, finalDpk){
+  const q = pu && pu.dose_mg_per_kg_per_day;
+  if(!q || q.p05==null || q.p50==null || q.p95==null) return "";
+  const toxic = pu.toxic_dose_mg_per_kg_per_day;
+  let h = `<div class="sec" id="param-uncertainty"><h3>Parameter uncertainty</h3>`;
+  // past a safety bound: a prominent alert (CLAUDE.md safety-bounds rule)
+  const eff = pu.effective_dose_mg_per_kg_per_day;
+  const warns = [];
+  if(finalDpk!=null && toxic!=null && finalDpk > toxic) warns.push(`⚠ The recommended dose (${fmtDose(finalDpk)} mg/kg/day) is above the toxic threshold (${fmtDose(toxic)} mg/kg/day).`);
+  if(finalDpk!=null && eff!=null && finalDpk < eff) warns.push(`⚠ The recommended dose (${fmtDose(finalDpk)} mg/kg/day) is below the effective threshold (${fmtDose(eff)} mg/kg/day).`);
+  if(pu.share_above_toxic) warns.push(`⚠ ${fmtShare(pu.share_above_toxic)} of plausible engine doses exceed the toxic threshold (${fmtDose(toxic)} mg/kg/day).`);
+  if(pu.share_below_effective) warns.push(`⚠ ${fmtShare(pu.share_below_effective)} of plausible engine doses fall below the effective threshold (${fmtDose(eff)} mg/kg/day).`);
+  const flat = q.p05 > 0 && q.p95 / q.p05 < PU_FLAT_FOLD;
+  const held = pu.parameters_without_uncertainty || [];
+  h += flat
+    ? `<div class="md" style="font-size:.92rem">Engine dose, 90% parameter-uncertainty interval: <b>about ${fmtDose(q.p50)} mg/kg/day</b>. `
+      + (held.length ? `The published parameter uncertainty barely moves the dose here, but some parameters have no published uncertainty (see below), so the true spread may be wider.`
+                     : `The maturation curves are essentially complete at this age, so the published parameter uncertainty barely moves the dose.`) + `</div>`
+    : `<div class="md" style="font-size:.92rem">Engine dose, 90% parameter-uncertainty interval: <b>${fmtDose(q.p05)}–${fmtDose(q.p95)} mg/kg/day</b> (median ${fmtDose(q.p50)}).</div>`;
+  const cl = pu.cl_child_l_h, hl = pu.half_life_h;
+  if(cl && hl) h += `<div class="md" style="font-size:.86rem;color:var(--ink-2)">Clearance ${fmtDose(cl.p05)}–${fmtDose(cl.p95)} L/h · half-life ${fmtDose(hl.p05)}–${fmtDose(hl.p95)} h</div>`;
+  const pts = [q.p05, q.p95].concat(...[finalDpk, toxic, eff].map(x => x!=null ? [x] : []));
+  if(!flat && pts.every(x => x > 0)){
+    // log-scaled strip over the interval, the recommended dose and the thresholds, 15% padding
+    const lo = Math.log(Math.min(...pts)/1.15), hi = Math.log(Math.max(...pts)*1.15);
+    const pos = x => (100*(Math.log(x)-lo)/(hi-lo)).toFixed(2)+"%";
+    const aria = `Interval ${fmtDose(q.p05)} to ${fmtDose(q.p95)} mg/kg/day, median ${fmtDose(q.p50)}`
+      + (finalDpk!=null ? `; recommended ${fmtDose(finalDpk)}` : "") + (toxic!=null ? `; toxic threshold ${fmtDose(toxic)}` : "")
+      + (eff!=null ? `; effective threshold ${fmtDose(eff)}` : "");
+    h += `<div class="pu-strip" role="img" aria-label="${esc(aria)}">`
+       + `<div class="track"></div><div class="band" style="left:${pos(q.p05)};width:calc(${pos(q.p95)} - ${pos(q.p05)})"></div>`
+       + `<div class="mark mid" style="left:${pos(q.p50)}"></div>`
+       + (toxic!=null ? `<div class="mark toxic" style="left:${pos(toxic)}"></div>` : "")
+       + (eff!=null ? `<div class="mark effective" style="left:${pos(eff)}"></div>` : "")
+       + (finalDpk!=null ? `<div class="mark final" style="left:${pos(finalDpk)}"></div>` : "")
+       + `</div>`;
+    h += `<div class="pu-legend"><span><span class="sw" style="background:var(--teal-wash);border:1px solid var(--teal)"></span>90% interval</span>`
+       + `<span><span class="sw" style="background:var(--teal-deep);width:3px"></span>Engine median</span>`
+       + (finalDpk!=null ? `<span><span class="sw" style="background:var(--amber);transform:rotate(45deg)"></span>Recommended dose</span>` : "")
+       + (toxic!=null ? `<span><span class="sw" style="background:var(--red);width:3px"></span>Toxic threshold</span>` : "")
+       + (eff!=null ? `<span><span class="sw" style="background:var(--ink-2);width:3px"></span>Effective threshold</span>` : "") + `</div>`;
+  }
+  if(warns.length) h += `<div class="pu-warn" role="alert">${warns.join("<br>")}</div>`;
+  if(!flat) h += parameterDriverHtml(pu);
+  const shares = Object.entries(pu.variance_share||{}).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
+  const notes = [];
+  if(pu.fold_width_90!=null && !flat) notes.push(`The interval spans ${pu.fold_width_90.toFixed(2)}-fold.`);
+  if(shares.length > 1) notes.push(`Spread comes from ` + shares.map(([k,v])=>`${esc(PATHWAY_LABEL[k]||k)} (${Math.round(v*100)}%)`).join(", ") + `.`);
+  const eng = pu.engine_dose_mg_per_kg_per_day;
+  if(finalDpk!=null && eng>0 && Math.abs(finalDpk/eng - 1) > PU_ANCHOR_TOL) notes.push(`The recommended dose differs from the engine estimate (${fmtDose(eng)} mg/kg/day), for example because it is guideline-anchored.`);
+  if(held.length) notes.push(`Held at the published value because the source gives no uncertainty: ` + held.map(k=>esc(paramName(k))).join(", ") + `. The true interval is wider than shown.`);
+  notes.push(`This covers uncertainty in the published maturation-curve parameters only. It is not the range of doses that suit different children.`);
+  h += `<div class="hint" style="margin-top:8px">${notes.join(" ")}</div></div>`;
+  return h;
+}
+
+const TR_LEVEL = {auc24_mg_h_l:["AUC24","mg·h/L"], peak_mg_l:["Peak","mg/L"], trough_mg_l:["Trough","mg/L"]};
+function targetRegimenHtml(tr){
+  if(!tr || !(tr.available || tr.blocked)) return "";
+  let h = `<div class="sec" id="target-regimen"><h3>Target-concentration regimen</h3>`;
+  h += `<div class="tr-banner" role="note">${esc(tr.label)}</div>`;
+  if(tr.blocked){
+    h += `<div class="pu-warn" role="alert">${esc(tr.block_reason)}</div></div>`;
+    return h;
+  }
+  const t = tr.target, g = tr.regimen, ex = tr.predicted_exposure, band = tr.exposure_band;
+  h += `<div class="tr-dose"><b>${fmtDose(g.dose_mg)} mg</b> (${fmtDose(g.dose_mg_per_kg)} mg/kg) IV over ${g.infusion_h < 1 ? Math.round(g.infusion_h*60)+" min" : (+g.infusion_h.toFixed(2))+" h"} every <b>${+g.interval_h.toFixed(1)} h</b> · ${fmtDose(g.daily_dose_mg_per_kg)} mg/kg/day</div>`;
+  const win = t.metric==="auc24" ? `AUC24 ${t.low}–${t.high} ${t.units}` : `peak ${t.low}–${t.high} ${t.units}` + (t.trough_max!=null ? `, trough ≤${t.trough_max} mg/L` : "");
+  h += `<div class="tr-levels">Cited window: <b>${esc(win)}</b>, aimed at ${fmtDose(tr.aim)}.<br>`;
+  h += Object.keys(TR_LEVEL).map(k => {
+    const [name, unit] = TR_LEVEL[k], b = band && band[k];
+    const range = b ? ` (90% band ${fmtDose(b.p05)}–${fmtDose(b.p95)})` : "";
+    return `Predicted ${name} ${fmtDose(ex[k])} ${unit}${range}`;
+  }).join(" · ") + `</div>`;
+  const loud = tr.alerts || [];  // the backend marks which flags are safety alerts
+  if(loud.length) h += `<div class="pu-warn" role="alert">${loud.map(esc).join("<br>")}</div>`;
+  const rest = (tr.warnings||[]).filter(w => !loud.includes(w));
+  if(rest.length) h += `<ul class="tr-flags">${rest.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`;
+  h += `<div class="hint" style="margin-top:8px">Source: ${esc(t.source)} ${esc(tr.method)}`
+     + (band ? ` The 90% band covers maturation-parameter uncertainty only, not differences between children.` : "") + `</div></div>`;
+  return h;
+}
+
 function renderResult(data){
   currentRec = data.recommendation || {};
   const r = currentRec;
@@ -1848,6 +1998,10 @@ function renderResult(data){
   }
   if(r.grade_rationale) h += `<div class="md" style="color:var(--ink-2);font-size:.92rem;margin-bottom:6px">${esc(r.grade_rationale)}</div>`;
 
+  // parameter uncertainty (engine dose; prescribable cases only)
+  if(!blocked && !adultHi) h += paramUncertaintyHtml(r.parameter_uncertainty, dpk);
+  if(!blocked && !adultHi) h += targetRegimenHtml(r.target_regimen);
+
   // concordance
   if(r.concordance && (r.concordance.ratio!=null || r.concordance.verdict)){
     const cc = r.concordance, fail = /fail|discord/i.test(cc.verdict||"");
@@ -1865,7 +2019,7 @@ function renderResult(data){
   const flags = r.flags||[];
   if(flags.length){
     h += `<div class="sec"><h3>Flags &amp; warnings</h3>`;
-    flags.forEach(f=>{ const stop=/exceed|toxic|do not|below|sub-therapeutic|safety stop|contraindicat/i.test(f);
+    flags.forEach(f=>{ const stop=/exceed|toxic|do not|below|sub-therapeutic|safety (stop|bound)|contraindicat/i.test(f);
       h += `<div class="flag ${stop?"stop":""}">${esc(f)}</div>`; });
     h += `</div>`;
   }

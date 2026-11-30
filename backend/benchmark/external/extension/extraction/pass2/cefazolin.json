@@ -1,0 +1,217 @@
+{
+ "drug": "cefazolin",
+ "pass": "pass2",
+ "pediatric": [
+  {
+   "pmid": "38962872",
+   "decision": "exclude",
+   "reason": "P4: cardiac surgery with cardiopulmonary bypass",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "27999040",
+   "decision": "exclude",
+   "reason": "P4: cardiac surgery with cardiopulmonary bypass",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "41036866",
+   "decision": "exclude",
+   "reason": "P4: haemodialysis for kidney failure",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "24733461",
+   "decision": "exclude",
+   "reason": "P2: no neonatal clearance (exposure via maternal dosing); maternal values are adults",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "32360445",
+   "decision": "include",
+   "reason": "",
+   "flags": [
+    "critically_ill",
+    "route_unstated",
+    "typical_at_cohort_median"
+   ],
+   "observations": [
+    {
+     "label": "critically ill children, typical value at cohort median 7 y, 21 kg",
+     "preterm": false,
+     "cl": {
+      "value": 1.4,
+      "unit": "L/h",
+      "summary": "typical",
+      "quote": "typical clearance and volume of distribution estimations were 1.4 L/h and 3.3 L respectively"
+     },
+     "pna_days": 2556.75,
+     "pna_range_days": [
+      36.525,
+      6209.25
+     ],
+     "ga_weeks": null,
+     "ga_range_weeks": null,
+     "pma_weeks": null,
+     "pma_range_weeks": null,
+     "age_quote": "Thirty-nine patients with a median (range) age of 7 (0.1-17) years and a BW of 21 (2.8-79) kg were included.",
+     "weight_kg": 21,
+     "weight_quote": "Thirty-nine patients with a median (range) age of 7 (0.1-17) years and a BW of 21 (2.8-79) kg were included.",
+     "bsa_m2": null,
+     "bsa_quote": null,
+     "height_cm": null,
+     "height_quote": null,
+     "flags": []
+    }
+   ]
+  },
+  {
+   "pmid": "25941220",
+   "decision": "include",
+   "reason": "",
+   "flags": [
+    "route_unstated"
+   ],
+   "observations": [
+    {
+     "label": "surgical children 10-12 y",
+     "preterm": false,
+     "cl": {
+      "value": 0.804,
+      "unit": "mL/min/kg",
+      "summary": "mean",
+      "quote": "The mean cefazolin terminal elimination half-life, clearance, and area under the concentration-time curve from time zero to infinity in this population were 1.95 h, 0.804 ml/min/kg"
+     },
+     "pna_days": [
+      3652.5,
+      4383.0
+     ],
+     "pna_range_days": null,
+     "ga_weeks": null,
+     "ga_range_weeks": null,
+     "pma_weeks": null,
+     "pma_range_weeks": null,
+     "age_quote": "children 10 to 12 years of age (inclusive)",
+     "weight_kg": null,
+     "weight_quote": null,
+     "bsa_m2": null,
+     "bsa_quote": null,
+     "height_cm": null,
+     "height_quote": null,
+     "flags": []
+    }
+   ]
+  },
+  {
+   "pmid": "30944398",
+   "decision": "exclude",
+   "reason": "no age: premature infants described by GA bound only, no postnatal age or PMA",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "1936061",
+   "decision": "include",
+   "reason": "",
+   "flags": [],
+   "observations": [
+    {
+     "label": "children 0.8-10 y, GI surgery",
+     "preterm": false,
+     "cl": {
+      "value": 1.43,
+      "unit": "mL/min/kg",
+      "summary": "mean",
+      "quote": "Total clearance, apparent distribution volume, and elimination half-life of cefazolin were 1.43 +/- 0.54 ml/min/kg"
+     },
+     "pna_days": [
+      292.2,
+      3652.5
+     ],
+     "pna_range_days": null,
+     "ga_weeks": null,
+     "ga_range_weeks": null,
+     "pma_weeks": null,
+     "pma_range_weeks": null,
+     "age_quote": "Nine children (age 0.8-10 years)",
+     "weight_kg": null,
+     "weight_quote": null,
+     "bsa_m2": null,
+     "bsa_quote": null,
+     "height_cm": null,
+     "height_quote": null,
+     "flags": []
+    }
+   ]
+  }
+ ],
+ "adult": [
+  {
+   "pmid": "25608584",
+   "decision": "exclude",
+   "reason": "adult criteria: critically ill trauma patients, augmented renal clearance, no numeric cefazolin clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "10201343",
+   "decision": "exclude",
+   "reason": "adult criteria: peritoneal dialysis, intraperitoneal dosing",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "40448546",
+   "decision": "exclude",
+   "reason": "adult criteria: outcome study, no cefazolin clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "6357074",
+   "decision": "exclude",
+   "reason": "adult criteria: ceftazidime study, no cefazolin clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "34231117",
+   "decision": "exclude",
+   "reason": "adult criteria: daptomycin study, no cefazolin clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "6454387",
+   "decision": "exclude",
+   "reason": "adult criteria: unit (cefazolin clearance only per 70 kg)",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "25941220",
+   "decision": "exclude",
+   "reason": "adult criteria: pediatric population",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "24733461",
+   "decision": "exclude",
+   "reason": "adult criteria: pregnant women, not healthy non-pregnant adults; no stated age or renal function",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "4793878",
+   "decision": "exclude",
+   "reason": "adult criteria: cephanone study, no cefazolin clearance",
+   "flags": [],
+   "values": []
+  }
+ ]
+}

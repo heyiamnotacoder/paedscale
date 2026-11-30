@@ -8,7 +8,9 @@ pediatric use is uncommon and should be flagged as such by the agent.
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any, NamedTuple, Optional
+
+from engine.ages import resolve_case_ages
 
 
 def _bilirubin_points(bilirubin_mg_dl: float) -> int:
@@ -133,11 +135,59 @@ def compute_child_pugh(
     }
 
 
+# Young infants: total bilirubin is physiologically raised after birth (Kemper AR et al., AAP
+# hyperbilirubinemia guideline, Pediatrics 2022;150:e2022058859, PMID 35927462) and prothrombin
+# time / INR stay longer than adult values, reaching near-adult values by about 6 months in
+# term infants (Andrew M et al., Blood 1987;70:165-172, PMID 3593964). Adult Child-Pugh points
+# would therefore inflate a healthy infant's class, so the calculator abstains under 26 weeks of
+# age, CORRECTED for prematurity (PMA < 66 wk), because neither source covers preterm infants.
+INFANT_LAB_SCORING_MIN_WEEKS = 26.0
+INFANT_LAB_SCORING_MIN_PMA_WEEKS = 40.0 + INFANT_LAB_SCORING_MIN_WEEKS
+INFANT_CHILD_PUGH_FLAG = (
+    "Child-Pugh labs NOT scored: under 6 months (corrected for prematurity), physiological "
+    "jaundice and coagulation values that are still maturing make adult Child-Pugh points "
+    "unreliable."
+)
+INFANT_HI_GATE = (
+    "Hepatic-impairment cases under 6 months (corrected for prematurity) need a "
+    "clinician-entered Child-Pugh class (A/B/C): newborn bilirubin and INR are not scored "
+    "with adult Child-Pugh points."
+)
+
+
+class LabScoringBlock(NamedTuple):
+    flag: str           # shown on the result (child_pugh_calc_skipped)
+    gate_message: str   # 400 when a hepatic-impairment case has no entered class
+
+
+def _lab_scoring_block(case: dict) -> Optional[LabScoringBlock]:
+    """Why Child-Pugh must not be scored from labs, else None.
+
+    Blocks under 26 weeks postnatal or under 66 weeks PMA (26 weeks corrected age), and
+    whenever the ages are missing, unusable or inconsistent: refuse rather than fail open.
+    """
+    ages = resolve_case_ages(case)
+    if ages.problem:
+        return LabScoringBlock(
+            flag=(f"Child-Pugh labs NOT scored: the child's ages cannot be used "
+                  f"({ages.problem}). Check the ages, or enter a Child-Pugh class."),
+            gate_message=(f"Hepatic-impairment case with unusable ages ({ages.problem}): "
+                          "correct the ages or enter a Child-Pugh class (A/B/C)."),
+        )
+    pna = ages.postnatal_age_weeks
+    if (pna is not None and pna < INFANT_LAB_SCORING_MIN_WEEKS) or (
+            ages.pma_weeks < INFANT_LAB_SCORING_MIN_PMA_WEEKS):
+        return LabScoringBlock(INFANT_CHILD_PUGH_FLAG, INFANT_HI_GATE)
+    return None
+
+
 def resolve_child_pugh(case: dict) -> dict[str, Any]:
     """
     From a case dict, resolve Child-Pugh class.
 
     Priority:
+      0. Infant under 6 months (corrected), or unusable ages: labs are NOT scored
+         (child_pugh_calc_skipped says why)
       1. If all calc labs present → compute (source=calculated), may override blank class
       2. Else if child_pugh A/B/C entered → source=entered
       3. Else no class
@@ -153,7 +203,10 @@ def resolve_child_pugh(case: dict) -> dict[str, Any]:
         case.get("encephalopathy")
     )
 
-    if has_labs and has_signs:
+    block = _lab_scoring_block(case) if has_labs else None
+    if block:
+        out["child_pugh_calc_skipped"] = block.flag
+    elif has_labs and has_signs:
         try:
             r = compute_child_pugh(
                 bili,
@@ -250,7 +303,12 @@ def hi_gate_error(case: dict) -> Optional[str]:
         return str(e)
     if not hi_resolution_required(case):
         return None
-    if _has_entered_class(case) or _has_complete_labs(case):
+    if _has_entered_class(case):
+        return None
+    block = _lab_scoring_block(case)
+    if block:
+        return block.gate_message
+    if _has_complete_labs(case):
         return None
     return HI_GATE_INCOMPLETE
 

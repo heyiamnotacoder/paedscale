@@ -1,0 +1,204 @@
+{
+ "drug": "levofloxacin",
+ "pass": "pass1",
+ "pediatric": [
+  {
+   "pmid": "38340060",
+   "decision": "exclude",
+   "reason": "CL/F: oral levofloxacin, apparent clearance",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "42095354",
+   "decision": "exclude",
+   "reason": "review: systematic review, values cited from other studies",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "29133560",
+   "decision": "exclude",
+   "reason": "CL/F: oral/nasogastric levofloxacin, no IV value",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "37596982",
+   "decision": "exclude",
+   "reason": "CL/F: oral levofloxacin formulations",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "15647407",
+   "decision": "include",
+   "observations": [
+    {
+     "label": "children 6 mo to <5 y, IV dose",
+     "preterm": false,
+     "cl": {
+      "value": 0.32,
+      "unit": "L/h/kg",
+      "summary": "mean",
+      "quote": "Children younger than 5 years of age clear levofloxacin nearly twice as fast (intravenous dose, 0.32+/-0.08 L/h/kg"
+     },
+     "pna_days": [
+      182.625,
+      1826.25
+     ],
+     "age_quote": "5 age groups: 6 months to <2 years, 2 to <5 years",
+     "pna_range_days": null,
+     "ga_weeks": null,
+     "ga_range_weeks": null,
+     "pma_weeks": null,
+     "pma_range_weeks": null,
+     "weight_kg": null,
+     "weight_quote": null,
+     "bsa_m2": null,
+     "bsa_quote": null,
+     "height_cm": null,
+     "height_quote": null,
+     "flags": []
+    }
+   ],
+   "flags": [],
+   "reason": ""
+  }
+ ],
+ "adult": [
+  {
+   "pmid": "26666946",
+   "decision": "exclude",
+   "reason": "adult criteria: patients with mean age 60-72 y, normal renal function not stated",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "25073403",
+   "decision": "exclude",
+   "reason": "adult criteria: infected patients, no stated age or normal renal function",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "38340060",
+   "decision": "exclude",
+   "reason": "adult criteria: children, oral CL/F",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "29133560",
+   "decision": "exclude",
+   "reason": "adult criteria: children, oral dosing",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "15644655",
+   "decision": "exclude",
+   "reason": "adult criteria: critically ill ventilated patients, no clearance value",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "37596982",
+   "decision": "exclude",
+   "reason": "adult criteria: children, oral dosing",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "9559801",
+   "decision": "exclude",
+   "reason": "CL/F: oral levofloxacin",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "17356095",
+   "decision": "exclude",
+   "reason": "adult criteria: cystic fibrosis patients, oral dosing",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "34117648",
+   "decision": "exclude",
+   "reason": "CL/F: oral levofloxacin",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "42095354",
+   "decision": "exclude",
+   "reason": "review: systematic review, values cited from other studies",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "29947489",
+   "decision": "exclude",
+   "reason": "CL/F: oral levofloxacin tablet",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "12793843",
+   "decision": "exclude",
+   "reason": "adult criteria: critically ill patients with normal renal function but no stated age; healthy-volunteer value cited from literature",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "15647407",
+   "decision": "exclude",
+   "reason": "adult criteria: children; adult values cited from earlier data",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "35624222",
+   "decision": "exclude",
+   "reason": "adult criteria: hospitalized patients, no stated age or normal renal function",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "12493793",
+   "decision": "exclude",
+   "reason": "adult criteria: mostly very elderly inpatients; clearance stated only as an upper bound",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "15561831",
+   "decision": "exclude",
+   "reason": "not total IV CL: no levofloxacin clearance value (metronidazole clearance per 1.73 m2 only)",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "19856067",
+   "decision": "exclude",
+   "reason": "CL/F: oral levofloxacin",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "17699357",
+   "decision": "exclude",
+   "reason": "adult criteria: ICU patients with acute renal failure on dialysis",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "12389872",
+   "decision": "exclude",
+   "reason": "adult criteria: critically ill ICU patients, no stated age or stated normal renal function for the cohort",
+   "flags": [],
+   "values": []
+  }
+ ]
+}

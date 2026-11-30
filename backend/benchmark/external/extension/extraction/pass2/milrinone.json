@@ -1,0 +1,165 @@
+{
+ "drug": "milrinone",
+ "pass": "pass2",
+ "pediatric": [
+  {
+   "pmid": "16551899",
+   "decision": "exclude",
+   "reason": "P4: cardiopulmonary bypass (stage I reconstruction), impaired renal function",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "38613610",
+   "decision": "exclude",
+   "reason": "not total IV CL: per 70 kg typical value without age point (population mostly post-bypass)",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "25860636",
+   "decision": "exclude",
+   "reason": "P4: acute kidney injury / CRRT",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "15346851",
+   "decision": "exclude",
+   "reason": "P2: typical clearance given only as a function of age, no stated covariate point or cohort central age",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "23132395",
+   "decision": "exclude",
+   "reason": "no age: neonates described by GA and birth weight only, no postnatal age or PMA",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "9506650",
+   "decision": "exclude",
+   "reason": "no age: no age stated for the septic-shock cohort (also unit L/kg/min)",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "28099979",
+   "decision": "exclude",
+   "reason": "P2: model typical value at 3.4 kg but no stated age point or cohort central age (age only '<10 days')",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "30664589",
+   "decision": "exclude",
+   "reason": "P2: typical value at unstated median weight, no stated age point or cohort central age (ranges only)",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "16690639",
+   "decision": "exclude",
+   "reason": "P2: population typical value with no stated age point or cohort central age (infused 3-24 h of age, range only)",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "31317556",
+   "decision": "exclude",
+   "reason": "P1: cohort aged <21 years; per-70 kg typical value applies at full maturation, no stated age point",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "9459233",
+   "decision": "exclude",
+   "reason": "P4: open heart surgery with cardiopulmonary bypass (Amendment 14 s2)",
+   "flags": [],
+   "observations": []
+  }
+ ],
+ "adult": [
+  {
+   "pmid": "9459233",
+   "decision": "exclude",
+   "reason": "adult criteria: pediatric population",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "7669958",
+   "decision": "exclude",
+   "reason": "adult criteria: cardiac surgery patients after CPB, no numeric clearance, no stated age or renal function",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "41289763",
+   "decision": "exclude",
+   "reason": "adult criteria: nimodipine study, no milrinone clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "3956560",
+   "decision": "exclude",
+   "reason": "adult criteria: oral dosing; renal clearance only; renal impairment",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "36566129",
+   "decision": "exclude",
+   "reason": "adult criteria: no clearance value; post-cardiac-surgery outcome study",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "6502494",
+   "decision": "include",
+   "reason": "",
+   "flags": [
+    "adult_age_unstated",
+    "adult_weight_missing"
+   ],
+   "values": [
+    {
+     "cl": {
+      "value": 25.9,
+      "unit": "L/h",
+      "summary": "mean",
+      "quote": "In the intravenous study, the renal clearance and total body clearance were 21.1 and 25.9 L/h, respectively."
+     },
+     "weight_kg": null,
+     "weight_quote": null,
+     "age_years": null,
+     "age_quote": null,
+     "flags": []
+    }
+   ]
+  },
+  {
+   "pmid": "31317556",
+   "decision": "exclude",
+   "reason": "adult criteria: pediatric population",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "8092507",
+   "decision": "exclude",
+   "reason": "adult criteria: cardiac surgery patients after CPB, no stated age or normal renal function",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "3510771",
+   "decision": "exclude",
+   "reason": "adult criteria: heart failure patients, no stated age or normal renal function; approximate value",
+   "flags": [],
+   "values": []
+  }
+ ]
+}
