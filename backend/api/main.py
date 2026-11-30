@@ -34,6 +34,7 @@ from engine.pk_engine import (compute_pediatric_dose, result_to_dict,  # noqa: E
 from engine.ages import age_refusal, resolve_case_ages  # noqa: E402
 from engine.renal import renal_assessment_for_case  # noqa: E402
 from engine.body_size import body_size_to_dict, size_kwargs, size_refusal_for_case  # noqa: E402
+from engine.calculator import calculator_dose, unsourced_fields  # noqa: E402
 
 # Chat follow-ups are a single cheap call; default to the orchestrator model so it always works,
 # override with CHAT_MODEL (e.g. claude-sonnet-5) to make them cheaper/faster.
@@ -347,3 +348,61 @@ def pk(case: Case):
     if interactions is not None:
         out["interactions"] = interactions
     return out
+
+
+# ---------------------------------------------------------------------------
+# Web dosing calculator (issue #16): deterministic, no API key, never reads eval_data/.
+# The clinician supplies the adult PK, each value with a source; results are ungraded.
+# ---------------------------------------------------------------------------
+class Sourced(BaseModel):
+    value: float = Field(..., gt=0)
+    # Checked in the handler, not here, so a missing or malformed source is a 400 naming
+    # the field (a pydantic failure would be a 422).
+    source: str = ""
+
+
+class CalculatorPK(BaseModel):
+    drug: str = Field(..., min_length=1, description="Drug name (label; picks drug-specific curves)")
+    target_metric: Literal["css", "auc", "cmax", "time_mic"]
+    route: Literal["iv", "oral"] = "iv"
+    cl_adult_l_h: Sourced
+    vd_adult_l: Sourced
+    adult_dose_mg_per_day: Sourced
+    fm: dict[str, Sourced] = Field(..., min_length=1,
+                                   description="Maturation pathway key -> fraction of clearance")
+    oral_bioavailability: Sourced | None = None
+    toxic_dose_mg_per_kg_per_day: Sourced | None = None
+    effective_dose_mg_per_kg_per_day: Sourced | None = None
+
+
+class CalculatorChild(BaseModel):
+    age_years: float = Field(..., ge=0)
+    weight_kg: float = Field(..., gt=0)
+    pma_weeks: float | None = None
+    gestational_age_weeks: float | None = None
+    postnatal_age_weeks: float | None = None
+
+
+class CalculatorDoseRequest(BaseModel):
+    pk: CalculatorPK
+    child: CalculatorChild
+
+
+def _enforce_sources(pk: CalculatorPK) -> dict:
+    data = pk.model_dump()
+    bad = unsourced_fields(data)
+    if bad:
+        raise HTTPException(400, (
+            f"Source missing or not a PMID, DOI or DailyMed set ID for: {', '.join(bad)}. "
+            "Every PK value needs its source (cite-or-abstain)."))
+    return data
+
+
+@app.post("/calculator/dose")
+def calculator_dose_endpoint(req: CalculatorDoseRequest):
+    """One child: engine dose + 90% parameter-uncertainty band + flags. Ungraded."""
+    pk = _enforce_sources(req.pk)
+    try:
+        return calculator_dose(pk, req.child.model_dump())
+    except ValueError as e:  # unusable ages, unknown pathway: the request's fault
+        raise HTTPException(400, str(e))
