@@ -174,7 +174,7 @@ def dose_uncertainty_interval(
     def attribute(targets: list[tuple[str, str, tuple[str, ...], int]], draws: int) -> Optional[dict]:
         raw: dict[str, float] = {}
         for key, pw, fields, target_seed in targets:
-            if not any(MATURATION[pw].get(PARAMETERS[f]) for f in fields):
+            if set(fields) <= set(params_without_ci[pw]):
                 raw[key] = 0.0  # nothing published to sample: no share by construction
                 continue
             rng = random.Random(target_seed)

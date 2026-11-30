@@ -250,20 +250,25 @@ def test_two_pathways_name_no_driver_without_a_published_ci():
     )
     for field in ("tm50_weeks", "hill"):
         assert pi["parameter_share"][f"cyp2d6.{field}"] == pytest.approx(0.0, abs=1e-12)
-    assert pi["dominant_parameter"] is None or pi["dominant_parameter"]["pathway"] == "renal_gfr"
+    assert pi["dominant_parameter"]["key"] == "renal_gfr.tm50_weeks"
 
 
-def test_ui_has_a_label_for_every_curve():
-    import pathlib, re
-    html = (pathlib.Path(__file__).resolve().parents[2] / "frontend" / "index.html").read_text()
+@pytest.fixture
+def ui_html():
+    import pathlib
+    return (pathlib.Path(__file__).resolve().parents[2] / "frontend" / "index.html").read_text()
+
+
+def test_ui_has_a_label_for_every_curve(ui_html):
+    import re
+    html = ui_html
     labels = re.search(r"const PATHWAY_LABEL = \{(.*?)\};", html).group(1)
     for key in MATURATION:
         assert f"{key}:" in labels, key
 
 
-def test_ui_leaves_zero_shares_out_of_the_spread_lines():
-    import pathlib
-    html = (pathlib.Path(__file__).resolve().parents[2] / "frontend" / "index.html").read_text()
+def test_ui_leaves_zero_shares_out_of_the_spread_lines(ui_html):
+    html = ui_html
     assert "pu.variance_share||{}).filter(([,v])=>v>0)" in html
     assert "pu.parameter_share||{}).filter(([,v])=>v>0)" in html
 
@@ -290,7 +295,27 @@ def test_interval_lists_each_parameter_held_at_its_point_value():
     assert pi["parameters_without_uncertainty"] == ["dexmedetomidine.hill"]
 
 
-def test_ui_does_not_call_a_curve_complete_when_its_uncertainty_was_not_published():
-    import pathlib
-    html = (pathlib.Path(__file__).resolve().parents[2] / "frontend" / "index.html").read_text()
-    assert "pu.parameters_without_uncertainty" in html
+def test_ui_does_not_call_a_curve_complete_when_its_uncertainty_was_not_published(ui_html):
+    # Render the panel in node for a flat interval that is flat only because cyp2d6 is held.
+    import json, shutil, subprocess, re
+    from engine.uncertainty import dose_uncertainty_interval
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node not installed")
+    pu = dose_uncertainty_interval(
+        drug="tramadol", weight_kg=5, cl_adult_l_h=20, vd_adult_l=50,
+        fm={"cyp2d6": 1.0}, pma_weeks=50, adult_dose_mg_per_day=100, n_draws=200,
+    )
+    js = "\n".join(re.findall(r"<script>(.*?)</script>", ui_html, re.S))
+    start = js.index("function fmtDose")
+    body = js.index("{", js.index("function paramUncertaintyHtml"))
+    depth = 0
+    for end in range(body, len(js)):
+        depth += {"{": 1, "}": -1}.get(js[end], 0)
+        if depth == 0:
+            break
+    script = ("function esc(x){return String(x)}\n" + js[start:end + 1]
+              + f"\nprocess.stdout.write(paramUncertaintyHtml({json.dumps(pu)}, null));")
+    text = subprocess.run([node, "-e", script], capture_output=True, text=True, check=True).stdout
+    assert "essentially complete" not in text
+    assert "TM50 of CYP2D6 maturation" in text and "wider than shown" in text

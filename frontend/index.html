@@ -1816,7 +1816,7 @@ function paramUncertaintyHtml(pu, finalDpk){
   const held = pu.parameters_without_uncertainty || [];
   h += flat
     ? `<div class="md" style="font-size:.92rem">Engine dose, 90% parameter-uncertainty interval: <b>about ${fmtDose(q.p50)} mg/kg/day</b>. `
-      + (held.length ? `The interval is narrow because some parameters have no published uncertainty (see below), not because the curves are mature.`
+      + (held.length ? `The published parameter uncertainty barely moves the dose here, but some parameters have no published uncertainty (see below), so the true spread may be wider.`
                      : `The maturation curves are essentially complete at this age, so the published parameter uncertainty barely moves the dose.`) + `</div>`
     : `<div class="md" style="font-size:.92rem">Engine dose, 90% parameter-uncertainty interval: <b>${fmtDose(q.p05)}–${fmtDose(q.p95)} mg/kg/day</b> (median ${fmtDose(q.p50)}).</div>`;
   const cl = pu.cl_child_l_h, hl = pu.half_life_h;
