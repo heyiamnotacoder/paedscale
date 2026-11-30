@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from engine.ages import age_refusal, resolve_ages
+from engine.body_size import DosingWeight, dosing_weight
 from engine.constants import (
     ADULT_PMA_WEEKS,
     CL_EXPONENT,
@@ -86,6 +87,15 @@ class DoseResult:
     # When True, recommended_dose_* is held at None and block_reason carries the message.
     blocked: bool = False
     block_reason: str = ""
+    # body size (engine/body_size.py). weight_kg above is always the child's total body
+    # weight; CL and Vd are scaled on dosing_weight_kg, which differs only when the clinician
+    # chose a descriptor other than TBW. recommended_dose_mg_per_kg_per_day is per kg TBW.
+    size_descriptor: str = "tbw"
+    dosing_weight_kg: Optional[float] = None
+    total_body_weight_kg: Optional[float] = None
+    dose_mg_per_kg_dosing_weight_per_day: Optional[float] = None
+    size_formula: str = ""
+    size_citations: list[str] = field(default_factory=list)
 
 
 # Gestational age assumed when PMA and GA are not given (term).
@@ -142,6 +152,11 @@ def compute_pediatric_dose(
     # Sampled curves from engine/uncertainty.py only. Not in the agent tool schema or
     # _COMPUTE_KEYS, so the model can never pass invented curves.
     maturation: Optional[dict] = None,
+    # Clinician-chosen body-size descriptor (engine/body_size.py): "tbw" (default) | "ibw" |
+    # "lbw" | "adjbw". Copied from the case only; never in the agent tool schema.
+    size_descriptor: str = "tbw",
+    height_cm: Optional[float] = None,
+    sex: Optional[str] = None,
 ) -> DoseResult:
     """Scale adult PK to a pediatric dose via allometry × pathway-wise maturation.
 
@@ -158,6 +173,9 @@ def compute_pediatric_dose(
     pma, warnings = _resolve_pma_weeks(
         age_years, pma_weeks, gestational_age_weeks, postnatal_age_weeks
     )
+    size = dosing_weight(size_descriptor, weight_kg=weight_kg, height_cm=height_cm, sex=sex,
+                         age_years=age_years)
+    size_wt = size.weight_kg   # CL and Vd scale on the dosing weight; per-kg doses stay per TBW
 
     fm = fm or {}
     fm_total = sum(fm.values()) if fm else 0.0
@@ -176,7 +194,7 @@ def compute_pediatric_dose(
         )
         blocked.dose_basis = blocked.block_reason
         blocked.warnings.append(blocked.block_reason)
-        return blocked
+        return _with_size(blocked, size)
     if fm_total > 1.05:
         blocked = DoseResult(
             pma_weeks=pma, weight_kg=weight_kg, cl_child_l_h=0.0, vd_child_l=0.0,
@@ -189,7 +207,7 @@ def compute_pediatric_dose(
         )
         blocked.dose_basis = blocked.block_reason
         blocked.warnings.append(blocked.block_reason)
-        return blocked
+        return _with_size(blocked, size)
     if not (0.5 <= fm_total <= 1.001):
         warnings.append(
             f"fm split sums to {fm_total:.2f} (expected ~1.0) — pathway attribution is "
@@ -197,7 +215,7 @@ def compute_pediatric_dose(
         )
 
     curves = MATURATION if maturation is None else maturation
-    cl_scale = allometric_scale(weight_kg, CL_EXPONENT)
+    cl_scale = allometric_scale(size_wt, CL_EXPONENT)
     pathways: list[PathwayResult] = []
     cl_child = 0.0
 
@@ -254,7 +272,7 @@ def compute_pediatric_dose(
             "and was scaled by size only (assumed adult-like) — a source of error in the young."
         )
 
-    vd_child = vd_adult_l * allometric_scale(weight_kg, VD_EXPONENT)
+    vd_child = vd_adult_l * allometric_scale(size_wt, VD_EXPONENT)
     half_life = math.log(2) * vd_child / cl_child if cl_child > 0 else float("inf")
     cl_fraction_adult = cl_child / cl_adult_l_h if cl_adult_l_h else float("nan")
 
@@ -283,7 +301,7 @@ def compute_pediatric_dose(
         )
         result.dose_basis = result.block_reason
         result.warnings.append(result.block_reason)
-        return result
+        return _with_size(result, size)
     if _route == "oral" and oral_bioavailability is None:
         result.blocked = True
         result.block_reason = (
@@ -292,7 +310,7 @@ def compute_pediatric_dose(
         )
         result.dose_basis = result.block_reason
         result.warnings.append(result.block_reason)
-        return result
+        return _with_size(result, size)
     if _route == "oral" and oral_bioavailability <= 0:
         result.blocked = True
         result.block_reason = (
@@ -302,7 +320,7 @@ def compute_pediatric_dose(
         )
         result.dose_basis = result.block_reason
         result.warnings.append(result.block_reason)
-        return result  # withhold the dose solve entirely
+        return _with_size(result, size)  # withhold the dose solve entirely
 
     # ---- dose solve -------------------------------------------------------
     # css / auc / time_mic all match the ADULT SYSTEMIC exposure by scaling the daily
@@ -411,7 +429,19 @@ def compute_pediatric_dose(
                 f"({effective_dose_mg_per_kg_per_day} mg/kg/day) — likely sub-therapeutic."
             )
 
-    return result
+    return _with_size(result, size)
+
+
+def _with_size(r: DoseResult, size: DosingWeight) -> DoseResult:
+    """Record the body-size descriptor the dose was built on (every return path)."""
+    r.size_descriptor = size.descriptor
+    r.dosing_weight_kg = size.weight_kg
+    r.total_body_weight_kg = size.total_body_weight_kg
+    r.size_formula = size.formula
+    r.size_citations = list(size.citations)
+    if r.recommended_dose_mg_per_day is not None:
+        r.dose_mg_per_kg_dosing_weight_per_day = r.recommended_dose_mg_per_day / size.weight_kg
+    return r
 
 
 def result_to_dict(r: DoseResult) -> dict:
