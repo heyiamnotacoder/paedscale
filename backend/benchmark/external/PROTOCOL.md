@@ -401,3 +401,127 @@ A third code review found two statements in Amendment 17 that were too strong. T
 1. **Amendment 17 §3.** Items with the same covariates were ordered by clearance value before their flags, summary statistic and unit, so one differing clearance could still misalign two such items. They are now ordered by covariates, then flags, summary statistic and unit, and the clearance value last. A differing covariate (an age or weight) can still change the pairing; the per-abstract comparison, which does not pair items, is unaffected.
 2. **Amendment 17 §2.** A run that stopped on an exception (a malformed pass record, a missing snapshot) left the earlier `extraction/final/` in place. The folder is now emptied when a run starts and again if it fails in any way. An empty log entry is now reported as having no reason rather than ignored.
 3. **Smaller fixes.** The "(SD)" grams form is matched without regard to case. The per-drug figure is skipped, rather than failing after the outputs are written, when no comparison could be made. The age figure's axis label says that groups at birth are plotted at 1 day and that methods are offset slightly.
+
+### Amendment 19 — 2026-11-28, after scoring of the primary dataset (the outputs of commit 3b5ca61 had been read); before any extension label was fetched, any extension search was run or any extension abstract was read
+
+This pre-registers an **extension set** of drugs. It changes nothing in the primary analysis: the frozen dataset (Amendment 16), HE1, HE2, the secondary and sensitivity analyses and `output/results.json` stay as committed, and they remain the validation's primary result.
+
+1. **Why.** Five of the 20 drugs had no qualifying adult abstract, so 15 drugs were scored and 11 contributed observations under 2 years, three above the 8-drug threshold of Amendment 1 §8. The scored drugs are mostly renally cleared: clindamycin is the only CYP3A4 drug, and zidovudine, the only UGT2B7 drug, dropped out. The extension tests the same question on drugs that were not part of the primary dataset.
+2. **Candidates (12).** They were chosen by the authors before any extension search, not by a systematic search; as in the label benchmark, selection bias is a stated limitation.
+   * The three label-benchmark candidates excluded there only because their labels lack machine-readable dosing text (label benchmark E1/E2), which does not bear on clearance: **cefazolin, digoxin, fentanyl**.
+   * Nine IV drugs widely studied in children, chosen to add non-renal and mixed elimination: **alfentanil** and **sufentanil** (hepatic, CYP3A4); **ganciclovir, cefotaxime, levofloxacin** and **milrinone** (mainly renal); **ceftriaxone, linezolid** and **metronidazole** (renal plus other routes).
+   * Morphine and midazolam stay excluded as maturation-curve source drugs.
+3. **Engine inputs, fixed before any extension search.**
+   * **Label.** One FDA label per drug, selected by the label benchmark's rule (`../curation/fetch_labels.py`: openFDA, an intravenous route, exactly the drug's active ingredient, a pediatric mention in Dosage and Administration preferred, then the latest effective time, the highest SPL version and the highest set id). Cefazolin, digoxin and fentanyl keep their committed snapshots in `../labels/`; the other nine are written to `extension/labels/`.
+   * **fe and enzyme** follow the label benchmark's model-input rules (`../PROTOCOL.md`, "Model inputs" and its Amendment 1 §8–9): fe is the label's fraction excreted unchanged in urine from the longest collection, a range at its midpoint, a qualitative statement 0.90 flagged `fe_qualitative`; `fm[enzyme] = 1 − fe` only when the label, or literature cited in the extension set file before any search, names CYP3A4 or UGT2B7 as the principal non-renal route; otherwise the non-renal fraction is unattributed and scaled by size only; an enzyme named without an fe gives fe = 0, flagged `fe_not_in_label`. Every value carries a verbatim label quote, checked by test.
+   * **Eligibility.** The label benchmark's E3 (elimination maps onto the engine's curves: a quantitative fe, or CYP3A4 or UGT2B7 named as principal route) and E4 (linear clearance). E4 fails when the label's clinical pharmacology or pharmacokinetics text says that the drug's pharmacokinetics or clearance are nonlinear or dose-dependent. A failing candidate is excluded, with its criterion and quote, before any extension search. E1 and E2 do not apply: this validation does not use doses.
+   * The engine is the one committed at this amendment. A maturation curve added to the engine later does not change the extension's predictions.
+4. **Search, screening, extraction and adjudication** follow this protocol as it stands (the body and Amendments 1–18) with no change of rule, seed or query form. The search term is the drug name; cefazolin is `(cefazolin[tiab] OR cephazolin[tiab])`. Both passes see Amendments 13–16 from the start, so the blinding departure of Amendment 15 §7 does not recur. Two blinded AI-assisted passes run in fresh contexts, each with only this protocol, `SCREENING_GUIDE.md` and the abstracts; κ, the value-by-value comparison and logged adjudication are as in Amendments 1 §9, 12 §9, 15 §6 and 16. The extension's search snapshot, records, adjudication log, agreement output and author lists live in a separate tree, `extension/`, so the primary record cannot change. The extension dataset is frozen and committed before any extension prediction is computed.
+5. **Analysis, fixed now.** It uses `score.py` unchanged in its statistics, with the extension's dataset and engine inputs.
+   * **XE1** (key extension endpoint): HE1 on the extension drugs alone. PaedScale against allometry, drug-weighted mean |log10 FE| under 2 years, 95% BCa cluster-bootstrap interval (10,000 replicates, seed 20261127), success when the upper bound is below zero. It is confirmatory only if at least 8 extension drugs contribute observations under 2 years; otherwise it is descriptive.
+   * **XE2:** the same for all ages, tested only if XE1 succeeds.
+   * **PE1, PE2** (pooled): the same on the primary and extension drugs together. They are descriptive, because the primary part had already been scored when this amendment was written.
+   * The secondary endpoints, per-stratum results and sensitivity analyses E1–E9 are computed for the extension and the pooled set as for the primary set, and written to `output/extension/` and `output/pooled/`.
+   * The manuscript reports the primary analysis as primary and the extension as a pre-registered secondary validation.
+
+### Amendment 20 — 2026-11-28, after the extension labels were fetched and the extension search snapshot was taken, before any extension abstract was read
+
+This records how Amendment 19 §3 was applied and the tool changes it needed. Nothing in the primary analysis changes.
+
+1. **Eligibility of the 12 candidates** (`extension/extension_set.json`, written by `curation/make_extension_set.py`; every quote is checked against its label snapshot by `tests/test_external_extension.py`).
+   * **Alfentanil** is excluded: no openFDA label has an `openfda.generic_name` of alfentanil with an intravenous route, so the selection rule returns no label.
+   * **Linezolid** is excluded under E4: its label says "A small degree of nonlinearity in clearance was observed with increasing doses of linezolid".
+   * The other **10** are included: cefazolin (fe 0.75), cefotaxime (0.28), ceftriaxone (0.50), digoxin (0.60), fentanyl (0.05, CYP3A4), ganciclovir (0.913), levofloxacin (0.87), metronidazole (0.14), milrinone (0.83) and sufentanil (0.02, CYP3A4). The non-renal fraction of cefotaxime (desacetylation), ceftriaxone (biliary), digoxin (non-CYP metabolism) and metronidazole (oxidation and glucuronidation, no single enzyme named) stays unattributed and is scaled by size only.
+2. **Three input rules the label benchmark did not need.** They were set when the labels were read, before any extension abstract was read.
+   * An fe stated only as an upper bound ("less than 10%", fentanyl) is scored at the midpoint of [0, bound], flagged `fe_upper_bound`.
+   * An fe the label gives only as a share of urinary recovery (metronidazole: unchanged drug "approximately 20% of the total" of the 60–80% of the dose recovered in urine) is the product, 0.20 × 0.70 = 0.14, flagged `fe_derived`.
+   * An fe the label gives only after oral dosing (levofloxacin, milrinone) is used, flagged `fe_after_oral`.
+   * The CYP3A4 identity for fentanyl and sufentanil comes from cited literature (Labroo et al., Drug Metab Dispos 1997;25:1072–80; Tateishi et al., Anesth Analg 1996;82:167–72), because their label sections on pharmacokinetics name the liver but not the enzyme.
+3. **Search.** The extension snapshot was taken on 2026-11-28 (`extension/search/`). It holds 197 pediatric records (103 pre-filtered) and 384 adult records (183 pre-filtered).
+4. **Tool changes** (Amendment 11 §3 froze the tools; this amendment authorizes these). `curation/trees.py` names two trees with the same layout, the primary one and `extension/`; a drug's files are read from its own tree. `screening`, `check`, `adjudicate`, `agreement`, `search` (`restore|authors|snapshot extension`) and `score` (`dataset` = primary, extension or pooled) take the tree, and the extension snapshot is never overwritten once written. For the primary tree, the rebuilt final record is identical, `dataset/agreement.json` recomputes identically, and `output/results.json` and `output/observations.csv` regenerate identically apart from provenance.
+
+### Amendment 21 — 2026-11-29, after scoring of the primary dataset and while the two extension screening passes were running; before the authors read any extension record, computed any extension agreement or made any extension prediction
+
+This answers a two-axis review (coding standards and protocol fidelity) of the commits for Amendments 19 and 20. It changes three engine inputs and fixes the extension's analysis sets. Nothing in the primary analysis changes. Its text was revised the same day after a second review of its own commit, still before any extension record was read by the authors; §2, §3, §6 and §7 carry the revisions.
+
+1. **Corrections to Amendment 20.** Its header should say that it, like Amendment 19, was written after scoring of the primary dataset. Its §2 is headed "Three input rules" but lists four bullets: three input rules and the literature source of the CYP3A4 identity. `extension/extension_set.json` was written before the extension snapshot was taken and was not edited between then and this amendment.
+2. **fe is a fraction of the dose.** The label benchmark's fe is the fraction of the dose excreted unchanged. Two Amendment 20 values were shares of urinary recovery instead, and are now multiplied by the recovered fraction of the dose, as metronidazole already was (flag `fe_derived`; the second label sentence is quoted as `quote_2` and checked by test):
+   * **milrinone** 0.83 → **0.75**: unchanged drug is 83% of urinary recovery, and "approximately 90% recovered within the first eight hours" (0.83 × 0.90). The label does not say whether that 90% is of the dose or of the urinary total; read the second way, fe stays 0.83. The reading of the dose is used, and milrinone passes E3 either way;
+   * **fentanyl** 0.05 → **0.0375**: unchanged drug is under 10% of urinary recovery, which is "approximately 75% of an intravenous dose", so fe is under 0.075 and is scored at the midpoint of [0, 0.075] (`fe_upper_bound`).
+   * **Sufentanil** keeps fe 0.02 with the new flag `fe_route_unstated`: its label says "only 2% of the dose is eliminated as unchanged drug" without naming urine.
+3. **The operative E3.** Amendment 19 §3 paraphrased the label benchmark's E3. The operative wording is that of the label benchmark's Amendment 1 §8: "the label states that the drug is eliminated predominantly unchanged in urine (quantitatively or qualitatively), or names CYP3A4 or UGT2B7 (glucuronidation) as the principal clearance route". Two readings are fixed here:
+   * "Predominantly" is read as more than half of the dose, fe above 0.5. This threshold was set after the fe values of Amendment 20 were known (they are label inputs, not outcomes), so it is a disclosed choice; ceftriaxone, at exactly 0.50 on a 33–67% range, falls on it, and a 0.5-inclusive reading would add it. The `extension_all` set below reports the result with it.
+   * The enzyme may be named by cited literature, as the label benchmark's body E3 ("may come from cited literature") and its Amendment 1 §9 already allow; the literature for fentanyl and sufentanil was cited in the inputs file before the extension search (Amendment 20 §2).
+   * **7 drugs pass** and form the extension's main analysis: cefazolin (0.75), digoxin (0.60), ganciclovir (0.913), levofloxacin (0.87) and milrinone (0.75) as predominantly renal; fentanyl and sufentanil by CYP3A4.
+   * **cefotaxime** (0.28), **ceftriaxone** (0.50, a 33–67% range) and **metronidazole** (0.14) fail. They were already being screened, so screening of all 10 continues unchanged, and these three enter only a sensitivity set.
+   * Each drug's E3 verdict and its reason are recorded in the inputs file (`e3`), which `curation/make_extension_set.py` now rewrites only when an amendment is named (`--amendment 21`); the file lists the amendments that wrote it.
+4. **Analysis sets** (`score.py [n_boot] <set>`), replacing Amendment 19 §5's two:
+   * `extension`: the 7 drugs, output `output/extension/`. XE1 and XE2 are as in Amendment 19 §5; with 7 drugs XE1 cannot reach the 8-drug threshold and is **descriptive**.
+   * `extension_all` (**XS1**, sensitivity): all 10 screened drugs, output `output/extension_all/`. Descriptive.
+   * `pooled`: the primary drugs plus the 7, output `output/pooled/`. PE1 and PE2 are descriptive as Amendment 19 §5 says; the code now enforces that (no hypothesis in `extension_all` or `pooled` can be marked confirmatory or a success), and refuses to pool a drug that is in both sets.
+5. **Engine pinned.** The engine of Amendment 19 §3 is `backend/engine/` as of commit de00825 (2026-11-27), unchanged since; the extension is scored with it.
+6. **Tool changes and checks.** The tree refactor of Amendment 20 §4 was made before Amendment 20 recorded it; this amendment adds the checks it lacked, committed tests that, for the primary dataset, the refactored tools rebuild `extraction/final/` file for file, recompute `dataset/agreement.json`, and reproduce `output/observations.csv` row for row; `output/results.json` was regenerated with 10,000 replicates and matches the committed file apart from provenance. Other tool changes: `trees.tree_of` refuses a drug in neither set instead of defaulting to the primary tree; the extension may not hold a primary drug; `search.drugs()` takes the primary drug list from `trees.primary_drugs()` (the same 20 drugs, with the curve-source list moved to `trees.py`); `score.py` takes the analysis sets of §4.
+7. **Departures, disclosed.**
+   * While testing the screening command on 2026-11-28, one extension title was shown to an author before the passes began: cefazolin, PMID 38962872 (cardiopulmonary bypass). No other extension abstract, record or value has been read by an author.
+   * While this amendment's code was being edited on 2026-11-29, the screening tool raised an error for about ten minutes (a new check in `trees.extension_drugs`, which the tool calls to route each drug); both passes paused and resumed with no record changed. The tool reads the inputs file only to route a drug to its tree and prints no engine input; the passes do not read each other's records, and the input changes in §2 do not alter what they are shown. Later edits were made in a separate working copy.
+
+### Amendment 22 — 2026-11-29, after scoring of the primary dataset; after both extension passes finished and the extension was adjudicated and frozen, before any extension prediction was made
+
+This records the extension's screening, adjudication and frozen dataset (Amendment 19 §4). Nothing in the primary analysis changes.
+
+1. **Passes.** Two blinded AI-assisted passes screened all 10 extension drugs (`extension/extraction/pass1/`, `pass2/`); both pass `check <pass> extension`. Both were interrupted several times by usage limits and resumed from their saved records; neither read the other's records. Agreement (`extension/dataset/agreement.json`): κ 0.95 over 276 abstracts both read, 3 decision and 8 value disagreements.
+2. **Adjudication** (`extension/extraction/adjudication.json`, one reason per item), applying the rules of Amendments 14 and 15 as in the primary dataset:
+   * Probenecid crossovers (cefotaxime 6275776, digoxin 1888643, adult): the usual-condition value is used (Amendment 15 §2), as pass 1 did.
+   * An abstract that names infusion as the study's own route is intravenous, not `route_unstated` (cefotaxime 28980166, fentanyl 9134513, sufentanil 2950809), as in the primary adjudication.
+   * Milrinone 16690639 is included: its model states no covariate, so its population mean clearance is the cohort's own, at an age fixed by the stated schedule (3 to 24 h, Amendment 15 §3). The other milrinone, digoxin and cefotaxime typical values that both passes excluded came from covariate models with only an enrolment range.
+   * Fentanyl 34877660: only the reference-genotype typical value is kept; a genotype subgroup is not an age group.
+   * The others settle flags or a second age group (cefotaxime 2921690, ceftriaxone 6088747 and 6280597, metronidazole 23587979).
+3. **Frozen dataset** (`extension/extraction/final/`, `extension/dataset/authors.json`). Under the protocol body a drug without a qualifying adult abstract is not scored. Four of the seven main-set drugs have none (cefazolin, ganciclovir, levofloxacin, sufentanil), and digoxin has no included pediatric study, so:
+   * the main extension set (`extension`) scores **2 drugs**: fentanyl (3 observations, all under 2 years) and milrinone (1, under 2 years);
+   * the E3 sensitivity set (`extension_all`) adds cefotaxime (6), ceftriaxone (3) and metronidazole (1): **5 drugs**, 14 observations, 13 under 2 years;
+   * the pooled set is the primary dataset (12 drugs contribute observations, 11 under 2 years) plus fentanyl and milrinone.
+   XE1, XE2, XS1, PE1 and PE2 are all descriptive (Amendment 21 §4). With two drugs the main extension result is a case series, not a test.
+4. **Departures, disclosed.**
+   * Amendment 21 was revised in place on 2026-11-29, before any extension record was read by the authors; its first paragraph says which sections changed, and the git history (commits d45bec1 and 3a24223) holds both versions.
+   * Commit 3a24223 committed by mistake a symbolic link at `external/abstracts` that pointed to the gitignored folder of abstract texts; it held a path and no text. Commit 71c4978 removed it, and `.gitignore` now ignores the abstracts paths as files too. Checking out 3a24223 deleted the local primary abstracts, which were re-fetched with `search restore` and matched their committed hashes.
+   * The adjudicator (an author, AI-assisted) read the two passes' records and the abstracts of the disputed items, and the two other milrinone abstracts named in §2, and no extension prediction.
+
+### Amendment 23 — 2026-11-29, after scoring of the extension (the outputs of this amendment's commit had been read)
+
+This records the extension results (`output/extension/`, `output/extension_all/`, `output/pooled/`, 10,000 BCa replicates, seed 20261127). All are descriptive (Amendment 21 §4); the primary result (`output/results.json`) is unchanged. The ratio is PaedScale's drug-weighted average absolute fold error divided by allometry's (below 1 favours PaedScale), with the 95% interval of the difference in mean |log10 FE|.
+
+| Set | Drugs (obs) under 2 y | Ratio under 2 y (95% CI) | All ages |
+|---|---|---|---|
+| Primary (HE1, HE2; confirmatory) | 11 (40) | 0.61 (0.50–0.79) | 0.73 (0.60–0.88) |
+| Extension (XE1, XE2) | 2 (4) | 0.82 (0.41–1.65) | 0.82 (0.41–1.65) |
+| Extension, all screened (XS1) | 5 (13) | 0.90 (0.55–1.27) | 0.90 (0.55–1.28) |
+| Pooled (PE1, PE2) | 13 (44) | 0.64 (0.51–0.85) | 0.74 (0.60–0.93) |
+
+1. **The extension does not replicate the primary effect, and is too small to test it.** PaedScale was closer than allometry for milrinone and further for fentanyl. In the five-drug set, weight-linear scaling had the lowest error under 2 years (AAFE 3.1, against 4.6 for PaedScale and 5.1 for allometry), as it did in the primary set.
+2. **Patterns worth reporting, read after scoring.**
+   * Fentanyl: PaedScale under-predicts neonatal clearance (fold error 0.19 and 0.29). The CYP3A4 curve, fitted to midazolam, matures more slowly than fentanyl clearance does; fentanyl is a high-extraction drug whose clearance follows hepatic blood flow.
+   * Cefotaxime: every method over-predicts neonatal clearance (PaedScale 4–8-fold), because 72% of its clearance is unattributed and scaled by size alone. This is what the operative E3 guards against, and it is why cefotaxime, ceftriaxone and metronidazole are outside the main set.
+   * Milrinone (one study, weight and GA imputed): all methods over-predict about 20-fold or more.
+3. **Pooled.** Adding the two extension drugs leaves the primary pattern unchanged (0.64 under 2 years; leave-one-drug-out range of the log difference −0.23 to −0.18). The pooled set is mostly the primary data and is not independent confirmation.
+4. **For the manuscript.** The extension is reported as a pre-registered secondary validation whose yield was low: of 10 screened drugs, 4 had no qualifying adult abstract and 1 no qualifying pediatric study, leaving 2 drugs in the main set.
+
+### Amendment 24 — 2026-11-29, after scoring of the primary dataset and of the extension
+
+This records a re-check of the frozen primary dataset against its abstracts, made after scoring at the coordinator's request. The frozen dataset and `output/results.json` are not edited.
+
+1. **What was read.** Every pediatric observation (92) and adult value (38) in `extraction/final/` was read against its abstract. No value, unit, summary statistic, age or weight was mistranscribed.
+2. **Findings** (`dataset/source_recheck.json`, one entry each):
+   * Missing flags: `fixed_allometry` on vancomycin 32947559 ("CL was allometrically scaled to 0.75"); `birth_weight` on gentamicin 12741432 and 14566440 (both under 28 days, so the weight itself stands under Amendment 14 §5).
+   * A duplicate adult publication: ceftazidime 19802998 and 7030200 report the same eight volunteers and the same 111 mL/min, so that value is counted twice in the adult median.
+   * Notes with no correction: ampicillin adult 2112643 (only a value under parenteral nutrition, reported as no different); ceftazidime adult 20065059 (a typical value at 53 kg fat-free mass, converted with the total weight); vancomycin 26079639 (weight^0.75 in the model, not stated as fixed); zidovudine 9559787 (a stated GA left null; zidovudine is not scored); four age ranges ending at 18 years.
+3. **Sensitivity analysis R1** (`recheck.py`, `output/recheck/results.json`, descriptive): the three missing flags added and ceftazidime 19802998 dropped (the next qualifying adult abstract is not screened in). HE1 stays 0.61 (0.50–0.79) and HE2 0.73 (0.60–0.88); E3 under 2 years stays 0.61, and E3 for all ages moves from 0.720 to 0.716. The primary result does not depend on these items.
+
+### Amendment 25 — 2026-11-29, after scoring of the extension (the outputs of commit 97fc575 and `output/recheck/` of commit 16c54e6 had been read)
+
+Corrections to Amendments 23 and 24 from a review of their commits. No number in any output changes.
+
+1. **Amendment 23.**
+   * Its header refers to "this amendment's commit": that is commit 97fc575.
+   * §1 says weight-linear scaling had the lowest error under 2 years "as it did in the primary set". In the primary set PaedScale was lowest (AAFE 1.83, weight-linear 1.90, allometry 3.01), so the two were close but weight-linear was not lowest; in the pooled set weight-linear was (2.19 against 2.27).
+   * The preamble's "10,000 BCa replicates" holds for every set except the two-drug extension, where the bootstrap falls back to percentile intervals (`ci_method: percentile`). With two drugs that interval only spans the two per-drug differences (milrinone −0.39, fentanyl +0.22 in log10) and is not a meaningful interval.
+2. **Amendment 24.** The re-read of the primary values was done on 2026-11-28, after primary scoring and before any extension record was read, as `dataset/source_recheck.json` is dated. The amendment, the corrections file's machine-readable form and the R1 analysis were written on 2026-11-29 after the extension was scored, and `output/recheck/results.json` was read before Amendment 24 was written.

@@ -1,0 +1,164 @@
+{
+ "drug": "metronidazole",
+ "pass": "pass2",
+ "pediatric": [
+  {
+   "pmid": "23587979",
+   "decision": "include",
+   "reason": "",
+   "flags": [
+    "route_unstated"
+   ],
+   "observations": [
+    {
+     "label": "premature infants, typical value at PMA 30 wk",
+     "preterm": true,
+     "cl": {
+      "value": 0.038,
+      "unit": "L/h/kg",
+      "summary": "typical",
+      "quote": "Population clearance (L/h/kg) was 0.038 \u00d7 (postmenstrual age/30)"
+     },
+     "pna_days": null,
+     "pna_range_days": null,
+     "ga_weeks": 25,
+     "ga_range_weeks": [
+      23,
+      31
+     ],
+     "pma_weeks": 30,
+     "pma_range_weeks": null,
+     "age_quote": "median (range) gestational age at birth 25 (23-31) weeks, postnatal age 27 (1-82) days, postmenstrual age 31 (24-39) weeks",
+     "weight_kg": null,
+     "weight_quote": null,
+     "bsa_m2": null,
+     "bsa_quote": null,
+     "height_cm": null,
+     "height_quote": null,
+     "flags": []
+    }
+   ]
+  },
+  {
+   "pmid": "12662125",
+   "decision": "exclude",
+   "reason": "P2: review of lopinavir/ritonavir, no metronidazole data",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "1732076",
+   "decision": "exclude",
+   "reason": "P1: oral dosing (malnourished children)",
+   "flags": [],
+   "observations": []
+  }
+ ],
+ "adult": [
+  {
+   "pmid": "6870221",
+   "decision": "exclude",
+   "reason": "range only: range of means across administration routes, no IV-only value",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "31828337",
+   "decision": "exclude",
+   "reason": "adult criteria: aztreonam/avibactam study, no metronidazole clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "8891123",
+   "decision": "exclude",
+   "reason": "adult criteria: surgical patients without stated age",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "4451343",
+   "decision": "exclude",
+   "reason": "not total IV CL: renal clearance only, route not stated",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "8513649",
+   "decision": "exclude",
+   "reason": "adult criteria: alprazolam review, no metronidazole clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "3731917",
+   "decision": "include",
+   "reason": "",
+   "flags": [
+    "adult_age_unstated",
+    "adult_weight_missing"
+   ],
+   "values": [
+    {
+     "cl": {
+      "value": 3.1,
+      "unit": "L/h",
+      "summary": "mean",
+      "quote": "the coefficient of the steady-state distribution volume averaged 0.404 liter/kg of the terminal phase distribution volume 0.542 liter/kg, and the total body clearance 3.1 liter/h"
+     },
+     "weight_kg": null,
+     "weight_quote": null,
+     "age_years": null,
+     "age_quote": null,
+     "flags": []
+    }
+   ]
+  },
+  {
+   "pmid": "12662125",
+   "decision": "exclude",
+   "reason": "adult criteria: lopinavir/ritonavir review",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "15561831",
+   "decision": "exclude",
+   "reason": "adult criteria: unit (total clearance only per 1.73 m2)",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "7249785",
+   "decision": "exclude",
+   "reason": "adult criteria: oral dosing",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "3563404",
+   "decision": "include",
+   "reason": "",
+   "flags": [
+    "adult_age_unstated",
+    "adult_weight_missing",
+    "route_unstated"
+   ],
+   "values": [
+    {
+     "cl": {
+      "value": 83,
+      "unit": "mL/min",
+      "summary": "mean",
+      "quote": "the systemic clearance of metronidazole was reduced (29 +/- 10 versus 83 +/- 14 ml/min, mean +/- SD; p less than 0.001)"
+     },
+     "weight_kg": null,
+     "weight_quote": null,
+     "age_years": null,
+     "age_quote": null,
+     "flags": []
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,905 @@
+{
+ "adult_reference": {
+  "cefazolin": {
+   "first_l_h": null,
+   "median_l_h": null,
+   "n_abstracts": 0,
+   "per_abstract_l_h": []
+  },
+  "digoxin": {
+   "first_l_h": 15.299999999999999,
+   "median_l_h": 14.1,
+   "n_abstracts": 5,
+   "per_abstract_l_h": [
+    15.299999999999999,
+    14.1,
+    11.58,
+    15.12,
+    11.928
+   ]
+  },
+  "fentanyl": {
+   "first_l_h": 80.42999999999999,
+   "median_l_h": 64.26,
+   "n_abstracts": 3,
+   "per_abstract_l_h": [
+    80.42999999999999,
+    35.04,
+    64.26
+   ]
+  },
+  "ganciclovir": {
+   "first_l_h": null,
+   "median_l_h": null,
+   "n_abstracts": 0,
+   "per_abstract_l_h": []
+  },
+  "levofloxacin": {
+   "first_l_h": null,
+   "median_l_h": null,
+   "n_abstracts": 0,
+   "per_abstract_l_h": []
+  },
+  "milrinone": {
+   "first_l_h": 25.9,
+   "median_l_h": 25.9,
+   "n_abstracts": 1,
+   "per_abstract_l_h": [
+    25.9
+   ]
+  },
+  "sufentanil": {
+   "first_l_h": null,
+   "median_l_h": null,
+   "n_abstracts": 0,
+   "per_abstract_l_h": []
+  }
+ },
+ "by_method": {
+  "all": {
+   "allometry": {
+    "aafe": 9.110992802374042,
+    "aafe_ci95": [
+     1.7238668452323511,
+     48.15348127060421
+    ],
+    "afe": 9.110992802374042,
+    "afe_ci95": [
+     1.7238668452323511,
+     48.15348127060421
+    ],
+    "n_drugs": 2,
+    "n_pairs": 4,
+    "within_1_5": 0.16666666666666666,
+    "within_1_5_ci95": [
+     0.0,
+     0.3333333333333333
+    ],
+    "within_2": 0.5,
+    "within_2_ci95": [
+     0.0,
+     1.0
+    ]
+   },
+   "bsa": {
+    "aafe": 11.642534076335966,
+    "aafe_ci95": [
+     2.105799679698865,
+     64.36918051864652
+    ],
+    "afe": 11.642534076335966,
+    "afe_ci95": [
+     2.105799679698865,
+     64.36918051864652
+    ],
+    "n_drugs": 2,
+    "n_pairs": 4,
+    "within_1_5": 0.0,
+    "within_1_5_ci95": [
+     0.0,
+     0.0
+    ],
+    "within_2": 0.16666666666666666,
+    "within_2_ci95": [
+     0.0,
+     0.3333333333333333
+    ]
+   },
+   "paedscale": {
+    "aafe": 7.453018480121258,
+    "aafe_ci95": [
+     2.845662065631366,
+     19.520056557630884
+    ],
+    "afe": 2.6190806596944465,
+    "afe_ci95": [
+     0.3514120710528326,
+     19.520056557630884
+    ],
+    "n_drugs": 2,
+    "n_pairs": 4,
+    "within_1_5": 0.16666666666666666,
+    "within_1_5_ci95": [
+     0.0,
+     0.3333333333333333
+    ],
+    "within_2": 0.16666666666666666,
+    "within_2_ci95": [
+     0.0,
+     0.3333333333333333
+    ]
+   },
+   "weight_linear": {
+    "aafe": 4.87870954093382,
+    "aafe_ci95": [
+     1.2289010404669252,
+     19.368367346938783
+    ],
+    "afe": 3.9699775492745437,
+    "afe_ci95": [
+     0.8137351723781164,
+     19.368367346938783
+    ],
+    "n_drugs": 2,
+    "n_pairs": 4,
+    "within_1_5": 0.5,
+    "within_1_5_ci95": [
+     0.0,
+     1.0
+    ],
+    "within_2": 0.5,
+    "within_2_ci95": [
+     0.0,
+     1.0
+    ]
+   }
+  },
+  "under2": {
+   "allometry": {
+    "aafe": 9.110992802374042,
+    "aafe_ci95": [
+     1.7238668452323511,
+     48.15348127060421
+    ],
+    "afe": 9.110992802374042,
+    "afe_ci95": [
+     1.7238668452323511,
+     48.15348127060421
+    ],
+    "n_drugs": 2,
+    "n_pairs": 4,
+    "within_1_5": 0.16666666666666666,
+    "within_1_5_ci95": [
+     0.0,
+     0.3333333333333333
+    ],
+    "within_2": 0.5,
+    "within_2_ci95": [
+     0.0,
+     1.0
+    ]
+   },
+   "bsa": {
+    "aafe": 11.642534076335966,
+    "aafe_ci95": [
+     2.105799679698865,
+     64.36918051864652
+    ],
+    "afe": 11.642534076335966,
+    "afe_ci95": [
+     2.105799679698865,
+     64.36918051864652
+    ],
+    "n_drugs": 2,
+    "n_pairs": 4,
+    "within_1_5": 0.0,
+    "within_1_5_ci95": [
+     0.0,
+     0.0
+    ],
+    "within_2": 0.16666666666666666,
+    "within_2_ci95": [
+     0.0,
+     0.3333333333333333
+    ]
+   },
+   "paedscale": {
+    "aafe": 7.453018480121258,
+    "aafe_ci95": [
+     2.845662065631366,
+     19.520056557630884
+    ],
+    "afe": 2.6190806596944465,
+    "afe_ci95": [
+     0.3514120710528326,
+     19.520056557630884
+    ],
+    "n_drugs": 2,
+    "n_pairs": 4,
+    "within_1_5": 0.16666666666666666,
+    "within_1_5_ci95": [
+     0.0,
+     0.3333333333333333
+    ],
+    "within_2": 0.16666666666666666,
+    "within_2_ci95": [
+     0.0,
+     0.3333333333333333
+    ]
+   },
+   "weight_linear": {
+    "aafe": 4.87870954093382,
+    "aafe_ci95": [
+     1.2289010404669252,
+     19.368367346938783
+    ],
+    "afe": 3.9699775492745437,
+    "afe_ci95": [
+     0.8137351723781164,
+     19.368367346938783
+    ],
+    "n_drugs": 2,
+    "n_pairs": 4,
+    "within_1_5": 0.5,
+    "within_1_5_ci95": [
+     0.0,
+     1.0
+    ],
+    "within_2": 0.5,
+    "within_2_ci95": [
+     0.0,
+     1.0
+    ]
+   }
+  }
+ },
+ "by_stratum": {
+  "infant_toddler": {
+   "by_method": {
+    "allometry": {
+     "aafe": 1.3790983168910824,
+     "afe": 1.3790983168910824,
+     "n_drugs": 1,
+     "n_pairs": 1,
+     "within_1_5": 1.0,
+     "within_2": 1.0
+    },
+    "bsa": {
+     "aafe": 1.5573493165497594,
+     "afe": 1.5573493165497594,
+     "n_drugs": 1,
+     "n_pairs": 1,
+     "within_1_5": 0.0,
+     "within_2": 1.0
+    },
+    "paedscale": {
+     "aafe": 1.282893910885432,
+     "afe": 0.7794876813389945,
+     "n_drugs": 1,
+     "n_pairs": 1,
+     "within_1_5": 1.0,
+     "within_2": 1.0
+    },
+    "weight_linear": {
+     "aafe": 1.259089494383612,
+     "afe": 0.7942247191011237,
+     "n_drugs": 1,
+     "n_pairs": 1,
+     "within_1_5": 1.0,
+     "within_2": 1.0
+    }
+   },
+   "paedscale_vs_allometry": {
+    "n_drugs": 1,
+    "per_drug_mean_d": {
+     "fentanyl": -0.03140448463021876
+    }
+   },
+   "paedscale_vs_bsa": {
+    "n_drugs": 1,
+    "per_drug_mean_d": {
+     "fentanyl": -0.08419529280193462
+    }
+   },
+   "paedscale_vs_weight_linear": {
+    "n_drugs": 1,
+    "per_drug_mean_d": {
+     "fentanyl": 0.008134143537848193
+    }
+   }
+  },
+  "preterm_newborn": {
+   "by_method": {
+    "allometry": {
+     "aafe": 9.727467871402228,
+     "afe": 9.727467871402228,
+     "n_drugs": 2,
+     "n_pairs": 2,
+     "within_1_5": 0.0,
+     "within_2": 0.5
+    },
+    "bsa": {
+     "aafe": 12.960429068307342,
+     "afe": 12.960429068307342,
+     "n_drugs": 2,
+     "n_pairs": 2,
+     "within_1_5": 0.0,
+     "within_2": 0.0
+    },
+    "paedscale": {
+     "aafe": 10.08978694709764,
+     "afe": 1.934635157310819,
+     "n_drugs": 2,
+     "n_pairs": 2,
+     "within_1_5": 0.0,
+     "within_2": 0.0
+    },
+    "weight_linear": {
+     "aafe": 4.934328631092162,
+     "afe": 3.9252284950975787,
+     "n_drugs": 2,
+     "n_pairs": 2,
+     "within_1_5": 0.5,
+     "within_2": 0.5
+    }
+   },
+   "paedscale_vs_allometry": {
+    "n_drugs": 2,
+    "per_drug_mean_d": {
+     "fentanyl": 0.423911000073123,
+     "milrinone": -0.39214661838528087
+    }
+   },
+   "paedscale_vs_bsa": {
+    "n_drugs": 2,
+    "per_drug_mean_d": {
+     "fentanyl": 0.30072214124717134,
+     "milrinone": -0.5181969085170206
+    }
+   },
+   "paedscale_vs_weight_linear": {
+    "n_drugs": 2,
+    "per_drug_mean_d": {
+     "fentanyl": 0.617919792523827,
+     "milrinone": 0.0033880581758840567
+    }
+   }
+  },
+  "term_newborn": {
+   "by_method": {
+    "allometry": {
+     "aafe": 1.8903577521898207,
+     "afe": 1.8903577521898207,
+     "n_drugs": 1,
+     "n_pairs": 1,
+     "within_1_5": 0.0,
+     "within_2": 1.0
+    },
+    "bsa": {
+     "aafe": 2.2977583361192124,
+     "afe": 2.2977583361192124,
+     "n_drugs": 1,
+     "n_pairs": 1,
+     "within_1_5": 0.0,
+     "within_2": 0.0
+    },
+    "paedscale": {
+     "aafe": 3.4441044156281886,
+     "afe": 0.29035124355183195,
+     "n_drugs": 1,
+     "n_pairs": 1,
+     "within_1_5": 0.0,
+     "within_2": 0.0
+    },
+    "weight_linear": {
+     "aafe": 1.172549019607843,
+     "afe": 0.8528428093645486,
+     "n_drugs": 1,
+     "n_pairs": 1,
+     "within_1_5": 1.0,
+     "within_2": 1.0
+    }
+   },
+   "paedscale_vs_allometry": {
+    "n_drugs": 1,
+    "per_drug_mean_d": {
+     "fentanyl": 0.2605323069387777
+    }
+   },
+   "paedscale_vs_bsa": {
+    "n_drugs": 1,
+    "per_drug_mean_d": {
+     "fentanyl": 0.17577195920609517
+    }
+   },
+   "paedscale_vs_weight_linear": {
+    "n_drugs": 1,
+    "per_drug_mean_d": {
+     "fentanyl": 0.46794530168665394
+    }
+   }
+  }
+ },
+ "hypotheses": {
+  "HE1_under2": {
+   "aafe_ratio": 0.818024845566691,
+   "ci95": [
+    -0.39214661838528087,
+    0.21767960746056067
+   ],
+   "ci_method": "percentile",
+   "comparator": "allometry",
+   "confirmatory": false,
+   "evidence_against": false,
+   "mean_abs_log10_diff": -0.0872335054623601,
+   "n_drugs": 2,
+   "n_obs": 4,
+   "per_drug_mean_d": {
+    "fentanyl": 0.21767960746056067,
+    "milrinone": -0.39214661838528087
+   },
+   "sign_flip_p": 1.0,
+   "success": false,
+   "wilcoxon_p_drug_level": 1.0
+  },
+  "HE2_all_ages": {
+   "aafe_ratio": 0.818024845566691,
+   "ci95": [
+    -0.39214661838528087,
+    0.21767960746056067
+   ],
+   "ci_method": "percentile",
+   "comparator": "allometry",
+   "confirmatory": false,
+   "evidence_against": false,
+   "mean_abs_log10_diff": -0.0872335054623601,
+   "n_drugs": 2,
+   "n_obs": 4,
+   "per_drug_mean_d": {
+    "fentanyl": 0.21767960746056067,
+    "milrinone": -0.39214661838528087
+   },
+   "sign_flip_p": 1.0,
+   "success": false,
+   "tested": false,
+   "wilcoxon_p_drug_level": 1.0
+  }
+ },
+ "n_drugs": 2,
+ "n_obs": 4,
+ "provenance": {
+  "engine_commit": "a9b39e308808e609d3f61efb5e9ba1abceba4f73",
+  "n_boot": 10000,
+  "seed": 20261127,
+  "versions": {
+   "matplotlib": "3.11.2",
+   "numpy": "2.5.3",
+   "python": "3.13.18",
+   "scipy": "1.18.1"
+  },
+  "working_tree_dirty": true
+ },
+ "secondary": {
+  "bsa": {
+   "aafe_ratio": 0.6401543196055479,
+   "ci95": [
+    -0.5181969085170206,
+    0.13076626921711063
+   ],
+   "ci_method": "percentile",
+   "comparator": "bsa",
+   "mean_abs_log10_diff": -0.19371531964995498,
+   "n_drugs": 2,
+   "n_obs": 4,
+   "per_drug_mean_d": {
+    "fentanyl": 0.13076626921711063,
+    "milrinone": -0.5181969085170206
+   },
+   "sign_flip_p": 1.0,
+   "wilcoxon_p_drug_level": 1.0,
+   "wilcoxon_p_holm": 1.0
+  },
+  "weight_linear": {
+   "aafe_ratio": 1.527661857626125,
+   "ci95": [
+    0.0033880581758840567,
+    0.3646664125827764
+   ],
+   "ci_method": "percentile",
+   "comparator": "weight_linear",
+   "mean_abs_log10_diff": 0.18402723537933022,
+   "n_drugs": 2,
+   "n_obs": 4,
+   "per_drug_mean_d": {
+    "fentanyl": 0.3646664125827764,
+    "milrinone": 0.0033880581758840567
+   },
+   "sign_flip_p": 0.5,
+   "wilcoxon_p_drug_level": 0.5,
+   "wilcoxon_p_holm": 1.0
+  }
+ },
+ "sensitivity": {
+  "E1_exclude_imputed_weight_or_ga": {
+   "HE1_under2": {
+    "aafe_ratio": 1.6507435440860945,
+    "ci95": [
+     0.21767960746056067,
+     0.21767960746056067
+    ],
+    "ci_method": "percentile",
+    "comparator": "allometry",
+    "confirmatory": false,
+    "evidence_against": true,
+    "mean_abs_log10_diff": 0.21767960746056067,
+    "n_drugs": 1,
+    "n_obs": 3,
+    "per_drug_mean_d": {
+     "fentanyl": 0.21767960746056067
+    },
+    "sign_flip_p": 1.0,
+    "success": false,
+    "wilcoxon_p_drug_level": null
+   },
+   "HE2_all_ages": {
+    "aafe_ratio": 1.6507435440860945,
+    "ci95": [
+     0.21767960746056067,
+     0.21767960746056067
+    ],
+    "ci_method": "percentile",
+    "comparator": "allometry",
+    "confirmatory": false,
+    "evidence_against": true,
+    "mean_abs_log10_diff": 0.21767960746056067,
+    "n_drugs": 1,
+    "n_obs": 3,
+    "per_drug_mean_d": {
+     "fentanyl": 0.21767960746056067
+    },
+    "sign_flip_p": 1.0,
+    "success": false,
+    "tested": false,
+    "wilcoxon_p_drug_level": null
+   }
+  },
+  "E2_exclude_critically_ill": {
+   "HE1_under2": {
+    "aafe_ratio": 0.818024845566691,
+    "ci95": [
+     -0.39214661838528087,
+     0.21767960746056067
+    ],
+    "ci_method": "percentile",
+    "comparator": "allometry",
+    "confirmatory": false,
+    "evidence_against": false,
+    "mean_abs_log10_diff": -0.0872335054623601,
+    "n_drugs": 2,
+    "n_obs": 4,
+    "per_drug_mean_d": {
+     "fentanyl": 0.21767960746056067,
+     "milrinone": -0.39214661838528087
+    },
+    "sign_flip_p": 1.0,
+    "success": false,
+    "wilcoxon_p_drug_level": 1.0
+   },
+   "HE2_all_ages": {
+    "aafe_ratio": 0.818024845566691,
+    "ci95": [
+     -0.39214661838528087,
+     0.21767960746056067
+    ],
+    "ci_method": "percentile",
+    "comparator": "allometry",
+    "confirmatory": false,
+    "evidence_against": false,
+    "mean_abs_log10_diff": -0.0872335054623601,
+    "n_drugs": 2,
+    "n_obs": 4,
+    "per_drug_mean_d": {
+     "fentanyl": 0.21767960746056067,
+     "milrinone": -0.39214661838528087
+    },
+    "sign_flip_p": 1.0,
+    "success": false,
+    "tested": false,
+    "wilcoxon_p_drug_level": 1.0
+   }
+  },
+  "E3_exclude_standardized_or_fixed": {
+   "HE1_under2": {
+    "aafe_ratio": 0.818024845566691,
+    "ci95": [
+     -0.39214661838528087,
+     0.21767960746056067
+    ],
+    "ci_method": "percentile",
+    "comparator": "allometry",
+    "confirmatory": false,
+    "evidence_against": false,
+    "mean_abs_log10_diff": -0.0872335054623601,
+    "n_drugs": 2,
+    "n_obs": 4,
+    "per_drug_mean_d": {
+     "fentanyl": 0.21767960746056067,
+     "milrinone": -0.39214661838528087
+    },
+    "sign_flip_p": 1.0,
+    "success": false,
+    "wilcoxon_p_drug_level": 1.0
+   },
+   "HE2_all_ages": {
+    "aafe_ratio": 0.818024845566691,
+    "ci95": [
+     -0.39214661838528087,
+     0.21767960746056067
+    ],
+    "ci_method": "percentile",
+    "comparator": "allometry",
+    "confirmatory": false,
+    "evidence_against": false,
+    "mean_abs_log10_diff": -0.0872335054623601,
+    "n_drugs": 2,
+    "n_obs": 4,
+    "per_drug_mean_d": {
+     "fentanyl": 0.21767960746056067,
+     "milrinone": -0.39214661838528087
+    },
+    "sign_flip_p": 1.0,
+    "success": false,
+    "tested": false,
+    "wilcoxon_p_drug_level": 1.0
+   }
+  },
+  "E4_first_adult_abstract": {
+   "HE1_under2": {
+    "aafe_ratio": 0.6535655424109856,
+    "ci95": [
+     -0.39214661838528087,
+     0.022724912486475374
+    ],
+    "ci_method": "percentile",
+    "comparator": "allometry",
+    "confirmatory": false,
+    "evidence_against": false,
+    "mean_abs_log10_diff": -0.18471085294940276,
+    "n_drugs": 2,
+    "n_obs": 4,
+    "per_drug_mean_d": {
+     "fentanyl": 0.022724912486475374,
+     "milrinone": -0.39214661838528087
+    },
+    "sign_flip_p": 1.0,
+    "success": false,
+    "wilcoxon_p_drug_level": 1.0
+   },
+   "HE2_all_ages": {
+    "aafe_ratio": 0.6535655424109856,
+    "ci95": [
+     -0.39214661838528087,
+     0.022724912486475374
+    ],
+    "ci_method": "percentile",
+    "comparator": "allometry",
+    "confirmatory": false,
+    "evidence_against": false,
+    "mean_abs_log10_diff": -0.18471085294940276,
+    "n_drugs": 2,
+    "n_obs": 4,
+    "per_drug_mean_d": {
+     "fentanyl": 0.022724912486475374,
+     "milrinone": -0.39214661838528087
+    },
+    "sign_flip_p": 1.0,
+    "success": false,
+    "tested": false,
+    "wilcoxon_p_drug_level": 1.0
+   }
+  },
+  "E5_study_weighted": {
+   "HE1_under2": {
+    "aafe_ratio": 0.818024845566691,
+    "ci95": [
+     -0.39214661838528087,
+     0.21767960746056067
+    ],
+    "ci_method": "percentile",
+    "comparator": "allometry",
+    "confirmatory": false,
+    "evidence_against": false,
+    "mean_abs_log10_diff": -0.0872335054623601,
+    "n_drugs": 2,
+    "n_obs": 4,
+    "per_drug_mean_d": {
+     "fentanyl": 0.21767960746056067,
+     "milrinone": -0.39214661838528087
+    },
+    "sign_flip_p": 1.0,
+    "success": false,
+    "wilcoxon_p_drug_level": 1.0
+   },
+   "HE2_all_ages": {
+    "aafe_ratio": 0.818024845566691,
+    "ci95": [
+     -0.39214661838528087,
+     0.21767960746056067
+    ],
+    "ci_method": "percentile",
+    "comparator": "allometry",
+    "confirmatory": false,
+    "evidence_against": false,
+    "mean_abs_log10_diff": -0.0872335054623601,
+    "n_drugs": 2,
+    "n_obs": 4,
+    "per_drug_mean_d": {
+     "fentanyl": 0.21767960746056067,
+     "milrinone": -0.39214661838528087
+    },
+    "sign_flip_p": 1.0,
+    "success": false,
+    "tested": false,
+    "wilcoxon_p_drug_level": 1.0
+   }
+  },
+  "E6_leave_one_drug_out": {
+   "HE1_under2": {
+    "by_left_out_drug": {
+     "fentanyl": -0.39214661838528087,
+     "milrinone": 0.21767960746056067
+    },
+    "max": 0.21767960746056067,
+    "min": -0.39214661838528087
+   },
+   "HE2_all_ages": {
+    "by_left_out_drug": {
+     "fentanyl": -0.39214661838528087,
+     "milrinone": 0.21767960746056067
+    },
+    "max": 0.21767960746056067,
+    "min": -0.39214661838528087
+   }
+  },
+  "E7_exclude_curve_source_authors": {
+   "HE1_under2": {
+    "aafe_ratio": 0.818024845566691,
+    "ci95": [
+     -0.39214661838528087,
+     0.21767960746056067
+    ],
+    "ci_method": "percentile",
+    "comparator": "allometry",
+    "confirmatory": false,
+    "evidence_against": false,
+    "mean_abs_log10_diff": -0.0872335054623601,
+    "n_drugs": 2,
+    "n_obs": 4,
+    "per_drug_mean_d": {
+     "fentanyl": 0.21767960746056067,
+     "milrinone": -0.39214661838528087
+    },
+    "sign_flip_p": 1.0,
+    "success": false,
+    "wilcoxon_p_drug_level": 1.0
+   },
+   "HE2_all_ages": {
+    "aafe_ratio": 0.818024845566691,
+    "ci95": [
+     -0.39214661838528087,
+     0.21767960746056067
+    ],
+    "ci_method": "percentile",
+    "comparator": "allometry",
+    "confirmatory": false,
+    "evidence_against": false,
+    "mean_abs_log10_diff": -0.0872335054623601,
+    "n_drugs": 2,
+    "n_obs": 4,
+    "per_drug_mean_d": {
+     "fentanyl": 0.21767960746056067,
+     "milrinone": -0.39214661838528087
+    },
+    "sign_flip_p": 1.0,
+    "success": false,
+    "tested": false,
+    "wilcoxon_p_drug_level": 1.0
+   }
+  },
+  "E8_exclude_before_1995": {
+   "HE1_under2": {
+    "aafe_ratio": 0.7980926655423121,
+    "ci95": [
+     -0.39214661838528087,
+     0.1962532577214521
+    ],
+    "ci_method": "percentile",
+    "comparator": "allometry",
+    "confirmatory": false,
+    "evidence_against": false,
+    "mean_abs_log10_diff": -0.09794668033191438,
+    "n_drugs": 2,
+    "n_obs": 3,
+    "per_drug_mean_d": {
+     "fentanyl": 0.1962532577214521,
+     "milrinone": -0.39214661838528087
+    },
+    "sign_flip_p": 1.0,
+    "success": false,
+    "wilcoxon_p_drug_level": 1.0
+   },
+   "HE2_all_ages": {
+    "aafe_ratio": 0.7980926655423121,
+    "ci95": [
+     -0.39214661838528087,
+     0.1962532577214521
+    ],
+    "ci_method": "percentile",
+    "comparator": "allometry",
+    "confirmatory": false,
+    "evidence_against": false,
+    "mean_abs_log10_diff": -0.09794668033191438,
+    "n_drugs": 2,
+    "n_obs": 3,
+    "per_drug_mean_d": {
+     "fentanyl": 0.1962532577214521,
+     "milrinone": -0.39214661838528087
+    },
+    "sign_flip_p": 1.0,
+    "success": false,
+    "tested": false,
+    "wilcoxon_p_drug_level": 1.0
+   }
+  },
+  "E9_exclude_route_unstated": {
+   "HE1_under2": {
+    "aafe_ratio": 0.9441424347497698,
+    "ci95": [
+     -0.39214661838528087,
+     0.34222165350595035
+    ],
+    "ci_method": "percentile",
+    "comparator": "allometry",
+    "confirmatory": false,
+    "evidence_against": false,
+    "mean_abs_log10_diff": -0.024962482439665257,
+    "n_drugs": 2,
+    "n_obs": 3,
+    "per_drug_mean_d": {
+     "fentanyl": 0.34222165350595035,
+     "milrinone": -0.39214661838528087
+    },
+    "sign_flip_p": 1.0,
+    "success": false,
+    "wilcoxon_p_drug_level": 1.0
+   },
+   "HE2_all_ages": {
+    "aafe_ratio": 0.9441424347497698,
+    "ci95": [
+     -0.39214661838528087,
+     0.34222165350595035
+    ],
+    "ci_method": "percentile",
+    "comparator": "allometry",
+    "confirmatory": false,
+    "evidence_against": false,
+    "mean_abs_log10_diff": -0.024962482439665257,
+    "n_drugs": 2,
+    "n_obs": 3,
+    "per_drug_mean_d": {
+     "fentanyl": 0.34222165350595035,
+     "milrinone": -0.39214661838528087
+    },
+    "sign_flip_p": 1.0,
+    "success": false,
+    "tested": false,
+    "wilcoxon_p_drug_level": 1.0
+   }
+  }
+ },
+ "uncertainty_coverage": {
+  "coverage_90_drug_weighted": 0.0,
+  "n_drugs": 2,
+  "n_obs": 4
+ }
+}
