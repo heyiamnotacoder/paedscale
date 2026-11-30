@@ -238,4 +238,59 @@ def test_a_parameter_with_no_published_uncertainty_never_drives_the_interval():
     # Morse 2020 fixed the Hill at 1: no CI, so it carries none of the spread
     assert pi["parameter_share"]["dexmedetomidine.hill"] == pytest.approx(0.0, abs=1e-12)
     assert pi["dominant_parameter"]["key"] == "dexmedetomidine.tm50_weeks"
-    assert pi["dominant_parameter"]["ci95"] == [43.5, 68.8]
+    assert pi["dominant_parameter"]["ci95"] == list(PUBLISHED["dexmedetomidine"][2])
+
+
+def test_two_pathways_name_no_driver_without_a_published_ci():
+    from engine.uncertainty import dose_uncertainty_interval
+    pi = dose_uncertainty_interval(
+        drug="tramadol", weight_kg=5, cl_adult_l_h=20, vd_adult_l=50,
+        fm={"cyp2d6": 0.6, "renal_gfr": 0.4}, pma_weeks=50, adult_dose_mg_per_day=100,
+        n_draws=300,
+    )
+    for field in ("tm50_weeks", "hill"):
+        assert pi["parameter_share"][f"cyp2d6.{field}"] == pytest.approx(0.0, abs=1e-12)
+    assert pi["dominant_parameter"] is None or pi["dominant_parameter"]["pathway"] == "renal_gfr"
+
+
+def test_ui_has_a_label_for_every_curve():
+    import pathlib, re
+    html = (pathlib.Path(__file__).resolve().parents[2] / "frontend" / "index.html").read_text()
+    labels = re.search(r"const PATHWAY_LABEL = \{(.*?)\};", html).group(1)
+    for key in MATURATION:
+        assert f"{key}:" in labels, key
+
+
+def test_ui_leaves_zero_shares_out_of_the_spread_lines():
+    import pathlib
+    html = (pathlib.Path(__file__).resolve().parents[2] / "frontend" / "index.html").read_text()
+    assert "pu.variance_share||{}).filter(([,v])=>v>0)" in html
+    assert "pu.parameter_share||{}).filter(([,v])=>v>0)" in html
+
+
+def test_a_parameter_with_no_ci_gets_exactly_zero_share():
+    # Variance of identical draws is ~1e-29 by rounding; the share must be 0 by construction.
+    from engine.uncertainty import dose_uncertainty_interval
+    pi = dose_uncertainty_interval(
+        drug="tramadol", weight_kg=0.8, cl_adult_l_h=20, vd_adult_l=50,
+        fm={"cyp2d6": 0.6, "ugt2b7": 0.4}, pma_weeks=31, adult_dose_mg_per_day=100,
+        n_draws=300,
+    )
+    assert pi["parameter_share"]["cyp2d6.tm50_weeks"] == 0.0
+    assert pi["parameter_share"]["cyp2d6.hill"] == 0.0
+    assert pi["variance_share"]["cyp2d6"] == 0.0
+
+
+def test_interval_lists_each_parameter_held_at_its_point_value():
+    from engine.uncertainty import dose_uncertainty_interval
+    pi = dose_uncertainty_interval(
+        drug="dexmedetomidine", weight_kg=5, cl_adult_l_h=20, vd_adult_l=50,
+        fm={"dexmedetomidine": 1.0}, pma_weeks=50, adult_dose_mg_per_day=100, n_draws=300,
+    )
+    assert pi["parameters_without_uncertainty"] == ["dexmedetomidine.hill"]
+
+
+def test_ui_does_not_call_a_curve_complete_when_its_uncertainty_was_not_published():
+    import pathlib
+    html = (pathlib.Path(__file__).resolve().parents[2] / "frontend" / "index.html").read_text()
+    assert "pu.parameters_without_uncertainty" in html

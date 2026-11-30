@@ -20,7 +20,8 @@ Assumptions (stated, not hidden):
     TM50 it would make it wider. The direction of the error is therefore age-dependent.
   * The allometric exponent stays fixed at 0.75 (theory-based; Anderson & Holford 2008).
   * A TM50 or Hill with no uncertainty in its source is held at its point value, and the
-    result names it (pathways_without_uncertainty, method). The interval is then too narrow.
+    result names it (parameters_without_uncertainty, pathways_without_uncertainty, method)
+    and gives it a share of exactly 0. The interval is then too narrow.
   * The interval covers PARAMETER uncertainty in the maturation curves only. It is not a
     between-subject variability (prediction) interval and says nothing about errors in the
     retrieved adult PK, the pathway split (fm) or the reference dose.
@@ -138,9 +139,9 @@ def dose_uncertainty_interval(
         return None
     maturing = [p for p in (case.get("fm") or {}) if p in MATURATION]
     # Parameters whose source printed no uncertainty stay at their point value (never invented).
-    params_without_ci = {p: [f for f, ci in (("TM50", "tm50_ci95"), ("Hill", "hill_ci95"))
-                             if not MATURATION[p].get(ci)] for p in maturing}
-    without_uncertainty = [p for p in maturing if len(params_without_ci[p]) == 2]
+    params_without_ci = {p: [f for f, ci in PARAMETERS.items() if not MATURATION[p].get(ci)]
+                         for p in maturing}
+    without_uncertainty = [p for p in maturing if len(params_without_ci[p]) == len(PARAMETERS)]
     fixed_note = "; ".join(f"{p} ({', '.join(fs)})"
                            for p, fs in params_without_ci.items() if fs)
     # Draws describe the engine dose, so safety bounds must not truncate them: they are
@@ -173,6 +174,9 @@ def dose_uncertainty_interval(
     def attribute(targets: list[tuple[str, str, tuple[str, ...], int]], draws: int) -> Optional[dict]:
         raw: dict[str, float] = {}
         for key, pw, fields, target_seed in targets:
+            if not any(MATURATION[pw].get(PARAMETERS[f]) for f in fields):
+                raw[key] = 0.0  # nothing published to sample: no share by construction
+                continue
             rng = random.Random(target_seed)
             raw[key] = _var([math.log(run({pw}, rng, fields).cl_child_l_h) for _ in range(draws)])
         total = sum(raw.values())
@@ -201,6 +205,8 @@ def dose_uncertainty_interval(
                if fixed_note else "")
         ),
         "pathways_without_uncertainty": without_uncertainty,
+        "parameters_without_uncertainty": [f"{p}.{f}" for p, fs in params_without_ci.items()
+                                           for f in fs],
         "level": 0.90,
         "n_draws": n_draws,
         "n_valid": len(dose_kg),
