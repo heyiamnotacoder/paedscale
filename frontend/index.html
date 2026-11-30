@@ -1916,8 +1916,7 @@ function targetRegimenHtml(tr){
   return h;
 }
 
-const IX_STATUS = {applied: "applied", no_shared_pathway: "no effect on this drug's pathways",
-  not_assessed: "not assessed", duplicate: "listed twice"};
+const IX_STATUS = {applied: "applied"};  // every other entry carries its own reason
 function interactionsHtml(ix, blocked){
   if(!ix) return "";
   let h = `<div class="sec" id="interactions"><h3>Interactions</h3>`;
@@ -1933,14 +1932,11 @@ function interactionsHtml(ix, blocked){
   }
   h += `<ul class="tr-flags">` + (ix.comedications||[]).map(c => {
     const effects = (c.effects||[]).map(e => {
-      const st = e.status === "applied" ? `applied to ${e.pathways.join(", ")}`
-        : e.status === "not_assessed_no_curve" ? "not assessed (no maturation curve)"
-        : e.status === "not_assessed_mixed" ? "not assessed (mixed interaction)"
-        : e.status === "not_assessed_multiple_inducers" ? "not assessed (more than one inducer)"
-        : "no effect on this drug's pathways";
-      return `${esc(e.enzyme)} ${esc(e.effect)}, ${esc(e.kind)} ${e.value} (${esc(e.perpetrator_dose)}; ${esc(e.population)}; ${esc(e.citation)}): ${esc(st)}`;
+      // Labels come from the backend; anything unlabelled reads as not assessed, never as safe.
+      const st = e.status === "applied" ? `applied to ${(e.pathways||[]).join(", ")}` : (e.label || "not assessed");
+      return `${esc(e.enzyme)} ${esc(e.effect)}, ${esc(e.kind)} ${esc(String(e.value))} (${esc(e.perpetrator_dose)}; ${esc(e.population)}; ${esc(e.citation)}): ${esc(st)}`;
     }).join("<br>");
-    const head = `<b>${esc(c.name)}</b>: ${esc(c.reason || IX_STATUS[c.status] || c.status)}`;
+    const head = `<b>${esc(c.name)}</b>: ${esc(c.reason || IX_STATUS[c.status] || "not assessed")}`;
     return `<li>${head}${effects ? `<br><span style="font-size:.85rem">${effects}</span>` : ""}</li>`;
   }).join("") + `</ul>`;
   const rest = blocked ? [] : (ix.flags||[]);
@@ -2044,7 +2040,8 @@ function renderResult(data){
   // parameter uncertainty (engine dose; prescribable cases only)
   if(!blocked && !adultHi) h += paramUncertaintyHtml(r.parameter_uncertainty, dpk);
   if(!blocked && !adultHi) h += targetRegimenHtml(r.target_regimen);
-  if(!adultHi) h += interactionsHtml(r.interactions, blocked);
+  // Same rule as the backend: a blocked or grade-D recommendation gets no dose advice.
+  if(!adultHi) h += interactionsHtml(r.interactions, blocked || g === "D");
 
   // concordance
   if(r.concordance && (r.concordance.ratio!=null || r.concordance.verdict)){

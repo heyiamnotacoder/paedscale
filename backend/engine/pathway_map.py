@@ -63,12 +63,15 @@ def curve_for_drug(drug: str) -> Optional[str]:
     return None
 
 
+def _covers(key: str, enzyme: str) -> bool:
+    """True when curve `key` covers the enzyme/transporter (CYP3A5 / CYP3A count as cyp3a4)."""
+    wanted = {_norm_enzyme(e) for e in _enzyme_names(enzyme)}
+    return bool(wanted & {_norm_enzyme(x) for x in MATURATION[key].get("enzymes", [])})
+
+
 def curves_for_enzyme(enzyme: str) -> list[str]:
     """Pathway-curve keys that cover this enzyme/transporter; [] when none is published."""
-    wanted = {_norm_enzyme(e) for e in _enzyme_names(enzyme)}
-    return [k for k, c in MATURATION.items()
-            if c.get("kind") == PATHWAY
-            and wanted & {_norm_enzyme(x) for x in c.get("enzymes", [])}]
+    return [k for k, c in MATURATION.items() if c.get("kind") == PATHWAY and _covers(k, enzyme)]
 
 
 def fm_keys_for_enzyme(enzyme: str, fm_keys) -> list[str]:
@@ -77,9 +80,7 @@ def fm_keys_for_enzyme(enzyme: str, fm_keys) -> list[str]:
     Used to place a co-medication's effect on an enzyme onto the drug's own pathways; [] when
     none of them carries it (including an enzyme no curve covers).
     """
-    wanted = {_norm_enzyme(e) for e in _enzyme_names(enzyme)}
-    return [k for k in fm_keys if k in MATURATION
-            and wanted & {_norm_enzyme(x) for x in MATURATION[k].get("enzymes", [])}]
+    return [k for k in fm_keys if k in MATURATION and _covers(k, enzyme)]
 
 
 def curve_suggestions(drug: str, enzymes: Optional[list[str]]) -> dict:

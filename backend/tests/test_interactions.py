@@ -299,3 +299,17 @@ def test_each_pathway_shows_its_interaction_multiplier_only_when_one_was_applied
     assert "interaction_modifier" not in plain["pathways"][0]
     hit = result_to_dict(compute_pediatric_dose(pathway_modifiers={"cyp3a4": 0.06}, **MIDAZOLAM_ADULT))
     assert hit["pathways"][0]["interaction_modifier"] == pytest.approx(0.06)
+
+
+def test_a_combination_entry_is_split_so_no_medicine_is_dropped_silently():
+    rep = assess_interactions(["lopinavir/ritonavir", "clarithromycin and fluconazole"],
+                              **MIDAZOLAM_ADULT)
+    by = {c["name"]: c["status"] for c in rep["comedications"]}
+    assert by == {"lopinavir": "not_assessed", "ritonavir": "applied",
+                  "clarithromycin": "applied", "fluconazole": "applied"}
+    assert any("INTERACTION NOT ASSESSED: lopinavir" in f for f in rep["flags"])
+
+
+def test_a_dose_unit_slash_is_not_read_as_a_combination():
+    rep = assess_interactions(["clarithromycin 7.5 mg/kg/dose"], **MIDAZOLAM_ADULT)
+    assert [c["name"] for c in rep["comedications"]] == ["clarithromycin 7.5 mg/kg/dose"]

@@ -37,3 +37,17 @@ def test_an_unknown_comedication_is_reported_and_changes_nothing_else():
     base, hit = _pk(), _pk(comedications=["paracetamol"])
     assert hit["interactions"]["comedications"][0]["status"] == "not_assessed"
     assert {k: v for k, v in hit.items() if k != "interactions"} == base
+
+
+def test_comedications_and_a_size_descriptor_work_together():
+    tall = dict(CHILD, weight_kg=40.0, height_cm=130.0, sex="male")
+    r = TestClient(app).post("/pk", json=dict(tall, size_descriptor="ibw",
+                                               comedications=["clarithromycin"]))
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["body_size"]["descriptor"] == "ibw"
+    ibw_only = TestClient(app).post("/pk", json=dict(tall, size_descriptor="ibw")).json()
+    # The unadjusted dose is the IBW dose: size first, then the interaction on top.
+    assert body["interactions"]["unadjusted_dose_mg_per_day"] == pytest.approx(
+        ibw_only["recommended_dose_mg_per_day"], abs=0.01)
+    assert body["recommended_dose_mg_per_day"] < ibw_only["recommended_dose_mg_per_day"]

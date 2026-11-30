@@ -174,6 +174,15 @@ INDUCTION_TIME_COURSE_FLAG = (
 )
 
 
+# What each effect status means, for display (the UI shows `label`, "not assessed" if absent).
+EFFECT_LABELS = {
+    "applied": "applied",
+    "no_shared_pathway": "no effect on this drug's attributed pathways",
+    "not_assessed_no_curve": "not assessed (no maturation curve)",
+    "not_assessed_mixed": "not assessed (mixed interaction)",
+    "not_assessed_multiple_inducers": "not assessed (more than one inducer)",
+}
+
 _NOT_SAFE = "Silence is not evidence of safety: check this combination separately."
 
 
@@ -199,7 +208,8 @@ def _place_effects(name: str, key: Optional[str], drug: str, fm: dict, seen: set
             status = "not_assessed_no_curve"
         else:
             status = "no_shared_pathway"
-        effects.append(dict(e, perpetrator=key, pathways=keys, status=status))
+        effects.append(dict(e, perpetrator=key, pathways=keys, status=status,
+                            label=EFFECT_LABELS[status]))
     return {"name": name, "matched": key, "effects": effects}
 
 
@@ -223,7 +233,7 @@ def _refuse_conflicts(entries: list[dict]) -> list[str]:
         mixed = len(inducers) < len(effects)
         status = "not_assessed_mixed" if mixed else "not_assessed_multiple_inducers"
         for e in effects:
-            e["status"] = status
+            e["status"], e["label"] = status, EFFECT_LABELS[status]
         names = ", ".join(sorted({e["perpetrator"] for e in effects}))
         if mixed:
             alerts.append(f"MIXED INTERACTION on {k} ({names}): an inhibitor and an inducer act "
@@ -284,6 +294,16 @@ def _flags(entries: list[dict], fm: dict) -> list[str]:
     return flags
 
 
+# A dose unit such as "mg/kg", "mg/day" or "mg/kg/dose" is not a combination: a slash followed
+# by a unit is kept.
+_UNIT_SLASH = re.compile(r"/(?=\s*(kg|m2|day|d|h|hr|dose|ml)\b)", re.I)
+
+
+def _split_entry(entry: str) -> list[str]:
+    protected = _UNIT_SLASH.sub("\0", entry)
+    return [p.replace("\0", "/") for p in re.split(r"[/+&,;]| and ", protected, flags=re.I)]
+
+
 def assess_interactions(comedications: Optional[list[str]], **case) -> Optional[dict]:
     """Resolve co-medications into per-pathway multipliers and an auditable report.
 
@@ -293,7 +313,9 @@ def assess_interactions(comedications: Optional[list[str]], **case) -> Optional[
     """
     if "pathway_modifiers" in case:
         raise TypeError("assess_interactions computes the pathway modifiers itself")
-    names = [str(n).strip() for n in (comedications or []) if str(n).strip()]
+    # A combination typed as one entry ("lopinavir/ritonavir", "A and B") is split, so that
+    # each medicine is assessed or listed as not assessed, never dropped.
+    names = [p.strip() for n in (comedications or []) for p in _split_entry(str(n)) if p.strip()]
     if not names:
         return None
     fm = case.get("fm") or {}
