@@ -227,3 +227,96 @@ def test_every_curve_has_a_short_citation_drawn_from_its_source():
         assert f" {year};" in curve["source"], key
         for name in names:
             assert name == "&" or name in curve["source"], (key, name)
+
+
+def test_a_parameter_with_no_published_uncertainty_never_drives_the_interval():
+    from engine.uncertainty import dose_uncertainty_interval
+    pi = dose_uncertainty_interval(
+        drug="dexmedetomidine", weight_kg=5, cl_adult_l_h=20, vd_adult_l=50,
+        fm={"dexmedetomidine": 1.0}, pma_weeks=50, adult_dose_mg_per_day=100, n_draws=300,
+    )
+    # Morse 2020 fixed the Hill at 1: no CI, so it carries none of the spread
+    assert pi["parameter_share"]["dexmedetomidine.hill"] == pytest.approx(0.0, abs=1e-12)
+    assert pi["dominant_parameter"]["key"] == "dexmedetomidine.tm50_weeks"
+    # the pathway target mixes a sampled TM50 with a held Hill: it must still be sampled
+    assert pi["variance_share"]["dexmedetomidine"] == pytest.approx(1.0)
+    assert pi["dominant_parameter"]["ci95"] == list(PUBLISHED["dexmedetomidine"][2])
+
+
+def test_two_pathways_name_no_driver_without_a_published_ci():
+    from engine.uncertainty import dose_uncertainty_interval
+    pi = dose_uncertainty_interval(
+        drug="tramadol", weight_kg=5, cl_adult_l_h=20, vd_adult_l=50,
+        fm={"cyp2d6": 0.6, "renal_gfr": 0.4}, pma_weeks=50, adult_dose_mg_per_day=100,
+        n_draws=300,
+    )
+    for field in ("tm50_weeks", "hill"):
+        assert pi["parameter_share"][f"cyp2d6.{field}"] == pytest.approx(0.0, abs=1e-12)
+    assert pi["dominant_parameter"]["key"] == "renal_gfr.tm50_weeks"
+
+
+@pytest.fixture
+def ui_html():
+    import pathlib
+    return (pathlib.Path(__file__).resolve().parents[2] / "frontend" / "index.html").read_text()
+
+
+def test_ui_has_a_label_for_every_curve(ui_html):
+    import re
+    labels = re.search(r"const PATHWAY_LABEL = \{(.*?)\};", ui_html).group(1)
+    for key in MATURATION:
+        assert f"{key}:" in labels, key
+
+
+def test_ui_leaves_zero_shares_out_of_the_spread_lines(ui_html):
+    assert "pu.variance_share||{}).filter(([,v])=>v>0)" in ui_html
+    assert "pu.parameter_share||{}).filter(([,v])=>v>0)" in ui_html
+
+
+def test_a_parameter_with_no_ci_gets_exactly_zero_share():
+    # Variance of identical draws is ~1e-29 by rounding; the share must be 0 by construction.
+    from engine.uncertainty import dose_uncertainty_interval
+    pi = dose_uncertainty_interval(
+        drug="tramadol", weight_kg=0.8, cl_adult_l_h=20, vd_adult_l=50,
+        fm={"cyp2d6": 0.6, "ugt2b7": 0.4}, pma_weeks=31, adult_dose_mg_per_day=100,
+        n_draws=300,
+    )
+    assert pi["parameter_share"]["cyp2d6.tm50_weeks"] == 0.0
+    assert pi["parameter_share"]["cyp2d6.hill"] == 0.0
+    assert pi["variance_share"]["cyp2d6"] == 0.0
+
+
+def test_interval_lists_each_parameter_held_at_its_point_value():
+    from engine.uncertainty import dose_uncertainty_interval
+    pi = dose_uncertainty_interval(
+        drug="dexmedetomidine", weight_kg=5, cl_adult_l_h=20, vd_adult_l=50,
+        fm={"dexmedetomidine": 1.0}, pma_weeks=50, adult_dose_mg_per_day=100, n_draws=300,
+    )
+    assert pi["parameters_without_uncertainty"] == ["dexmedetomidine.hill"]
+
+
+def test_ui_does_not_call_a_curve_complete_when_its_uncertainty_was_not_published(ui_html):
+    # Render the panel in node for a flat interval that is flat only because cyp2d6 is held.
+    import json, shutil, subprocess, re
+    from engine.uncertainty import dose_uncertainty_interval
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node not installed")
+    pu = dose_uncertainty_interval(
+        drug="tramadol", weight_kg=5, cl_adult_l_h=20, vd_adult_l=50,
+        fm={"cyp2d6": 1.0}, pma_weeks=50, adult_dose_mg_per_day=100, n_draws=200,
+    )
+    js = "\n".join(re.findall(r"<script>(.*?)</script>", ui_html, re.S))
+    start = js.index("function fmtDose")
+    body = js.index("{", js.index("function paramUncertaintyHtml"))
+    depth = 0
+    for end in range(body, len(js)):
+        depth += {"{": 1, "}": -1}.get(js[end], 0)
+        if depth == 0:
+            break
+    script = ("function esc(x){return String(x)}\n" + js[start:end + 1]
+              + f"\nprocess.stdout.write(paramUncertaintyHtml({json.dumps(pu)}, null));")
+    text = subprocess.run([node, "-e", script], capture_output=True, text=True, check=True).stdout
+    assert "essentially complete" not in text
+    assert "true spread may be wider" in text  # the flat sentence itself, not only the notes
+    assert "TM50 of CYP2D6 maturation" in text and "wider than shown" in text

@@ -1810,7 +1810,7 @@ function paramName(key){
   return `${(PARAM_INFO[field]||{label:field}).label} of ${PATHWAY_LABEL[pw]||pw}`;
 }
 function parameterDriverHtml(pu){
-  const d = pu.dominant_parameter, shares = Object.entries(pu.parameter_share||{}).sort((a,b)=>b[1]-a[1]);
+  const d = pu.dominant_parameter, shares = Object.entries(pu.parameter_share||{}).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
   if(d && d.share!=null){
     const info = PARAM_INFO[d.parameter]||{label:d.parameter, unit:""};
     const ci = Array.isArray(d.ci95) && d.ci95.length===2 ? `, 95% CI ${fmtDose(d.ci95[0])}–${fmtDose(d.ci95[1])}` : "";
@@ -1837,8 +1837,11 @@ function paramUncertaintyHtml(pu, finalDpk){
   if(pu.share_above_toxic) warns.push(`⚠ ${fmtShare(pu.share_above_toxic)} of plausible engine doses exceed the toxic threshold (${fmtDose(toxic)} mg/kg/day).`);
   if(pu.share_below_effective) warns.push(`⚠ ${fmtShare(pu.share_below_effective)} of plausible engine doses fall below the effective threshold (${fmtDose(eff)} mg/kg/day).`);
   const flat = q.p05 > 0 && q.p95 / q.p05 < PU_FLAT_FOLD;
+  const held = pu.parameters_without_uncertainty || [];
   h += flat
-    ? `<div class="md" style="font-size:.92rem">Engine dose, 90% parameter-uncertainty interval: <b>about ${fmtDose(q.p50)} mg/kg/day</b>. The maturation curves are essentially complete at this age, so the published parameter uncertainty barely moves the dose.</div>`
+    ? `<div class="md" style="font-size:.92rem">Engine dose, 90% parameter-uncertainty interval: <b>about ${fmtDose(q.p50)} mg/kg/day</b>. `
+      + (held.length ? `The published parameter uncertainty barely moves the dose here, but some parameters have no published uncertainty (see below), so the true spread may be wider.`
+                     : `The maturation curves are essentially complete at this age, so the published parameter uncertainty barely moves the dose.`) + `</div>`
     : `<div class="md" style="font-size:.92rem">Engine dose, 90% parameter-uncertainty interval: <b>${fmtDose(q.p05)}–${fmtDose(q.p95)} mg/kg/day</b> (median ${fmtDose(q.p50)}).</div>`;
   const cl = pu.cl_child_l_h, hl = pu.half_life_h;
   if(cl && hl) h += `<div class="md" style="font-size:.86rem;color:var(--ink-2)">Clearance ${fmtDose(cl.p05)}–${fmtDose(cl.p95)} L/h · half-life ${fmtDose(hl.p05)}–${fmtDose(hl.p95)} h</div>`;
@@ -1865,12 +1868,13 @@ function paramUncertaintyHtml(pu, finalDpk){
   }
   if(warns.length) h += `<div class="pu-warn" role="alert">${warns.join("<br>")}</div>`;
   if(!flat) h += parameterDriverHtml(pu);
-  const shares = Object.entries(pu.variance_share||{}).sort((a,b)=>b[1]-a[1]);
+  const shares = Object.entries(pu.variance_share||{}).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
   const notes = [];
   if(pu.fold_width_90!=null && !flat) notes.push(`The interval spans ${pu.fold_width_90.toFixed(2)}-fold.`);
   if(shares.length > 1) notes.push(`Spread comes from ` + shares.map(([k,v])=>`${esc(PATHWAY_LABEL[k]||k)} (${Math.round(v*100)}%)`).join(", ") + `.`);
   const eng = pu.engine_dose_mg_per_kg_per_day;
   if(finalDpk!=null && eng>0 && Math.abs(finalDpk/eng - 1) > PU_ANCHOR_TOL) notes.push(`The recommended dose differs from the engine estimate (${fmtDose(eng)} mg/kg/day), for example because it is guideline-anchored.`);
+  if(held.length) notes.push(`Held at the published value because the source gives no uncertainty: ` + held.map(k=>esc(paramName(k))).join(", ") + `. The true interval is wider than shown.`);
   notes.push(`This covers uncertainty in the published maturation-curve parameters only. It is not the range of doses that suit different children.`);
   h += `<div class="hint" style="margin-top:8px">${notes.join(" ")}</div></div>`;
   return h;
