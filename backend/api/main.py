@@ -31,6 +31,7 @@ from engine.uncertainty import INTERACTIVE_DRAWS, dose_uncertainty_interval  # n
 from engine.pk_engine import compute_pediatric_dose, result_to_dict  # noqa: E402
 from engine.ages import age_refusal, resolve_case_ages  # noqa: E402
 from engine.renal import renal_assessment_for_case  # noqa: E402
+from engine.body_size import body_size_to_dict, size_refusal_for_case  # noqa: E402
 
 # Chat follow-ups are a single cheap call; default to the orchestrator model so it always works,
 # override with CHAT_MODEL (e.g. claude-sonnet-5) to make them cheaper/faster.
@@ -63,6 +64,13 @@ def _oracle_pk() -> dict:
         return json.load(f)["drugs"]
 
 
+def _enforce_size_descriptor(case: "Case") -> None:
+    """A chosen dosing weight that cannot be computed (no height, under 2 y...) is a 400."""
+    err = size_refusal_for_case(case.model_dump())
+    if err:
+        raise HTTPException(400, err)
+
+
 def _enforce_hi_gate(case: "Case") -> None:
     """Same incomplete-HI rejection as the form. Age does not switch facades."""
     err = hi_gate_error(case.model_dump())
@@ -84,7 +92,11 @@ class Case(BaseModel):
     renal_impairment: bool = False
     hepatic_impairment: bool = False
     serum_creatinine_mg_dl: float | None = None  # Schwartz eGFR vs age-expected GFR (renal OF)
-    height_cm: float | None = None               # required alongside creatinine for Schwartz
+    height_cm: float | None = None               # Schwartz eGFR; ideal/lean/adjusted weight
+    sex: Literal["female", "male"] | None = None  # ideal/adjusted weight (CDC BMI-for-age)
+    # Weight the dose is built on (engine/body_size.py). None = not chosen: total body weight,
+    # and the response is exactly as before. "tbw" | "ibw" | "lbw" | "adjbw".
+    size_descriptor: Literal["tbw", "ibw", "lbw", "adjbw"] | None = None
     child_pugh: str | None = None                # "A" | "B" | "C" — noted only (drug-specific)
     # Child-Pugh calculate-from-labs mode (optional; server computes class when all three labs set)
     bilirubin_mg_dl: float | None = None
@@ -159,6 +171,7 @@ def _requires_anthropic(case: Case) -> bool:
 def calculate(case: Case):
     """Full agentic pipeline — needs ANTHROPIC_API_KEY except Adult HI lookup."""
     _enforce_hi_gate(case)
+    _enforce_size_descriptor(case)
     if _requires_anthropic(case) and not os.environ.get("ANTHROPIC_API_KEY"):
         raise HTTPException(400, "ANTHROPIC_API_KEY not set. Add it to backend/.env")
     result = run_case(case.model_dump())
@@ -176,6 +189,7 @@ def calculate_stream(case: Case):
     The frontend reads this to drive the live loading screen.
     """
     _enforce_hi_gate(case)
+    _enforce_size_descriptor(case)
     if _requires_anthropic(case) and not os.environ.get("ANTHROPIC_API_KEY"):
         raise HTTPException(400, "ANTHROPIC_API_KEY not set. Add it to backend/.env")
 
@@ -279,6 +293,7 @@ def pk(case: Case):
     """DEV/EVAL ONLY — deterministic engine on the reviewed PK oracle, no API key required.
     This is a bench check for the math; the PRODUCT path is /calculate (live retrieval)."""
     _enforce_hi_gate(case)
+    _enforce_size_descriptor(case)
     oracle = _oracle_pk()
     seed = oracle.get(case.drug.strip().lower())
     if not seed:
@@ -306,7 +321,13 @@ def pk(case: Case):
         toxic_dose_mg_per_kg_per_day=seed.get("toxic_dose_mg_per_kg_per_day"),
         effective_dose_mg_per_kg_per_day=seed.get("effective_dose_mg_per_kg_per_day"),
     )
-    out = result_to_dict(compute_pediatric_dose(**kwargs))
+    if case.size_descriptor is not None:
+        kwargs.update(size_descriptor=case.size_descriptor, height_cm=case.height_cm,
+                      sex=case.sex)
+    result = compute_pediatric_dose(**kwargs)
+    out = result_to_dict(result)
+    if case.size_descriptor is not None:
+        out["body_size"] = body_size_to_dict(result.body_size)
     out["renal_assessment"] = asdict(renal) if renal else None
     if not out.get("blocked"):
         # Same seeded 90% parameter-uncertainty interval the agent attaches. Optional context:

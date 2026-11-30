@@ -109,17 +109,107 @@ def normalise_descriptor(descriptor: Optional[str]) -> str:
     return d
 
 
+def size_age_years(age_years: Optional[float],
+                   postnatal_age_weeks: Optional[float] = None) -> Optional[float]:
+    """Postnatal age in years for the body-size step; None when it is unknown.
+
+    An infant entered only by postnatal weeks still counts as under 2 years. Postmenstrual age
+    alone does not give a postnatal age, so it leaves the age unknown (and the descriptor
+    refused), never guessed.
+    """
+    if age_years is not None:
+        return float(age_years)
+    if postnatal_age_weeks is not None:
+        return float(postnatal_age_weeks) * 7.0 / 365.25
+    return None
+
+
+@lru_cache(maxsize=1)
+def _lms_rows() -> dict[tuple[str, float], tuple[float, float, float]]:
+    with open(_TABLE, newline="") as f:
+        # The CDC file repeats its header line before the girls' rows; skip it.
+        return {(r["Sex"], float(r["Agemos"])): (float(r["L"]), float(r["M"]), float(r["S"]))
+                for r in csv.DictReader(f) if r["Sex"] in _SEX_CODE.values()}
+
+
+def _lms(sex: str, age_years: float) -> tuple[float, float, float]:
+    """CDC L, M, S for a child of this sex and age (row = completed months + 0.5)."""
+    months = math.floor(age_years * 12.0 + 1e-9)
+    return _lms_rows()[(_SEX_CODE[sex], months + 0.5)]
+
+
+def _check_inputs(d: str, weight_kg: float, height_cm: Optional[float], sex: Optional[str],
+                  age: Optional[float]) -> tuple[float, Optional[str]]:
+    """Validate what descriptor `d` needs; returns (height in m, normalised sex)."""
+    name = LABELS[d]
+    if age is None:
+        raise ValueError(f"{name} needs the child's postnatal age; it is not guessed.")
+    if age < MIN_AGE_YEARS:
+        raise ValueError(
+            f"{name} is not offered under 2 years: the obesity scalars and the CDC BMI-for-age "
+            "table are for children aged 2 years and over. Dose on total body weight.")
+    if age >= MAX_AGE_YEARS:
+        raise ValueError(f"{name} is not offered from 20 years: the CDC BMI-for-age table "
+                         "ends there. Dose on total body weight.")
+    if height_cm is None or height_cm <= 0:
+        raise ValueError(f"{name} needs the child's height; it is never guessed.")
+    h = height_cm / 100.0
+    bmi = weight_kg / h ** 2
+    if not (MIN_BMI <= bmi <= MAX_BMI):
+        raise ValueError(f"Height {height_cm:g} cm is implausible for weight {weight_kg:g} kg "
+                         f"(BMI {bmi:.0f}); check the entry.")
+    sx = (sex or "").strip().lower() or None
+    if d in ("ibw", "adjbw") and sx not in _SEX_CODE:
+        raise ValueError(f"{name} needs the child's sex (female or male): the CDC median BMI "
+                         "differs by sex.")
+    return h, sx
+
+
 def dosing_weight(descriptor: Optional[str] = "tbw", *, weight_kg: float,
                   height_cm: Optional[float] = None, sex: Optional[str] = None,
-                  age_years: Optional[float] = None) -> DosingWeight:
+                  age_years: Optional[float] = None,
+                  postnatal_age_weeks: Optional[float] = None) -> DosingWeight:
     """Resolve the chosen size descriptor to a weight in kg.
 
     Raises ValueError with a plain-language reason when the descriptor cannot be computed for
-    this child (missing height or sex, age outside 2 to < 20 years, implausible BMI). It never
-    guesses a missing input.
+    this child (missing height, sex or age; age outside 2 to < 20 years; implausible BMI). It
+    never guesses a missing input.
     """
     d = normalise_descriptor(descriptor)
     if d == "tbw":
         return DosingWeight("tbw", LABELS["tbw"], weight_kg, weight_kg,
                             "measured total body weight", ())
+    age = size_age_years(age_years, postnatal_age_weeks)
+    h, sx = _check_inputs(d, weight_kg, height_cm, sex, age)
+    if d == "ibw":
+        _, m50, _ = _lms(sx, age)
+        return DosingWeight(
+            "ibw", LABELS["ibw"], m50 * h ** 2, weight_kg,
+            f"BMI method: CDC median BMI for age and sex ({m50:.2f} kg/m²) × height² "
+            f"({h:.2f} m)²",
+            (CITE_IBW_BMI, CITE_IBW_COMPARED, CITE_CDC))
     raise ValueError(f"{LABELS[d]} is not available yet.")
+
+
+def size_refusal_for_case(case: dict) -> Optional[str]:
+    """Why the case's chosen descriptor cannot be computed, or None (also None for TBW)."""
+    try:
+        dosing_weight(case.get("size_descriptor"), weight_kg=float(case["weight_kg"]),
+                      height_cm=case.get("height_cm"), sex=case.get("sex"),
+                      age_years=case.get("age_years"),
+                      postnatal_age_weeks=case.get("postnatal_age_weeks"))
+    except ValueError as e:
+        return str(e)
+    return None
+
+
+def body_size_to_dict(size: DosingWeight) -> dict:
+    """The weight a dose was built on, for JSON (result page, rationale, export)."""
+    return {
+        "descriptor": size.descriptor,
+        "label": size.label,
+        "dosing_weight_kg": round(size.weight_kg, 2),
+        "total_body_weight_kg": size.total_body_weight_kg,
+        "formula": size.formula,
+        "citations": list(size.citations),
+    }
