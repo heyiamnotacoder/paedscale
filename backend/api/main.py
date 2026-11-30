@@ -34,7 +34,7 @@ from engine.pk_engine import (compute_pediatric_dose, result_to_dict,  # noqa: E
 from engine.ages import age_refusal, resolve_case_ages  # noqa: E402
 from engine.renal import renal_assessment_for_case  # noqa: E402
 from engine.body_size import body_size_to_dict, size_kwargs, size_refusal_for_case  # noqa: E402
-from engine.calculator import calculator_dose, unsourced_fields  # noqa: E402
+from engine.calculator import calculator_dose, calculator_sweep, unsourced_fields  # noqa: E402
 
 # Chat follow-ups are a single cheap call; default to the orchestrator model so it always works,
 # override with CHAT_MODEL (e.g. claude-sonnet-5) to make them cheaper/faster.
@@ -405,4 +405,19 @@ def calculator_dose_endpoint(req: CalculatorDoseRequest):
     try:
         return calculator_dose(pk, req.child.model_dump())
     except ValueError as e:  # unusable ages, unknown pathway: the request's fault
+        raise HTTPException(400, str(e))
+
+
+class CalculatorSweepRequest(BaseModel):
+    pk: CalculatorPK
+
+
+@app.post("/calculator/sweep")
+def calculator_sweep_endpoint(req: CalculatorSweepRequest):
+    """Dose per kg from a 24-wk preterm newborn to 18 y (median weight-for-age), with the
+    90% band and the weight-linear line. Same inputs as /calculator/dose minus the child."""
+    pk = _enforce_sources(req.pk)
+    try:
+        return calculator_sweep(pk)
+    except ValueError as e:
         raise HTTPException(400, str(e))
