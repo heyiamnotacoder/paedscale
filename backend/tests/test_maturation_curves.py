@@ -227,3 +227,15 @@ def test_every_curve_has_a_short_citation_drawn_from_its_source():
         assert f" {year};" in curve["source"], key
         for name in names:
             assert name == "&" or name in curve["source"], (key, name)
+
+
+def test_a_parameter_with_no_published_uncertainty_never_drives_the_interval():
+    from engine.uncertainty import dose_uncertainty_interval
+    pi = dose_uncertainty_interval(
+        drug="dexmedetomidine", weight_kg=5, cl_adult_l_h=20, vd_adult_l=50,
+        fm={"dexmedetomidine": 1.0}, pma_weeks=50, adult_dose_mg_per_day=100, n_draws=300,
+    )
+    # Morse 2020 fixed the Hill at 1: no CI, so it carries none of the spread
+    assert pi["parameter_share"]["dexmedetomidine.hill"] == pytest.approx(0.0, abs=1e-12)
+    assert pi["dominant_parameter"]["key"] == "dexmedetomidine.tm50_weeks"
+    assert pi["dominant_parameter"]["ci95"] == [43.5, 68.8]
