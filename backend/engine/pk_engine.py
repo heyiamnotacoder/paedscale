@@ -19,10 +19,12 @@ from typing import Optional
 from engine.constants import (
     ADULT_PMA_WEEKS,
     CL_EXPONENT,
+    DRUG_SPECIFIC,
     MATURATION,
     REFERENCE_WEIGHT_KG,
     VD_EXPONENT,
 )
+from engine.pathway_map import curve_for_drug, is_probe_drug
 
 
 # ---------------------------------------------------------------------------
@@ -254,8 +256,21 @@ def compute_pediatric_dose(
                 f"known pathways: {sorted(curves)}. Flag as a data gap instead."
             )
         params = curves[pathway]
+        probe = params.get("probe_drug")
+        if params.get("kind") == DRUG_SPECIFIC and not is_probe_drug(drug, probe):
+            raise ValueError(
+                f"Maturation curve '{pathway}' was estimated for {probe} only and is not "
+                f"valid for '{drug}'. Use a pathway curve or flag a data gap."
+            )
+        if probe and not is_probe_drug(drug, probe):
+            warnings.append(
+                f"SURROGATE maturation curve for {pathway}: estimated from {probe}; applying "
+                f"it to {drug} assumes the same age course for this pathway."
+            )
+        if params.get("caveats"):
+            warnings.append(f"Maturation curve note ({pathway}): {params['caveats']}")
         mf = maturation_factor(pma, params["tm50_weeks"], params["hill"])
-        of = renal_function_fraction if pathway.startswith("renal") else hepatic_function_fraction
+        of = renal_function_fraction if params.get("organ") == "renal" else hepatic_function_fraction
         cl_pathway = cl_adult_l_h * fraction * cl_scale * mf * of
         cl_child += cl_pathway
         pathways.append(
@@ -268,6 +283,13 @@ def compute_pediatric_dose(
                 cl_child_l_h=cl_pathway,
                 source=params["source"],
             )
+        )
+
+    own = curve_for_drug(drug)
+    if own and own not in fm:
+        warnings.append(
+            f"A maturation curve estimated from {drug} itself exists ({own}: "
+            f"{MATURATION[own]['label']}) but was not used; prefer it over a surrogate."
         )
 
     # Any un-attributed clearance (1 - fm_total) is carried at allometric scale only,
