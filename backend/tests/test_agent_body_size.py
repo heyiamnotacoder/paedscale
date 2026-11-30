@@ -167,3 +167,16 @@ def test_a_model_written_obesity_note_survives_and_a_withheld_fallback_flag_lose
                             "flags": [note, fallback]}, {}, None)
     assert note in rec["flags"]
     assert not any("Dose built on" in f for f in rec["flags"]), rec["flags"]
+
+
+def test_a_withheld_dose_drops_the_weight_from_the_real_percentile_flag_text():
+    """The clause sits mid-flag in the percentile text; with no case context it must still go."""
+    from agents.agent import attach_body_size
+    from engine.edge_cases import _percentile_obesity_flag
+    real = _percentile_obesity_flag({"bmi": 28.1, "percentile": 98.9}, "ideal body weight")
+    note = "OBESITY: give the loading dose on day 1. Dose built on day 1."
+    rec = attach_body_size({"blocked": True, "final_dose_mg_per_kg_per_day": None,
+                            "flags": [real, note]}, {}, None)
+    assert "Dose built on ideal" not in " ".join(rec["flags"])
+    assert "consider TDM" in rec["flags"][0].lower() or "Consider TDM" in rec["flags"][0]
+    assert note in rec["flags"]

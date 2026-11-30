@@ -7,6 +7,7 @@ Hints (e.g. dosing_weight_kg) are suggestions for the agent — never silent rew
 
 from __future__ import annotations
 
+import re
 from typing import Any, Optional
 from engine.body_size import LABELS, normalise_descriptor, size_age_years, weight_status
 from engine.renal import renal_reduction_applied
@@ -64,6 +65,16 @@ def _percentile_status(case: dict) -> tuple[Optional[dict], Optional[str]]:
     except (KeyError, TypeError, ValueError, ZeroDivisionError):
         status = None
     return status, size_label
+
+
+# The clause an obesity flag uses to name the dosing weight; a withheld dose drops it.
+_DOSE_BUILT_ON = re.compile(
+    r" Dose built on (?:" + "|".join(re.escape(v.lower()) for v in LABELS.values()) + r")\.")
+
+
+def without_dosing_weight(flag: str) -> str:
+    """The obesity flag without its "Dose built on <weight>." clause (for a withheld dose)."""
+    return _DOSE_BUILT_ON.sub("", flag)
 
 
 def _percentile_obesity_flag(status: dict, size_label: Optional[str]) -> str:

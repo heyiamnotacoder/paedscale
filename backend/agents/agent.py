@@ -15,7 +15,6 @@ import math
 from dataclasses import asdict
 from typing import Optional
 import os
-import re
 
 from anthropic import Anthropic
 
@@ -497,7 +496,7 @@ def attach_body_size(rec: dict, state: dict, case: Optional[dict] = None) -> dic
     each method citation joins rec["citations"], and a dose above the TBW dose keeps its engine
     warning as a flag.
     """
-    from engine.edge_cases import percentile_obesity
+    from engine.edge_cases import percentile_obesity, without_dosing_weight
     flags = list(rec.get("flags") or [])
     cites = list(rec.get("citations") or [])
 
@@ -507,8 +506,8 @@ def attach_body_size(rec: dict, state: dict, case: Optional[dict] = None) -> dic
 
     dose_given = _has_final_dose(rec)
     if not dose_given:   # no dose, so no flag may say what one was built on
-        flags = [re.sub(r" Dose built on [^.]*\.$", "", f)
-                 if isinstance(f, str) and f.startswith("OBESITY") else f for f in flags]
+        flags = [without_dosing_weight(f) if isinstance(f, str) and f.startswith("OBESITY")
+                 else f for f in flags]
     try:
         obesity = percentile_obesity(case, dose_given=dose_given) if case else None
     except Exception:   # optional context: never lose the recommendation over it
