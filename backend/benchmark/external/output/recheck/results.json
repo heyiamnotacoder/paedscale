@@ -1168,7 +1168,7 @@
  "n_drugs": 12,
  "n_obs": 54,
  "provenance": {
-  "engine_commit": "97fc575ff3e3d2bb2c86f386745a2db0c694bd6f",
+  "engine_commit": "cb46c2c3bfcbae91b7e11327e2af163270f3b9ca",
   "n_boot": 10000,
   "seed": 20261127,
   "versions": {
@@ -1177,7 +1177,7 @@
    "python": "3.13.18",
    "scipy": "1.18.1"
   },
-  "working_tree_dirty": true
+  "working_tree_dirty": false
  },
  "secondary": {
   "bsa": {

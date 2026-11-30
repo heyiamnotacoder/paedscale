@@ -304,3 +304,9 @@ A code review of the Amendment 2 commit found the defects below. This amendment 
   both CSVs matched the committed outputs; only provenance fields differed. Outputs were not
   re-committed. The engine also adds a SURROGATE warning when a pathway curve is used for a
   drug other than its probe; benchmark outputs do not record warnings.
+- **2026-11-30, further engine changes; benchmark unchanged.** Per-parameter uncertainty shares, a
+  kidney-function modifier with a shared age resolver, and target-concentration regimens were merged
+  into the manuscript branch (commits 01681e8, 9d83ad5, cb46c2c). No benchmark case has a creatinine,
+  hepatic class or target, so none is an input. `benchmark.run` re-run at cb46c2c from a clean tree
+  matched every number in `output/results.json`; only provenance differed. Outputs were not
+  re-committed (see the clearance validation's Amendment 26).
