@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from engine.ages import age_refusal, resolve_ages
-from engine.body_size import DosingWeight, dosing_weight
+from engine.body_size import ABOVE_TBW_WARNING, DosingWeight, dosing_weight
 from engine.constants import (
     ADULT_PMA_WEEKS,
     CL_EXPONENT,
@@ -174,7 +174,7 @@ def compute_pediatric_dose(
     if size_wt > weight_kg:
         # CL and Vd both rise with the dosing weight, so any such dose exceeds the TBW dose.
         warnings.append(
-            f"ABOVE THE TOTAL-BODY-WEIGHT DOSE: {size.label.lower()} ({size_wt:.1f} kg) is more "
+            f"{ABOVE_TBW_WARNING}: {size.label.lower()} ({size_wt:.1f} kg) is more "
             f"than the child's total body weight ({weight_kg:g} kg), so this dose is higher than "
             "the dose built on total body weight. Check the descriptor fits this child."
         )

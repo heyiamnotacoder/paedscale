@@ -8,6 +8,7 @@ Hints (e.g. dosing_weight_kg) are suggestions for the agent — never silent rew
 from __future__ import annotations
 
 from typing import Any, Optional
+from engine.body_size import LABELS, normalise_descriptor, weight_status
 from engine.renal import renal_reduction_applied
 
 # Known prodrugs (parent name → active moiety note). Extend carefully.
@@ -84,7 +85,29 @@ def assess_edge_cases(
         )
 
     # ---- obesity ----
+    # BMI-for-age percentile when height and sex allow it (CDC 2000, >= 95th); otherwise the
+    # rough weight-for-age guess below stays as the fallback.
+    try:
+        size_label = LABELS[normalise_descriptor(case.get("size_descriptor"))].lower()
+    except ValueError:
+        size_label = LABELS["tbw"].lower()
+    status = None
     if age_f is not None and wt is not None:
+        try:
+            status = weight_status(weight_kg=wt, height_cm=case.get("height_cm"),
+                                   sex=case.get("sex"), age_years=age_f)
+        except (TypeError, ValueError):
+            status = None
+    if status is not None:
+        if status["obese"]:
+            flags.append(
+                f"OBESITY: BMI {status['bmi']:.1f} kg/m² is at the {status['percentile']:.1f}th "
+                f"percentile for age and sex (CDC 2000; obesity ≥ 95th). Dose built on "
+                f"{size_label}. Total-body-weight allometry may overestimate clearance and "
+                "volume for some drugs; the clinician can choose ideal, lean or adjusted "
+                "weight. Consider TDM where used."
+            )
+    elif age_f is not None and wt is not None:
         ideal = _ideal_weight_kg(age_f)
         obese = False
         if ideal and ideal > 0 and wt / ideal >= 1.2:
@@ -99,6 +122,8 @@ def assess_edge_cases(
                 + (f"; rough ideal ≈ {ideal:.1f} kg" if ideal else "")
                 + "). Weight-linear or allometric dose on total body weight may overestimate "
                 "exposure for some drugs — consider adjusted body weight and TDM where used."
+                # Unchanged text when no descriptor was chosen (benchmark guard, #14).
+                + (f" Dose built on {size_label}." if case.get("size_descriptor") else "")
             )
             if ideal:
                 adjustments["dosing_weight_kg_hint"] = round(dosing_wt, 2)

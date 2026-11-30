@@ -23,7 +23,8 @@ from engine.formulation import attach_administration
 from engine.pathway_map import curve_catalogue, curve_suggestions
 from engine.pk_cache import CACHE as PK_CACHE
 from engine.uncertainty import INTERACTIVE_DRAWS, dose_uncertainty_interval
-from engine.body_size import body_size_to_dict
+from engine.body_size import (ABOVE_TBW_WARNING, CITE_DESCRIPTOR_CHOICE, body_size_to_dict,
+                               size_kwargs)
 from engine.target_concentration import TARGETS, add_alert, target_concentration_regimen
 from engine.pk_engine import compute_pediatric_dose, result_to_dict
 from engine.ages import age_refusal, non_negative, postnatal_weeks_from_case, resolve_case_ages
@@ -477,14 +478,22 @@ def attach_body_size(rec: dict, state: dict) -> dict:
         return rec
     rec["body_size"] = {k: v for k, v in size.items() if k != "warnings"}
     flags = list(rec.get("flags") or [])
-    flags.append(
-        f"DOSING WEIGHT: built on {size['label'].lower()} {size['dosing_weight_kg']:g} kg "
-        f"(total body weight {size['total_body_weight_kg']:g} kg), as chosen by the clinician; "
-        "mg/kg figures are per kg total body weight.")
+    if size["descriptor"] == "tbw":
+        flags.append(f"DOSING WEIGHT: the engine dose is built on total body weight "
+                     f"{size['total_body_weight_kg']:g} kg, as chosen by the clinician.")
+    else:
+        flags.append(
+            f"DOSING WEIGHT: the engine dose is built on {size['label'].lower()} "
+            f"{size['dosing_weight_kg']:g} kg (total body weight "
+            f"{size['total_body_weight_kg']:g} kg), as chosen by the clinician; mg/kg figures "
+            "are per kg total body weight. A guideline-anchored final dose may use another "
+            "weight: check which one it states.")
     flags.extend(w for w in size["warnings"] if w not in flags)
     rec["flags"] = flags
     cites = list(rec.get("citations") or [])
     cites.extend({"claim": f"{size['label']} formula", "source": c} for c in size["citations"])
+    cites.append({"claim": "Choice of size descriptor in obese children",
+                  "source": CITE_DESCRIPTOR_CHOICE})
     rec["citations"] = cites
     return rec
 
@@ -626,9 +635,7 @@ def _build_compute(case: dict, state: dict):
                     merged[k] = case[k]
             # Dosing weight (#14): the clinician's descriptor comes from the case only. The model
             # cannot pass one (not in _COMPUTE_KEYS); with none chosen the dose is on TBW.
-            if case.get("size_descriptor") is not None:
-                merged.update(size_descriptor=case["size_descriptor"],
-                              height_cm=case.get("height_cm"), sex=case.get("sex"))
+            merged.update(size_kwargs(case))
             if "drug" not in merged and case.get("drug"):
                 merged["drug"] = case["drug"]
             dossier = state.get("last_dossier") or {}
@@ -703,8 +710,6 @@ def _build_compute(case: dict, state: dict):
             out = result_to_dict(r)
             if case.get("size_descriptor") is not None:
                 out["body_size"] = body_size_to_dict(r.body_size)
-                state["last_body_size"] = {**out["body_size"], "warnings": [
-                    w for w in r.warnings if w.startswith("ABOVE THE TOTAL-BODY-WEIGHT DOSE")]}
             if out.get("blocked"):
                 state["blocked_reason"] = out.get("block_reason") or "not prescribable"
             else:
@@ -716,6 +721,9 @@ def _build_compute(case: dict, state: dict):
                     pu = None
                 out["parameter_uncertainty"] = pu
                 state["last_parameter_uncertainty"] = pu
+                if "body_size" in out:   # only a prescribable engine dose names its weight
+                    state["last_body_size"] = {**out["body_size"], "warnings": [
+                        w for w in r.warnings if w.startswith(ABOVE_TBW_WARNING)]}
                 state["last_compute_case"] = dict(merged)
                 # Successful non-blocked compute clears a prior engine latch only if
                 # this run is prescribable (PK-not-ready never latched blocked_reason).

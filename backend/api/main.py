@@ -31,7 +31,7 @@ from engine.uncertainty import INTERACTIVE_DRAWS, dose_uncertainty_interval  # n
 from engine.pk_engine import compute_pediatric_dose, result_to_dict  # noqa: E402
 from engine.ages import age_refusal, resolve_case_ages  # noqa: E402
 from engine.renal import renal_assessment_for_case  # noqa: E402
-from engine.body_size import body_size_to_dict, size_refusal_for_case  # noqa: E402
+from engine.body_size import body_size_to_dict, size_kwargs, size_refusal_for_case  # noqa: E402
 
 # Chat follow-ups are a single cheap call; default to the orchestrator model so it always works,
 # override with CHAT_MODEL (e.g. claude-sonnet-5) to make them cheaper/faster.
@@ -321,9 +321,7 @@ def pk(case: Case):
         toxic_dose_mg_per_kg_per_day=seed.get("toxic_dose_mg_per_kg_per_day"),
         effective_dose_mg_per_kg_per_day=seed.get("effective_dose_mg_per_kg_per_day"),
     )
-    if case.size_descriptor is not None:
-        kwargs.update(size_descriptor=case.size_descriptor, height_cm=case.height_cm,
-                      sex=case.sex)
+    kwargs.update(size_kwargs(case.model_dump()))
     result = compute_pediatric_dose(**kwargs)
     out = result_to_dict(result)
     if case.size_descriptor is not None:

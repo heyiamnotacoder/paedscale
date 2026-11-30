@@ -69,3 +69,12 @@ def test_the_recommendation_names_the_dosing_weight_and_cites_its_method():
 def test_without_a_chosen_descriptor_the_recommendation_has_no_body_size_block():
     rec = _run(BOY, {"size_descriptor": "ibw"})
     assert "body_size" not in rec
+
+
+def test_a_withheld_dose_does_not_claim_a_dosing_weight():
+    state = _state()
+    state["last_dossier"]["toxic_dose_mg_per_kg_per_day"] = 1.0     # engine dose is far above
+    out = _build_compute(_normalize_case({**BOY, "size_descriptor": "ibw"}), state)(
+        {"drug": "vancomycin"})
+    assert out["blocked"]
+    assert state["last_body_size"] is None

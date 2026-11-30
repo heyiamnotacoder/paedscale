@@ -86,6 +86,9 @@ ADJBW_FACTOR = 0.4
 OBESITY_PERCENTILE = 95.0
 MIN_AGE_YEARS, MAX_AGE_YEARS = 2.0, 20.0   # CDC BMI-for-age covers 24 to < 240 months
 
+# Prefix of the engine warning when the chosen dosing weight is above TBW (agent and UI match it).
+ABOVE_TBW_WARNING = "ABOVE THE TOTAL-BODY-WEIGHT DOSE"
+
 _TABLE = os.path.join(os.path.dirname(__file__), "data", "cdc_2000_bmi_for_age_lms.csv")
 _SEX_CODE = {"male": "1", "female": "2"}
 
@@ -159,7 +162,7 @@ def _check_inputs(descriptor: str, weight_kg: float, height_cm: Optional[float],
         raise ValueError(f"Height {height_cm:g} cm is implausible for weight {weight_kg:g} kg "
                          f"(BMI {bmi:.0f}); check the entry.")
     sex_norm = (sex or "").strip().lower() or None
-    if _NEEDS_SEX[descriptor] and sex_norm not in _SEX_CODE:
+    if _DESCRIPTORS[descriptor].needs_sex and sex_norm not in _SEX_CODE:
         raise ValueError(f"{name} needs the child's sex (female or male): the CDC median BMI "
                          "differs by sex.")
     return height_m, sex_norm
@@ -192,9 +195,18 @@ def _adjusted(weight_kg: float, height_m: float, sex: str, age: float) -> Dosing
         (CITE_ADJBW,) + ideal.citations)
 
 
-# One row per descriptor other than TBW: does it need sex, and how it is computed.
-_NEEDS_SEX = {"ibw": True, "lbw": False, "adjbw": True}
-_RESOLVE = {"ibw": _ideal, "lbw": _lean, "adjbw": _adjusted}
+@dataclass(frozen=True)
+class _Descriptor:
+    needs_sex: bool
+    resolve: object   # (weight_kg, height_m, sex, age_years) -> DosingWeight
+
+
+# One row per descriptor other than TBW.
+_DESCRIPTORS = {
+    "ibw": _Descriptor(needs_sex=True, resolve=_ideal),
+    "lbw": _Descriptor(needs_sex=False, resolve=_lean),      # Peters: height and weight only
+    "adjbw": _Descriptor(needs_sex=True, resolve=_adjusted),
+}
 
 
 def dosing_weight(descriptor: Optional[str] = "tbw", *, weight_kg: float,
@@ -213,7 +225,30 @@ def dosing_weight(descriptor: Optional[str] = "tbw", *, weight_kg: float,
                             "measured total body weight", ())
     age = size_age_years(age_years, postnatal_age_weeks)
     height_m, sex_norm = _check_inputs(descriptor, weight_kg, height_cm, sex, age)
-    return _RESOLVE[descriptor](weight_kg, height_m, sex_norm, age)
+    return _DESCRIPTORS[descriptor].resolve(weight_kg, height_m, sex_norm, age)
+
+
+def weight_status(*, weight_kg: float, height_cm: Optional[float], sex: Optional[str],
+                  age_years: Optional[float]) -> Optional[dict]:
+    """BMI-for-age percentile and obesity (>= 95th, CDC/Barlow) for a child aged 2 to < 20 y.
+
+    None when it cannot be classified (age outside the CDC table, height or sex missing, or
+    an implausible BMI): the caller then keeps its fallback.
+    """
+    sex_norm = (sex or "").strip().lower()
+    if (age_years is None or not (MIN_AGE_YEARS <= age_years < MAX_AGE_YEARS)
+            or not height_cm or height_cm <= 0 or sex_norm not in _SEX_CODE):
+        return None
+    bmi = weight_kg / (height_cm / 100.0) ** 2
+    if not (MIN_BMI <= bmi <= MAX_BMI):
+        return None
+    lam, mu, sigma = _lms(sex_norm, age_years)
+    # CDC LMS z-score: z = ((BMI/M)^L - 1) / (L S)
+    z = ((bmi / mu) ** lam - 1.0) / (lam * sigma)
+    percentile = 50.0 * (1.0 + math.erf(z / math.sqrt(2.0)))
+    return {"bmi": bmi, "z": z, "percentile": percentile,
+            "obese": percentile >= OBESITY_PERCENTILE,
+            "citations": [CITE_CDC, CITE_OBESITY]}
 
 
 def size_refusal_for_case(case: dict) -> Optional[str]:
@@ -226,6 +261,17 @@ def size_refusal_for_case(case: dict) -> Optional[str]:
     except ValueError as e:
         return str(e)
     return None
+
+
+def size_kwargs(case: dict) -> dict:
+    """compute_pediatric_dose keyword arguments for the case's chosen descriptor ({} if none).
+
+    The one place the API and the agent read the descriptor from: the case, never the model.
+    """
+    if case.get("size_descriptor") is None:
+        return {}
+    return {"size_descriptor": case["size_descriptor"], "height_cm": case.get("height_cm"),
+            "sex": case.get("sex")}
 
 
 def body_size_to_dict(size: DosingWeight) -> dict:
