@@ -71,6 +71,17 @@ def curves_for_enzyme(enzyme: str) -> list[str]:
             and wanted & {_norm_enzyme(x) for x in c.get("enzymes", [])}]
 
 
+def fm_keys_for_enzyme(enzyme: str, fm_keys) -> list[str]:
+    """The keys of this drug's fm whose curve covers the enzyme (pathway or drug-specific).
+
+    Used to place a co-medication's effect on an enzyme onto the drug's own pathways; [] when
+    none of them carries it (including an enzyme no curve covers).
+    """
+    wanted = {_norm_enzyme(e) for e in _enzyme_names(enzyme)}
+    return [k for k in fm_keys if k in MATURATION
+            and wanted & {_norm_enzyme(x) for x in MATURATION[k].get("enzymes", [])}]
+
+
 def curve_suggestions(drug: str, enzymes: Optional[list[str]]) -> dict:
     """What the published curves offer for a retrieved drug: its own curve, then per enzyme."""
     return {
