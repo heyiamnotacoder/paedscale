@@ -23,6 +23,8 @@ from engine.formulation import attach_administration
 from engine.pathway_map import curve_catalogue, curve_suggestions
 from engine.pk_cache import CACHE as PK_CACHE
 from engine.uncertainty import INTERACTIVE_DRAWS, dose_uncertainty_interval
+from engine.interactions import assess_interactions, interaction_uncertainty
+from engine.pediatric_hi import cap_grade
 from engine.target_concentration import TARGETS, add_alert, target_concentration_regimen
 from engine.pk_engine import compute_pediatric_dose, result_to_dict
 from engine.ages import age_refusal, non_negative, postnatal_weeks_from_case, resolve_case_ages
@@ -76,7 +78,11 @@ Engine vs guideline (validated limits — act on them):
 - Cited exposure target (vancomycin AUC, gentamicin peak/trough): after compute, call
   compute_target_regimen (it uses the engine's adult-scaled Vd; a peak target flags it as
   likely too low).
-  It is a TDM-confirmed STARTING regimen, decision support only; report its flags."""
+  It is a TDM-confirmed STARTING regimen, decision support only; report its flags.
+- Co-medications (case.comedications): the engine applies cited CYP inhibition/induction itself
+  and returns `interactions` (AUC ratio, adjusted vs unadjusted dose). Never adjust for or invent
+  interactions yourself. A guideline-anchored css/auc dose must be divided by the AUC ratio, and
+  said so; name every "not assessed" co-medication in the rationale."""
 
 TOOLS = [
     {
@@ -532,6 +538,36 @@ def attach_target_regimen(rec: dict, state: dict) -> dict:
     return rec
 
 
+GUIDELINE_EXCLUDES_INTERACTION_FLAG = (
+    "GUIDELINE DOSES DO NOT INCLUDE THIS INTERACTION: the engine dose is adjusted for the "
+    "co-medications; a guideline or label dose is not. Predicted AUC ratio {ratio} applies to "
+    "any dose given alongside them."
+)
+
+
+def attach_interactions(rec: dict, state: dict, case: dict) -> dict:
+    """Attach the co-medication report to the recommendation (model-independent).
+
+    Only when the case lists co-medications, so other outputs are unchanged. Its alerts and
+    flags join the recommendation's flags, and an applied (or refused) interaction caps the
+    grade at B. Unknown co-medications are flagged but do not cap the grade.
+    """
+    if not case.get("comedications"):
+        return rec
+    report = state.get("last_interactions")
+    rec["interactions"] = report
+    if not report:
+        return rec
+    flags = list(rec.get("flags") or [])
+    extra = list(report["alerts"]) + list(report["flags"])
+    if report["pathway_modifiers"] and report.get("auc_ratio") is not None:
+        extra.append(GUIDELINE_EXCLUDES_INTERACTION_FLAG.format(ratio=f"{report['auc_ratio']:.2f}"))
+    rec["flags"] = flags + [f for f in extra if f not in flags]
+    if report.get("grade_cap"):
+        cap_grade(rec, report["grade_cap"], "co-medication interaction: adult value assumed")
+    return rec
+
+
 def _build_compute(case: dict, state: dict):
     """Return a compute_pediatric_dose tool handler closed over case + retrieval state.
 
@@ -545,6 +581,7 @@ def _build_compute(case: dict, state: dict):
         state["last_parameter_uncertainty"] = None  # only the latest successful engine call counts
         state["last_compute_case"] = None
         state["last_target_regimen"] = None
+        state["last_interactions"] = None
         try:
             from engine.child_pugh import resolve_calculator_mode as _mode
             try:
@@ -668,15 +705,25 @@ def _build_compute(case: dict, state: dict):
             state["last_compute_renal_frac"] = merged.get(
                 "renal_function_fraction", case.get("renal_function_fraction", 1.0)
             )
+            # Co-medications come from the case only; the model can neither add nor drop
+            # them, nor pass modifiers (pathway_modifiers is not in _COMPUTE_KEYS).
+            interactions = assess_interactions(case.get("comedications"), **merged)
+            state["last_interactions"] = interactions
+            if interactions and interactions["pathway_modifiers"]:
+                merged["pathway_modifiers"] = interactions["pathway_modifiers"]
             r = compute_pediatric_dose(**merged)
             out = result_to_dict(r)
+            if interactions is not None:
+                out["interactions"] = interactions
             if out.get("blocked"):
                 state["blocked_reason"] = out.get("block_reason") or "not prescribable"
             else:
                 # Seeded Monte Carlo over the published TM50/Hill CIs (engine/uncertainty.py).
                 # Optional context: a failure here must never discard a valid engine dose.
                 try:
-                    pu = dose_uncertainty_interval(n_draws=INTERACTIVE_DRAWS, **merged)
+                    pu = interaction_uncertainty(
+                        dose_uncertainty_interval(n_draws=INTERACTIVE_DRAWS, **merged),
+                        interactions)
                 except Exception:
                     pu = None
                 out["parameter_uncertainty"] = pu
@@ -753,6 +800,13 @@ def _normalize_case(case: dict) -> dict:
             c[key] = [str(x).strip() for x in raw if str(x).strip()]
         else:
             c[key] = []
+    # Co-medications: a clean list, or no key at all (so a case without them is unchanged).
+    raw = c.pop("comedications", None)
+    if isinstance(raw, str):
+        raw = raw.replace(";", ",").split(",")
+    meds = [str(x).strip() for x in raw if str(x).strip()] if isinstance(raw, list) else []
+    if meds:
+        c["comedications"] = meds
     # Same-drug allergy token overlap → deterministic submit hard-stop (not model-optional).
     try:
         from engine.child_pugh import allergy_tokens_overlap
@@ -1080,6 +1134,7 @@ def run_case(case: dict, on_step=None, max_turns: int = 12) -> dict:
                             or "SAFETY STOP — no cited applicable hepatic-impairment adjustment; abstain.",
                         )
                     merge_pediatric_hi_into_recommendation(rec, ped_hi)
+                attach_interactions(rec, state, case)
                 apply_final_dose_safety_flags(rec, state.get("last_dossier"), case.get("weight_kg"))
                 attach_parameter_uncertainty(rec, state)
                 attach_target_regimen(rec, state)
