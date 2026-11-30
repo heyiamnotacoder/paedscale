@@ -6,8 +6,9 @@ scaling (WT^0.75 for clearance) and the Anderson–Holford maturation function
 (pathway by pathway) to turn adult PK into a pediatric clearance/volume, then solves
 for the dose that reproduces the adult exposure on the drug's effect-driving metric.
 
-Pure functions only — no I/O, no LLM. Callable both as a Claude tool and from unit
-tests with no API key.
+Pure functions only — no LLM, and no I/O beyond the bundled CDC table that body_size.py
+reads for ideal/adjusted weight. Callable both as a Claude tool and from unit tests with no
+API key.
 """
 
 from __future__ import annotations

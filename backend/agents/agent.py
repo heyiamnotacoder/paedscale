@@ -23,7 +23,7 @@ from engine.formulation import attach_administration
 from engine.pathway_map import curve_catalogue, curve_suggestions
 from engine.pk_cache import CACHE as PK_CACHE
 from engine.uncertainty import INTERACTIVE_DRAWS, dose_uncertainty_interval
-from engine.body_size import (ABOVE_TBW_WARNING, CITE_DESCRIPTOR_CHOICE, body_size_to_dict,
+from engine.body_size import (ABOVE_TBW_WARNING, CITE_DESCRIPTOR_CHOICE, body_size_payload,
                                size_kwargs)
 from engine.target_concentration import TARGETS, add_alert, target_concentration_regimen
 from engine.pk_engine import compute_pediatric_dose, result_to_dict, size_descriptor_comparison
@@ -461,7 +461,10 @@ def apply_final_dose_safety_flags(rec: dict, dossier: Optional[dict],
 
 
 def _dose_withheld(rec: dict) -> bool:
-    """No prescribable final dose: blocked, or no final mg/kg/day (titration, M-M drugs)."""
+    """No final mg/kg/day to put an interval around: blocked, or titration / M-M drugs.
+
+    attach_body_size uses a looser test on purpose: a mg/day-only dose still names its weight.
+    """
     return bool(rec.get("blocked")) or rec.get("final_dose_mg_per_kg_per_day") is None
 
 
@@ -495,8 +498,10 @@ def attach_body_size(rec: dict, state: dict, case: Optional[dict] = None) -> dic
         if not any(c.get("source") == source for c in cites if isinstance(c, dict)):
             cites.append({"claim": claim, "source": source})
 
+    dose_given = not rec.get("blocked") and (rec.get("final_dose_mg_per_kg_per_day") is not None
+                                             or rec.get("final_dose_mg_per_day") is not None)
     try:
-        obesity = percentile_obesity(case) if case else None
+        obesity = percentile_obesity(case, dose_given=dose_given) if case else None
     except Exception:   # optional context: never lose the recommendation over it
         obesity = None
     if obesity:
@@ -510,9 +515,7 @@ def attach_body_size(rec: dict, state: dict, case: Optional[dict] = None) -> dic
     if cites:
         rec["citations"] = cites
     size = state.get("last_body_size")
-    # Withheld = blocked, or no final dose in either unit (a mg/day-only dose still counts).
-    if not size or rec.get("blocked") or (rec.get("final_dose_mg_per_kg_per_day") is None
-                                          and rec.get("final_dose_mg_per_day") is None):
+    if not size or not dose_given:   # a mg/day-only final dose still names its weight
         return rec
     rec["body_size"] = {k: v for k, v in size.items() if k != "warnings"}
     if size["descriptor"] == "tbw":
@@ -660,7 +663,8 @@ def _build_compute(case: dict, state: dict):
             if "route" not in merged and case.get("route"):
                 merged["route"] = case["route"]
             # The patient's weight and ages come from the case only: the model may not rewrite
-            # the weight (obesity is flag-only) or supply a PMA/GA the case lacks, which would
+            # the weight (a dosing weight is the clinician's choice, below) or supply a PMA/GA the
+            # case lacks, which would
             # displace the patient's ages or hide the "assumed TERM" flag.
             merged.pop("assume_term", None)  # the engine's default; the model may not hide it
             for k in ("weight_kg", "age_years", "pma_weeks", "gestational_age_weeks",
@@ -744,11 +748,8 @@ def _build_compute(case: dict, state: dict):
             r = compute_pediatric_dose(**merged)
             out = result_to_dict(r)
             if case.get("size_descriptor") is not None:
-                out["body_size"] = body_size_to_dict(r.body_size)
-                try:   # optional context: a failure here must never discard the engine dose
-                    out["body_size"]["comparison"] = size_descriptor_comparison(**merged)
-                except Exception:
-                    out["body_size"]["comparison"] = None
+                out["body_size"] = body_size_payload(
+                    r.body_size, lambda: size_descriptor_comparison(**merged))
             if out.get("blocked"):
                 state["blocked_reason"] = out.get("block_reason") or "not prescribable"
             else:

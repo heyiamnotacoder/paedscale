@@ -1726,9 +1726,9 @@ $("form").addEventListener("submit", async (e)=>{
     hepatic_impairment: hepaticOn,
     route: document.querySelector('input[name="route"]:checked').value,
   };
-  // Named only when it adds something (a chosen weight, or a height for the comparison):
-  // a plain case stays exactly as before.
-  if(sizeDesc !== "tbw" || (Number.isFinite(sizeHt) && sizeHt > 0)) payload.size_descriptor = sizeDesc;
+  // Named only when the clinician picks a weight other than total: otherwise the case
+  // (including a renal case with a height) stays exactly as before.
+  if(sizeDesc !== "tbw") payload.size_descriptor = sizeDesc;
   if(Number.isFinite(sizeHt) && sizeHt > 0) payload.height_cm = sizeHt;
   if(sex) payload.sex = sex;
   const conc = parseFloat($("formulation").value);

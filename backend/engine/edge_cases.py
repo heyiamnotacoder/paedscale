@@ -76,12 +76,16 @@ def _percentile_obesity_flag(status: dict, size_label: Optional[str]) -> str:
     )
 
 
-def percentile_obesity(case: dict) -> Optional[tuple[str, list[str]]]:
-    """(flag, citations) when the child is obese by BMI-for-age percentile, else None."""
+def percentile_obesity(case: dict, dose_given: bool = True) -> Optional[tuple[str, list[str]]]:
+    """(flag, citations) when the child is obese by BMI-for-age percentile, else None.
+
+    With dose_given False (a withheld dose) the flag does not say what a dose was built on.
+    """
     status, size_label = _percentile_status(case)
     if status is None or not status["obese"]:
         return None
-    return _percentile_obesity_flag(status, size_label), list(status["citations"])
+    label = size_label if dose_given else None
+    return _percentile_obesity_flag(status, label), list(status["citations"])
 
 
 def assess_edge_cases(

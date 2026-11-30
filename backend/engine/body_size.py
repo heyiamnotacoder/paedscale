@@ -90,7 +90,8 @@ ADJBW_FACTOR = 0.4
 OBESITY_PERCENTILE = 95.0
 MIN_AGE_YEARS, MAX_AGE_YEARS = 2.0, 20.0   # CDC BMI-for-age covers 24 to < 240 months
 
-# Prefix of the engine warning when the chosen dosing weight is above TBW (agent and UI match it).
+# Prefix of the engine warning when the chosen dosing weight is above TBW (the agent matches it;
+# the UI styles it as a stop flag by its wording).
 ABOVE_TBW_WARNING = "ABOVE THE TOTAL-BODY-WEIGHT DOSE"
 
 _TABLE = os.path.join(os.path.dirname(__file__), "data", "cdc_2000_bmi_for_age_lms.csv")
@@ -168,8 +169,9 @@ def _check_inputs(descriptor: str, weight_kg: float, height_cm: Optional[float],
         raise ValueError(f"{name} needs the child's height; it is never guessed.")
     height_m = height_cm / 100.0
     if _plausible_bmi(weight_kg, height_cm) is None:
+        bmi = weight_kg / height_m ** 2
         raise ValueError(f"Height {height_cm:g} cm is implausible for weight {weight_kg:g} kg "
-                         f"(BMI {weight_kg / height_m ** 2:.0f}); check the entry.")
+                         f"(BMI {bmi:.0f}); check the entry.")
     sex_norm = (sex or "").strip().lower() or None
     if _DESCRIPTORS[descriptor].needs_sex and sex_norm not in _SEX_CODE:
         raise ValueError(f"{name} needs the child's sex (female or male): the CDC median BMI "
@@ -272,6 +274,20 @@ def size_refusal_for_case(case: dict) -> Optional[str]:
     except ValueError as e:
         return str(e)
     return None
+
+
+def body_size_payload(size: DosingWeight, comparison) -> dict:
+    """body_size_to_dict plus the four-weight comparison, computed lazily by `comparison()`.
+
+    The comparison is optional context: if it fails, the payload says so (None) and the
+    caller keeps its dose.
+    """
+    out = body_size_to_dict(size)
+    try:
+        out["comparison"] = comparison()
+    except Exception:
+        out["comparison"] = None
+    return out
 
 
 def size_kwargs(case: dict) -> dict:
