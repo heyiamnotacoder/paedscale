@@ -78,3 +78,29 @@ def test_a_withheld_dose_does_not_claim_a_dosing_weight():
         {"drug": "vancomycin"})
     assert out["blocked"]
     assert state["last_body_size"] is None
+
+
+def test_obesity_by_percentile_reaches_the_recommendation_with_its_citations():
+    """Deterministic at submit: the model never called assess_edge_cases here."""
+    rec = _run(BOY, {})
+    assert any(f.startswith("OBESITY") and "percentile" in f for f in rec["flags"]), rec["flags"]
+    sources = " ".join(c.get("source", "") for c in rec.get("citations") or [])
+    assert "PMID 12043359" in sources and "PMID 18055651" in sources
+
+
+def test_edge_case_tool_uses_the_clinicians_measurements_not_the_models():
+    from agents.agent import _assess_edge_cases
+    model_case = {"drug": "vancomycin", "age_years": 10, "weight_kg": 30}   # no height, no sex
+    out = _assess_edge_cases({"case": model_case}, _normalize_case(BOY))
+    assert any(f.startswith("OBESITY") and "percentile" in f for f in out["flags"]), out
+
+
+def test_a_recommendation_blocked_at_submit_does_not_name_a_dosing_weight():
+    from agents.agent import attach_body_size
+    state = {"last_body_size": {"descriptor": "ibw", "label": "Ideal body weight",
+                                "dosing_weight_kg": 32.6, "total_body_weight_kg": 55,
+                                "formula": "", "citations": [], "warnings": []}}
+    rec = attach_body_size({"blocked": True, "final_dose_mg_per_kg_per_day": None, "flags": []},
+                           state, _normalize_case(BOY))
+    assert "body_size" not in rec
+    assert not any(f.startswith("DOSING WEIGHT") for f in rec["flags"])

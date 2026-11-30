@@ -48,3 +48,19 @@ def test_percentile_overrides_the_rough_weight_for_age_guess():
 def test_no_percentile_outside_the_cdc_age_range_or_without_sex():
     assert weight_status(weight_kg=12, height_cm=80, sex="male", age_years=1.5) is None
     assert weight_status(weight_kg=55, height_cm=140, sex=None, age_years=10) is None
+
+
+def test_a_child_exactly_at_the_95th_percentile_counts_as_obese():
+    p95_weight = 22.15409238 * 1.4 ** 2
+    assert weight_status(weight_kg=p95_weight, height_cm=140, sex="male", age_years=10)["obese"]
+
+
+def test_age_from_postnatal_weeks_alone_is_enough_to_classify():
+    case = {"drug": "vancomycin", "postnatal_age_weeks": 521.8, "weight_kg": 55,
+            "height_cm": 140, "sex": "male"}
+    assert any("percentile" in f for f in assess_edge_cases(case)["flags"])
+
+
+def test_a_malformed_descriptor_never_breaks_the_edge_case_step():
+    flags = assess_edge_cases({**BOY, "weight_kg": 55, "size_descriptor": 3})["flags"]
+    assert any(f.startswith("OBESITY") for f in flags)

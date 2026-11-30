@@ -41,7 +41,7 @@ import math
 import os
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Optional
+from typing import Callable, Optional
 
 # Input sanity limits (not PK values), shared with engine/renal.py: outside these the height or
 # weight entry is almost certainly an error.
@@ -105,7 +105,7 @@ class DosingWeight:
 
 
 def normalise_descriptor(descriptor: Optional[str]) -> str:
-    d = (descriptor or "tbw").strip().lower()
+    d = str(descriptor or "tbw").strip().lower()
     if d not in SIZE_DESCRIPTORS:
         raise ValueError(f"Unknown size descriptor '{descriptor}'; choose one of "
                          f"{', '.join(SIZE_DESCRIPTORS)}.")
@@ -141,6 +141,12 @@ def _lms(sex: str, age_years: float) -> tuple[float, float, float]:
     return _lms_rows()[(_SEX_CODE[sex], months + 0.5)]
 
 
+def _plausible_bmi(weight_kg: float, height_cm: float) -> Optional[float]:
+    """BMI in kg/m², or None outside the input sanity limits (a likely entry error)."""
+    bmi = weight_kg / (height_cm / 100.0) ** 2
+    return bmi if MIN_BMI <= bmi <= MAX_BMI else None
+
+
 def _check_inputs(descriptor: str, weight_kg: float, height_cm: Optional[float],
                   sex: Optional[str], age: Optional[float]) -> tuple[float, Optional[str]]:
     """Validate what `descriptor` needs; returns (height in m, normalised sex or None)."""
@@ -157,10 +163,9 @@ def _check_inputs(descriptor: str, weight_kg: float, height_cm: Optional[float],
     if height_cm is None or height_cm <= 0:
         raise ValueError(f"{name} needs the child's height; it is never guessed.")
     height_m = height_cm / 100.0
-    bmi = weight_kg / height_m ** 2
-    if not (MIN_BMI <= bmi <= MAX_BMI):
+    if _plausible_bmi(weight_kg, height_cm) is None:
         raise ValueError(f"Height {height_cm:g} cm is implausible for weight {weight_kg:g} kg "
-                         f"(BMI {bmi:.0f}); check the entry.")
+                         f"(BMI {weight_kg / height_m ** 2:.0f}); check the entry.")
     sex_norm = (sex or "").strip().lower() or None
     if _DESCRIPTORS[descriptor].needs_sex and sex_norm not in _SEX_CODE:
         raise ValueError(f"{name} needs the child's sex (female or male): the CDC median BMI "
@@ -198,7 +203,7 @@ def _adjusted(weight_kg: float, height_m: float, sex: str, age: float) -> Dosing
 @dataclass(frozen=True)
 class _Descriptor:
     needs_sex: bool
-    resolve: object   # (weight_kg, height_m, sex, age_years) -> DosingWeight
+    resolve: Callable[[float, float, Optional[str], float], DosingWeight]
 
 
 # One row per descriptor other than TBW.
@@ -235,19 +240,21 @@ def weight_status(*, weight_kg: float, height_cm: Optional[float], sex: Optional
     None when it cannot be classified (age outside the CDC table, height or sex missing, or
     an implausible BMI): the caller then keeps its fallback.
     """
-    sex_norm = (sex or "").strip().lower()
+    sex_norm = str(sex or "").strip().lower()
     if (age_years is None or not (MIN_AGE_YEARS <= age_years < MAX_AGE_YEARS)
             or not height_cm or height_cm <= 0 or sex_norm not in _SEX_CODE):
         return None
-    bmi = weight_kg / (height_cm / 100.0) ** 2
-    if not (MIN_BMI <= bmi <= MAX_BMI):
+    bmi = _plausible_bmi(weight_kg, height_cm)
+    if bmi is None:
         return None
     lam, mu, sigma = _lms(sex_norm, age_years)
-    # CDC LMS z-score: z = ((BMI/M)^L - 1) / (L S)
-    z = ((bmi / mu) ** lam - 1.0) / (lam * sigma)
+    # CDC LMS z-score: z = ((BMI/M)^L - 1) / (L S), or ln(BMI/M) / S when L = 0.
+    z = (math.log(bmi / mu) / sigma if abs(lam) < 1e-12
+         else ((bmi / mu) ** lam - 1.0) / (lam * sigma))
     percentile = 50.0 * (1.0 + math.erf(z / math.sqrt(2.0)))
     return {"bmi": bmi, "z": z, "percentile": percentile,
-            "obese": percentile >= OBESITY_PERCENTILE,
+            # tolerance: a BMI equal to the CDC P95 value round-trips to 94.9999999
+            "obese": percentile >= OBESITY_PERCENTILE - 1e-6,
             "citations": [CITE_CDC, CITE_OBESITY]}
 
 
