@@ -81,8 +81,8 @@ Engine vs guideline (validated limits — act on them):
   It is a TDM-confirmed STARTING regimen, decision support only; report its flags.
 - Co-medications (case.comedications): the engine applies cited CYP inhibition/induction itself
   and returns `interactions` (AUC ratio, adjusted vs unadjusted dose). Never adjust for or invent
-  interactions yourself. A guideline-anchored css/auc dose must be divided by the AUC ratio, and
-  said so; name every "not assessed" co-medication in the rationale."""
+  interactions yourself. A guideline dose does not include them: prefer the engine's adjusted
+  dose, report the AUC ratio, and name every "not assessed" co-medication in the rationale."""
 
 TOOLS = [
     {
@@ -381,6 +381,7 @@ def _run_adult_hi_case(case: dict, on_step=None) -> dict:
     rec = recommendation_from_adult_hi(case, result, dossier)
     _apply_organ_function_flags(rec, case, applied_renal_frac=None)
     merge_adult_hi_into_recommendation(rec, result)
+    attach_interactions(rec, {}, case)  # label lookup: interactions are not assessed here
     attach_administration(rec, case)
     if on_step:
         label = rec.get("hi_outcome_label") or rec.get("hi_outcome") or "done"
@@ -538,6 +539,10 @@ def attach_target_regimen(rec: dict, state: dict) -> dict:
     return rec
 
 
+UNASSESSED_COMEDICATIONS_FLAG = (
+    "CO-MEDICATIONS NOT ASSESSED ({meds}): no engine calculation ran for this recommendation, so "
+    "drug interactions were not checked. This is not evidence of safety."
+)
 GUIDELINE_EXCLUDES_INTERACTION_FLAG = (
     "GUIDELINE DOSES DO NOT INCLUDE THIS INTERACTION: the engine dose is adjusted for the "
     "co-medications; a guideline or label dose is not. Predicted AUC ratio {ratio} applies to "
@@ -548,23 +553,29 @@ GUIDELINE_EXCLUDES_INTERACTION_FLAG = (
 def attach_interactions(rec: dict, state: dict, case: dict) -> dict:
     """Attach the co-medication report to the recommendation (model-independent).
 
-    Only when the case lists co-medications, so other outputs are unchanged. Its alerts and
-    flags join the recommendation's flags, and an applied (or refused) interaction caps the
-    grade at B. Unknown co-medications are flagged but do not cap the grade.
+    Only when the case lists co-medications, so other outputs are unchanged. Co-medications
+    are never dropped silently: with no engine report (no compute ran, or it failed, or the
+    adult-HI calculator) they are flagged as not assessed. On a prescribable recommendation
+    the report's alerts and flags join its flags and the grade is capped at B; a blocked or
+    grade-D one keeps the report but gets no dose advice.
     """
-    if not case.get("comedications"):
+    meds = case.get("comedications")
+    if not meds:
         return rec
     report = state.get("last_interactions")
     rec["interactions"] = report
-    if not report:
-        return rec
     flags = list(rec.get("flags") or [])
-    extra = list(report["alerts"]) + list(report["flags"])
-    if report["pathway_modifiers"] and report.get("auc_ratio") is not None:
-        extra.append(GUIDELINE_EXCLUDES_INTERACTION_FLAG.format(ratio=f"{report['auc_ratio']:.2f}"))
-    rec["flags"] = flags + [f for f in extra if f not in flags]
-    if report.get("grade_cap"):
-        cap_grade(rec, report["grade_cap"], "co-medication interaction: adult value assumed")
+    if not report:
+        flags.append(UNASSESSED_COMEDICATIONS_FLAG.format(meds=", ".join(meds)))
+    elif not rec.get("blocked") and str(rec.get("grade") or "").upper() != "D":
+        extra = list(report["alerts"]) + list(report["flags"])
+        if report["pathway_modifiers"] and report.get("auc_ratio") is not None:
+            extra.append(GUIDELINE_EXCLUDES_INTERACTION_FLAG.format(
+                ratio=f"{report['auc_ratio']:.2f}"))
+        flags += [f for f in extra if f not in flags]
+        if report.get("grade_cap"):
+            cap_grade(rec, report["grade_cap"], report["grade_cap_reason"])
+    rec["flags"] = flags
     return rec
 
 
@@ -801,10 +812,8 @@ def _normalize_case(case: dict) -> dict:
         else:
             c[key] = []
     # Co-medications: a clean list, or no key at all (so a case without them is unchanged).
-    raw = c.pop("comedications", None)
-    if isinstance(raw, str):
-        raw = raw.replace(";", ",").split(",")
-    meds = [str(x).strip() for x in raw if str(x).strip()] if isinstance(raw, list) else []
+    meds = c.pop("comedications", None)
+    meds = [str(x).strip() for x in meds if str(x).strip()] if isinstance(meds, list) else []
     if meds:
         c["comedications"] = meds
     # Same-drug allergy token overlap → deterministic submit hard-stop (not model-optional).

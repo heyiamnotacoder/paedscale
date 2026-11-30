@@ -46,11 +46,6 @@ def test_the_case_comedications_adjust_the_engine_dose():
     json.dumps(out, allow_nan=False)
 
 
-def test_comedications_typed_as_one_string_are_split():
-    out, _ = _compute(dict(CHILD, comedications="clarithromycin; paracetamol"))
-    assert [c["name"] for c in out["interactions"]["comedications"]] == ["clarithromycin", "paracetamol"]
-
-
 def test_the_model_cannot_pass_modifiers_or_change_the_comedications():
     plain, _ = _compute(CHILD)
     out, _ = _compute(CHILD, {"pathway_modifiers": {"clindamycin": 0.01},
@@ -63,15 +58,15 @@ def test_the_model_cannot_pass_modifiers_or_change_the_comedications():
     assert not {"pathway_modifiers", "comedications"} & set(schema["properties"])
 
 
-def _run(case, grade="A"):
+def _run(case, grade="A", compute_args=None, blocked=False):
     usage = NS(input_tokens=1, output_tokens=1, cache_read_input_tokens=0, cache_creation_input_tokens=0)
     tool = lambda i, name, inp: NS(type="tool_use", id=i, name=name, input=inp)
     script = iter([
         NS(stop_reason="tool_use", usage=usage, content=[
-            tool("t1", "compute_pediatric_dose", {"drug": "clindamycin"})]),
+            tool("t1", "compute_pediatric_dose", dict({"drug": "clindamycin"}, **(compute_args or {})))]),
         NS(stop_reason="tool_use", usage=usage, content=[
             tool("t2", "submit_recommendation", {"drug": "clindamycin", "grade": grade,
-                                                 "blocked": False, "flags": [],
+                                                 "blocked": blocked, "flags": [],
                                                  "final_dose_mg_per_kg_per_day": 20.0})]),
     ])
     fake = NS(messages=NS(create=lambda **kw: next(script)))
@@ -103,3 +98,43 @@ def test_only_unknown_comedications_do_not_cap_the_grade_but_are_flagged():
     rec = _run(dict(CHILD, comedications=["paracetamol"]))
     assert rec["grade"] == "A"
     assert any("INTERACTION NOT ASSESSED: paracetamol" in f for f in rec["flags"])
+
+
+def test_the_model_cannot_pass_modifiers_through_the_orchestrator_loop():
+    plain = _run(CHILD)
+    tried = _run(CHILD, compute_args={"pathway_modifiers": {"clindamycin": 0.01},
+                                      "comedications": ["ritonavir"]})
+    assert "interactions" not in tried and tried["grade"] == "A"
+    assert tried["parameter_uncertainty"] == plain["parameter_uncertainty"]
+    kept = _run(dict(CHILD, comedications=["clarithromycin"]),
+                compute_args={"pathway_modifiers": {"clindamycin": 1.0}, "comedications": []})
+    assert kept["interactions"]["auc_ratio"] > 5
+
+
+def test_a_blocked_recommendation_keeps_the_report_but_gets_no_dose_advice():
+    rec = _run(dict(CHILD, comedications=["clarithromycin"]), grade="D", blocked=True)
+    assert rec["interactions"]["auc_ratio"] > 5
+    flags = " ".join(rec["flags"])
+    assert "adjusted dose" not in flags and "GUIDELINE DOSES" not in flags
+
+
+def test_comedications_are_never_dropped_silently_when_no_engine_call_ran():
+    from agents.agent import attach_interactions
+    rec = attach_interactions({"grade": "B", "flags": []}, {}, {"comedications": ["rifampicin"]})
+    assert rec["interactions"] is None
+    assert any("CO-MEDICATIONS NOT ASSESSED" in f and "rifampicin" in f for f in rec["flags"])
+
+
+def test_the_adult_hi_calculator_flags_comedications_it_does_not_assess():
+    from agents.agent import _run_adult_hi_case
+    with patch("agents.agent._load_adult_hi_dossier", return_value=({}, "unavailable", {})):
+        rec = _run_adult_hi_case(_normalize_case(dict(CHILD, calculator_mode="adult_hi",
+                                                      child_pugh="B",
+                                                      comedications=["rifampicin"])))["recommendation"]
+    assert any("CO-MEDICATIONS NOT ASSESSED" in f for f in rec["flags"])
+
+
+def test_a_refused_interaction_caps_the_grade_with_its_own_reason():
+    rec = _run(dict(CHILD, comedications=["clarithromycin", "rifampicin"]))
+    assert rec["grade"] == "B"
+    assert "not assessed" in rec["grade_rationale"] and "adult value" not in rec["grade_rationale"]

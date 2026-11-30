@@ -20,6 +20,7 @@ curve, is reported as "not assessed", never as safe.
 from __future__ import annotations
 
 import re
+from functools import partial
 from typing import Optional
 
 from engine.pathway_map import curves_for_enzyme, fm_keys_for_enzyme, is_probe_drug
@@ -51,59 +52,56 @@ def _effect(effect: str, enzyme: str, value: float, dose: str, source: str, cita
             "source": source, "citation": citation}
 
 
-def _ir(*args) -> dict:
-    return _effect(INHIBITOR, *args)
-
-
-def _ic(*args) -> dict:
-    return _effect(INDUCER, *args)
+_ir = partial(_effect, INHIBITOR)  # (enzyme, IR, perpetrator dose, source, short citation)
+_ic = partial(_effect, INDUCER)    # (enzyme, IC, perpetrator dose, source, short citation)
 
 
 # Perpetrator -> its cited effects. Seeded only with values read in the source tables or
 # abstract named in `source` (checked on PubMed/PMC, 2026-11-30). CYP3A4 IRs: Loue & Tod 2014
 # Table V; CYP2C19 IRs: Goutelle 2013 Table VII; CYP3A4 ICs: Ohno 2008 abstract.
 # No entry, no adjustment. See docs/interactions_2026-11.md.
-LOUE, GOUTELLE, OHNO = "Loue & Tod 2014", "Goutelle 2013", "Ohno 2008"  # short, for display
+LOUE_SHORT, GOUTELLE_SHORT, OHNO_SHORT = "Loue & Tod 2014", "Goutelle 2013", "Ohno 2008"
 PERPETRATORS: dict[str, list[dict]] = {
     # --- CYP3A4 inhibitors (Loue & Tod 2014, Table V; daily dose as tabulated) ---
-    "ritonavir": [_ir("CYP3A4", 0.99, "800 mg/day", LOUE_2014, LOUE)],
-    "ketoconazole": [_ir("CYP3A4", 0.98, "200–400 mg/day", LOUE_2014, LOUE)],
-    "voriconazole": [_ir("CYP3A4", 0.98, "400 mg/day", LOUE_2014, LOUE),
-                     _ir("CYP2C19", 0.64, "400–800 mg/day", GOUTELLE_2013, GOUTELLE)],
-    "itraconazole": [_ir("CYP3A4", 0.95, "100–200 mg/day", LOUE_2014, LOUE)],
-    "clarithromycin": [_ir("CYP3A4", 0.94, "500–1,000 mg/day", LOUE_2014, LOUE)],
-    "telithromycin": [_ir("CYP3A4", 0.91, "800 mg/day", LOUE_2014, LOUE)],
-    "saquinavir": [_ir("CYP3A4", 0.88, "3,600 mg/day", LOUE_2014, LOUE)],
-    "posaconazole": [_ir("CYP3A4", 0.86, "100–800 mg/day", LOUE_2014, LOUE)],
-    "nefazodone": [_ir("CYP3A4", 0.85, "400 mg/day", LOUE_2014, LOUE)],
-    "erythromycin": [_ir("CYP3A4", 0.81, "1,000–2,000 mg/day", LOUE_2014, LOUE)],
-    "diltiazem": [_ir("CYP3A4", 0.80, "90–270 mg/day", LOUE_2014, LOUE)],
-    "cyclosporin": [_ir("CYP3A4", 0.78, "100 mg/day", LOUE_2014, LOUE)],
-    "fluconazole": [_ir("CYP3A4", 0.75, "200 mg/day", LOUE_2014, LOUE),
-                    _ir("CYP2C19", 0.78, "100–400 mg/day", GOUTELLE_2013, GOUTELLE)],
-    "verapamil": [_ir("CYP3A4", 0.71, "240–480 mg/day", LOUE_2014, LOUE)],
-    "cimetidine": [_ir("CYP3A4", 0.44, "800–1,200 mg/day", LOUE_2014, LOUE)],
-    "ranitidine": [_ir("CYP3A4", 0.37, "300–600 mg/day", LOUE_2014, LOUE)],
-    "fluvoxamine": [_ir("CYP3A4", 0.30, "100–200 mg/day", LOUE_2014, LOUE),
-                    _ir("CYP2C19", 0.98, "50–150 mg/day", GOUTELLE_2013, GOUTELLE)],
-    "azithromycin": [_ir("CYP3A4", 0.11, "250–500 mg/day", LOUE_2014, LOUE)],
+    "ritonavir": [_ir("CYP3A4", 0.99, "800 mg/day", LOUE_2014, LOUE_SHORT)],
+    "ketoconazole": [_ir("CYP3A4", 0.98, "200–400 mg/day", LOUE_2014, LOUE_SHORT)],
+    "voriconazole": [_ir("CYP3A4", 0.98, "400 mg/day", LOUE_2014, LOUE_SHORT),
+                     _ir("CYP2C19", 0.64, "400–800 mg/day", GOUTELLE_2013, GOUTELLE_SHORT)],
+    "itraconazole": [_ir("CYP3A4", 0.95, "100–200 mg/day", LOUE_2014, LOUE_SHORT)],
+    "clarithromycin": [_ir("CYP3A4", 0.94, "500–1,000 mg/day", LOUE_2014, LOUE_SHORT)],
+    "telithromycin": [_ir("CYP3A4", 0.91, "800 mg/day", LOUE_2014, LOUE_SHORT)],
+    "saquinavir": [_ir("CYP3A4", 0.88, "3,600 mg/day", LOUE_2014, LOUE_SHORT)],
+    "posaconazole": [_ir("CYP3A4", 0.86, "100–800 mg/day", LOUE_2014, LOUE_SHORT)],
+    "nefazodone": [_ir("CYP3A4", 0.85, "400 mg/day", LOUE_2014, LOUE_SHORT)],
+    "erythromycin": [_ir("CYP3A4", 0.81, "1,000–2,000 mg/day", LOUE_2014, LOUE_SHORT)],
+    "diltiazem": [_ir("CYP3A4", 0.80, "90–270 mg/day", LOUE_2014, LOUE_SHORT)],
+    "cyclosporin": [_ir("CYP3A4", 0.78, "100 mg/day", LOUE_2014, LOUE_SHORT)],
+    "fluconazole": [_ir("CYP3A4", 0.75, "200 mg/day", LOUE_2014, LOUE_SHORT),
+                    _ir("CYP2C19", 0.78, "100–400 mg/day", GOUTELLE_2013, GOUTELLE_SHORT)],
+    "verapamil": [_ir("CYP3A4", 0.71, "240–480 mg/day", LOUE_2014, LOUE_SHORT)],
+    "cimetidine": [_ir("CYP3A4", 0.44, "800–1,200 mg/day", LOUE_2014, LOUE_SHORT)],
+    "ranitidine": [_ir("CYP3A4", 0.37, "300–600 mg/day", LOUE_2014, LOUE_SHORT)],
+    "fluvoxamine": [_ir("CYP3A4", 0.30, "100–200 mg/day", LOUE_2014, LOUE_SHORT),
+                    _ir("CYP2C19", 0.98, "50–150 mg/day", GOUTELLE_2013, GOUTELLE_SHORT)],
+    "azithromycin": [_ir("CYP3A4", 0.11, "250–500 mg/day", LOUE_2014, LOUE_SHORT)],
     # --- CYP2C19-only inhibitors (Goutelle 2013, Table VII) ---
-    "moclobemide": [_ir("CYP2C19", 0.61, "300 mg/day", GOUTELLE_2013, GOUTELLE)],
-    "ticlopidine": [_ir("CYP2C19", 0.51, "300 mg/day", GOUTELLE_2013, GOUTELLE)],
-    "fluoxetine": [_ir("CYP2C19", 0.44, "60 mg/day", GOUTELLE_2013, GOUTELLE)],
-    "omeprazole": [_ir("CYP2C19", 0.43, "40–80 mg/day", GOUTELLE_2013, GOUTELLE)],
-    "clopidogrel": [_ir("CYP2C19", 0.28, "75 mg/day", GOUTELLE_2013, GOUTELLE)],
-    "pantoprazole": [_ir("CYP2C19", 0.26, "80 mg/day", GOUTELLE_2013, GOUTELLE)],
+    "moclobemide": [_ir("CYP2C19", 0.61, "300 mg/day", GOUTELLE_2013, GOUTELLE_SHORT)],
+    "ticlopidine": [_ir("CYP2C19", 0.51, "300 mg/day", GOUTELLE_2013, GOUTELLE_SHORT)],
+    "fluoxetine": [_ir("CYP2C19", 0.44, "60 mg/day", GOUTELLE_2013, GOUTELLE_SHORT)],
+    "omeprazole": [_ir("CYP2C19", 0.43, "40–80 mg/day", GOUTELLE_2013, GOUTELLE_SHORT)],
+    "clopidogrel": [_ir("CYP2C19", 0.28, "75 mg/day", GOUTELLE_2013, GOUTELLE_SHORT)],
+    "pantoprazole": [_ir("CYP2C19", 0.26, "80 mg/day", GOUTELLE_2013, GOUTELLE_SHORT)],
     # --- CYP3A4 inducers (Ohno 2008 abstract; dose not stated there) ---
     "rifampicin": [_ic("CYP3A4", 7.7, "not stated in the abstract (adult DDI studies)",
-                       OHNO_2008, OHNO)],
+                       OHNO_2008, OHNO_SHORT)],
     "phenytoin": [_ic("CYP3A4", 4.7, "not stated in the abstract (adult DDI studies)",
-                      OHNO_2008, OHNO)],
+                      OHNO_2008, OHNO_SHORT)],
     "carbamazepine": [_ic("CYP3A4", 3.0, "not stated in the abstract (adult DDI studies)",
-                          OHNO_2008, OHNO)],
+                          OHNO_2008, OHNO_SHORT)],
 }
 
-# INN / USAN and British spellings -> the table key.
+# Name variants -> the table key: USAN rifampin and cyclosporine, INN ciclosporin (WHO INN
+# and USAN lists; the table uses rifampicin and the Loue & Tod spelling "cyclosporin").
 SYNONYMS = {"rifampin": "rifampicin", "cyclosporine": "cyclosporin", "ciclosporin": "cyclosporin"}
 
 
@@ -134,28 +132,28 @@ STRONG_INHIBITION_AUC_RATIO = 5.0
 STRONG_INDUCTION_AUC_RATIO = 0.2
 
 
-def _what_to_do(base, adjusted) -> str:
+def _what_to_do(adjusted) -> str:
     """The action an alert can honestly advise, given what the engine did with the dose."""
     if adjusted.recommended_dose_mg_per_day is None:
         return ("No dose was computed for this case, so whatever dose is used must allow for "
                 "the interaction; monitor (TDM where available).")
-    if adjusted.recommended_dose_mg_per_day == base.recommended_dose_mg_per_day:
+    if adjusted.target_metric.lower() == "cmax":
         return ("This drug's dose is matched on the peak (volume), so the dose does not change; "
                 "the interaction changes clearance, half-life and accumulation instead. Adjust "
                 "the interval and monitor (TDM where available).")
     return "If it is used, give the adjusted dose and monitor (TDM where available)."
 
 
-def _strength(ratio: Optional[float], base, adjusted) -> list[str]:
+def _strength(ratio: Optional[float], adjusted) -> list[str]:
     if ratio is None:
         return []
     if ratio >= STRONG_INHIBITION_AUC_RATIO:
         return [f"STRONG INTERACTION: predicted AUC ratio {ratio:.1f}× (≥ 5, the FDA strong-"
-                "inhibitor range). Consider avoiding the combination. " + _what_to_do(base, adjusted)]
+                "inhibitor range). Consider avoiding the combination. " + _what_to_do(adjusted)]
     if ratio <= STRONG_INDUCTION_AUC_RATIO:
         return [f"STRONG INDUCTION: predicted AUC ratio {ratio:.2f}× (exposure falls by 80% or "
                 "more, the FDA strong-inducer range). Consider an alternative to the inducer or "
-                "to this drug. " + _what_to_do(base, adjusted)]
+                "to this drug. " + _what_to_do(adjusted)]
     return []
 
 
@@ -326,9 +324,12 @@ def assess_interactions(comedications: Optional[list[str]], **case) -> Optional[
         "unadjusted_dose_mg_per_kg_per_day": base.recommended_dose_mg_per_kg_per_day,
         "adjusted_dose_mg_per_day": adjusted.recommended_dose_mg_per_day,
         "adjusted_dose_mg_per_kg_per_day": adjusted.recommended_dose_mg_per_kg_per_day,
-        "alerts": alerts + (_strength(ratio, base, adjusted) if modifiers else []),
+        "alerts": alerts + (_strength(ratio, adjusted) if modifiers else []),
         "flags": _flags(entries, fm),
         "grade_cap": "B" if (modifiers or refused) else None,
+        "grade_cap_reason": ("co-medication interaction applied with adult inhibition/induction "
+                             "values" if modifiers else
+                             "co-medication interaction refused, not assessed" if refused else None),
     }
 
 

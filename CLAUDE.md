@@ -33,6 +33,8 @@ backend/                    (run all commands from here; backend/ is the package
     uncertainty.py          seeded 90% parameter-uncertainty interval (published TM50/Hill CIs only)
     target_concentration.py cited PD windows (vancomycin AUC24, gentamicin peak/trough) → starting
                             regimen from engine CL/V (one-compartment infusion); decision support, TDM
+    interactions.py         cited CYP inhibitor/inducer table (IR/IC) → per-pathway multipliers on the
+                            child's matured clearance (Ohno model), AUC ratio, alerts; unknown = not assessed
   retrieval/                retrieval subagent + tools (package; `import retrieval` → __init__.py)
     __init__.py             RETRIEVAL SUBAGENT → live | cache | abstain
     retrieval_tools.py      httpx: PubMed E-utilities + openFDA + web_fetch
@@ -123,6 +125,10 @@ Grades: **A** passes concordance vs a real guideline · **B** solid PK, no guide
   flagged; adult-scaled Vd for a peak target is flagged as likely low; always "confirm by TDM".
   The agent tool takes no pediatric Vd (a model-chosen number cannot be tied to its source);
   safety flags go in `alerts`, which the UI shows prominently.
+- **Co-medication interactions** (`Case.comedications`, `engine/interactions.py`): only cited
+  IR/IC values in `PERPETRATORS` adjust clearance, via `pathway_modifiers` (never in the agent
+  tool schema). Unknown co-medications and enzymes without a curve are "not assessed", never
+  silent; an inhibitor plus an inducer on one pathway is refused; any adjustment caps grade B.
 - **Known engine limits** (engine kept as-is):
   - allometry×Cmax **underdoses concentration-dependent aminoglycosides** — agent must
     guideline-anchor + flag exposure-target mismatch + TDM (verified gentamicin/amikacin).
