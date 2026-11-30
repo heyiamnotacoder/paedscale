@@ -171,6 +171,13 @@ def compute_pediatric_dose(
     size = dosing_weight(size_descriptor, weight_kg=weight_kg, height_cm=height_cm, sex=sex,
                          age_years=age_years, postnatal_age_weeks=postnatal_age_weeks)
     size_wt = size.weight_kg   # CL and Vd scale on the dosing weight; per-kg doses stay per TBW
+    if size_wt > weight_kg:
+        # CL and Vd both rise with the dosing weight, so any such dose exceeds the TBW dose.
+        warnings.append(
+            f"ABOVE THE TOTAL-BODY-WEIGHT DOSE: {size.label.lower()} ({size_wt:.1f} kg) is more "
+            f"than the child's total body weight ({weight_kg:g} kg), so this dose is higher than "
+            "the dose built on total body weight. Check the descriptor fits this child."
+        )
 
     fm = fm or {}
     fm_total = sum(fm.values()) if fm else 0.0

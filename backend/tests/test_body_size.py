@@ -3,6 +3,10 @@
 Expected weights are hand-worked from the published sources, not from the code:
   IBW  = CDC 2000 BMI-for-age P50 (bmiagerev.csv, column P50) x height(m)^2
          boy 120.5 mo: 16.64613844 kg/m^2; girl 180.5 mo: 19.9305662 kg/m^2
+         boy 10 y, 140 cm: 16.646 x 1.96 = 32.63 kg; girl 15 y, 165 cm: 19.931 x 2.7225 = 54.26 kg
+  LBW  = 3.8 x 0.02154 x WT^0.6469 x HT^0.7236 (Peters 2011 x3.8 on Bird 2003 eECV)
+         55 kg, 140 cm: eECV 10.281 L -> 39.07 kg;  50 kg, 150 cm: eECV 10.161 L -> 38.61 kg
+  AdjBW = IBW + 0.4 (TBW - IBW) (Kendrick 2010): boy 32.63 + 0.4 x 22.37 = 41.58 kg
 Run: python3 -m pytest -q tests/test_body_size.py
 """
 
@@ -20,6 +24,25 @@ VANCO = dict(drug="vancomycin", cl_adult_l_h=4.6, vd_adult_l=49.0, fm={"renal_gf
 def test_ideal_body_weight_uses_the_cdc_median_bmi_for_age_and_sex():
     assert dosing_weight("ibw", **BOY_10Y).weight_kg == pytest.approx(32.63, abs=0.1)
     assert dosing_weight("ibw", **GIRL_15Y).weight_kg == pytest.approx(54.26, abs=0.1)
+
+
+def test_lean_body_weight_follows_peters_and_needs_no_sex():
+    assert dosing_weight("lbw", **BOY_10Y).weight_kg == pytest.approx(39.07, abs=0.1)
+    assert dosing_weight("lbw", weight_kg=50.0, height_cm=150.0, age_years=12.0).weight_kg \
+        == pytest.approx(38.61, abs=0.1)
+    assert "PMID 21498495" in " ".join(dosing_weight("lbw", **BOY_10Y).citations)
+
+
+def test_adjusted_body_weight_adds_forty_percent_of_the_excess_over_ideal():
+    adj = dosing_weight("adjbw", **BOY_10Y)
+    assert adj.weight_kg == pytest.approx(41.58, abs=0.1)
+    assert "PMID 22477800" in " ".join(adj.citations)
+
+
+@pytest.mark.parametrize("descriptor", ["lbw", "adjbw"])
+def test_lean_and_adjusted_weight_never_guess_height(descriptor):
+    with pytest.raises(ValueError, match="height"):
+        dosing_weight(descriptor, **{**BOY_10Y, "height_cm": None})
 
 
 def test_ideal_body_weight_cites_the_method_and_the_growth_table():
@@ -54,6 +77,23 @@ def test_ideal_weight_dose_is_lower_than_the_total_weight_dose_for_an_obese_chil
     assert ibw.cl_child_l_h < tbw.cl_child_l_h
     assert ibw.vd_child_l < tbw.vd_child_l
     assert ibw.recommended_dose_mg_per_day < tbw.recommended_dose_mg_per_day
+
+
+
+def test_a_descriptor_that_raises_the_dose_above_the_tbw_dose_is_flagged():
+    thin_tall_girl = {**GIRL_15Y, "weight_kg": 40.0}           # IBW 54.3 kg > TBW 40 kg
+    r = compute_pediatric_dose(**VANCO, **thin_tall_girl, size_descriptor="ibw")
+    assert r.body_size.weight_kg > 40.0
+    assert any("ABOVE THE TOTAL-BODY-WEIGHT DOSE" in w for w in r.warnings), r.warnings
+    lower = compute_pediatric_dose(**VANCO, **BOY_10Y, size_descriptor="ibw")
+    assert not any("ABOVE THE TOTAL-BODY-WEIGHT DOSE" in w for w in lower.warnings)
+
+
+def test_toxic_bound_still_stops_a_dose_built_on_a_chosen_descriptor():
+    r = compute_pediatric_dose(**VANCO, **BOY_10Y, size_descriptor="adjbw",
+                               toxic_dose_mg_per_kg_per_day=1.0)
+    assert r.blocked and r.recommended_dose_mg_per_day is None
+    assert "TOXIC" in r.block_reason
 
 
 # ---- API (/pk, no key) --------------------------------------------------------------------

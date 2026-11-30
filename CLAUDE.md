@@ -20,7 +20,7 @@ PaedScale encodes the gap between the naive linear line and the true maturation 
 ```
 frontend/index.html         self-contained UI (form → /calculate/stream → graded result + chat)
 backend/                    (run all commands from here; backend/ is the package root)
-  engine/                   deterministic backbone (no I/O, no LLM)
+  engine/                   deterministic backbone (no LLM; no I/O except engine/data/ tables)
     constants.py            MATURATION params (TM50/Hill) ONLY — engine backbone. NO per-drug PK.
     pk_engine.py            DETERMINISTIC math: allometry × maturation, dose solve, oral-F, safety
     ages.py                 ONE resolver for PMA / GA / postnatal age (dose and renal share it)

@@ -138,10 +138,10 @@ def _lms(sex: str, age_years: float) -> tuple[float, float, float]:
     return _lms_rows()[(_SEX_CODE[sex], months + 0.5)]
 
 
-def _check_inputs(d: str, weight_kg: float, height_cm: Optional[float], sex: Optional[str],
-                  age: Optional[float]) -> tuple[float, Optional[str]]:
-    """Validate what descriptor `d` needs; returns (height in m, normalised sex)."""
-    name = LABELS[d]
+def _check_inputs(descriptor: str, weight_kg: float, height_cm: Optional[float],
+                  sex: Optional[str], age: Optional[float]) -> tuple[float, Optional[str]]:
+    """Validate what `descriptor` needs; returns (height in m, normalised sex or None)."""
+    name = LABELS[descriptor]
     if age is None:
         raise ValueError(f"{name} needs the child's postnatal age; it is not guessed.")
     if age < MIN_AGE_YEARS:
@@ -153,16 +153,48 @@ def _check_inputs(d: str, weight_kg: float, height_cm: Optional[float], sex: Opt
                          "ends there. Dose on total body weight.")
     if height_cm is None or height_cm <= 0:
         raise ValueError(f"{name} needs the child's height; it is never guessed.")
-    h = height_cm / 100.0
-    bmi = weight_kg / h ** 2
+    height_m = height_cm / 100.0
+    bmi = weight_kg / height_m ** 2
     if not (MIN_BMI <= bmi <= MAX_BMI):
         raise ValueError(f"Height {height_cm:g} cm is implausible for weight {weight_kg:g} kg "
                          f"(BMI {bmi:.0f}); check the entry.")
-    sx = (sex or "").strip().lower() or None
-    if d in ("ibw", "adjbw") and sx not in _SEX_CODE:
+    sex_norm = (sex or "").strip().lower() or None
+    if _NEEDS_SEX[descriptor] and sex_norm not in _SEX_CODE:
         raise ValueError(f"{name} needs the child's sex (female or male): the CDC median BMI "
                          "differs by sex.")
-    return h, sx
+    return height_m, sex_norm
+
+
+def _ideal(weight_kg: float, height_m: float, sex: str, age: float) -> DosingWeight:
+    _, m50, _ = _lms(sex, age)
+    return DosingWeight(
+        "ibw", LABELS["ibw"], m50 * height_m ** 2, weight_kg,
+        f"BMI method: CDC median BMI for age and sex ({m50:.2f} kg/m²) × height² "
+        f"({height_m:.2f} m)²",
+        (CITE_IBW_BMI, CITE_IBW_COMPARED, CITE_CDC))
+
+
+def _lean(weight_kg: float, height_m: float, sex: Optional[str], age: float) -> DosingWeight:
+    ecv = ECV_COEF * weight_kg ** ECV_WT_EXP * (height_m * 100.0) ** ECV_HT_EXP
+    return DosingWeight(
+        "lbw", LABELS["lbw"], LBW_PER_ECV * ecv, weight_kg,
+        f"Peters: {LBW_PER_ECV} × eECV; eECV = {ECV_COEF} × WT^{ECV_WT_EXP} × HT(cm)^{ECV_HT_EXP} "
+        f"= {ecv:.2f} L",
+        (CITE_LBW, CITE_ECV))
+
+
+def _adjusted(weight_kg: float, height_m: float, sex: str, age: float) -> DosingWeight:
+    ideal = _ideal(weight_kg, height_m, sex, age)
+    return DosingWeight(
+        "adjbw", LABELS["adjbw"], ideal.weight_kg + ADJBW_FACTOR * (weight_kg - ideal.weight_kg),
+        weight_kg,
+        f"IBW + {ADJBW_FACTOR} × (TBW − IBW), IBW {ideal.weight_kg:.1f} kg ({ideal.formula})",
+        (CITE_ADJBW,) + ideal.citations)
+
+
+# One row per descriptor other than TBW: does it need sex, and how it is computed.
+_NEEDS_SEX = {"ibw": True, "lbw": False, "adjbw": True}
+_RESOLVE = {"ibw": _ideal, "lbw": _lean, "adjbw": _adjusted}
 
 
 def dosing_weight(descriptor: Optional[str] = "tbw", *, weight_kg: float,
@@ -175,20 +207,13 @@ def dosing_weight(descriptor: Optional[str] = "tbw", *, weight_kg: float,
     this child (missing height, sex or age; age outside 2 to < 20 years; implausible BMI). It
     never guesses a missing input.
     """
-    d = normalise_descriptor(descriptor)
-    if d == "tbw":
+    descriptor = normalise_descriptor(descriptor)
+    if descriptor == "tbw":
         return DosingWeight("tbw", LABELS["tbw"], weight_kg, weight_kg,
                             "measured total body weight", ())
     age = size_age_years(age_years, postnatal_age_weeks)
-    h, sx = _check_inputs(d, weight_kg, height_cm, sex, age)
-    if d == "ibw":
-        _, m50, _ = _lms(sx, age)
-        return DosingWeight(
-            "ibw", LABELS["ibw"], m50 * h ** 2, weight_kg,
-            f"BMI method: CDC median BMI for age and sex ({m50:.2f} kg/m²) × height² "
-            f"({h:.2f} m)²",
-            (CITE_IBW_BMI, CITE_IBW_COMPARED, CITE_CDC))
-    raise ValueError(f"{LABELS[d]} is not available yet.")
+    height_m, sex_norm = _check_inputs(descriptor, weight_kg, height_cm, sex, age)
+    return _RESOLVE[descriptor](weight_kg, height_m, sex_norm, age)
 
 
 def size_refusal_for_case(case: dict) -> Optional[str]:
