@@ -93,6 +93,8 @@ class DoseResult:
     # weight; CL and Vd are scaled on body_size.weight_kg, which differs only when the
     # clinician chose a descriptor other than TBW. Every mg/kg figure is per kg TBW.
     body_size: Optional[DosingWeight] = None
+    # Cited population model that replaced allometry x maturation (engine/critical_illness.py).
+    population_model: Optional[dict] = None
 
 
 # Gestational age assumed when PMA and GA are not given (term).
@@ -157,6 +159,10 @@ def compute_pediatric_dose(
     size_descriptor: str = "tbw",
     height_cm: Optional[float] = None,
     sex: Optional[str] = None,
+    # Cited population model for a critically ill child (engine/critical_illness.py only):
+    # {"cl_l_h", "vd_l", "interval_h", "label", "pmid", "doi"}. Its typical CL and V replace
+    # allometry x maturation. Like `maturation`, never in the agent tool schema.
+    population_model: Optional[dict] = None,
 ) -> DoseResult:
     """Scale adult PK to a pediatric dose via allometry × pathway-wise maturation.
 
@@ -289,6 +295,13 @@ def compute_pediatric_dose(
         )
 
     vd_child = vd_adult_l * allometric_scale(size_wt, VD_EXPONENT)
+    if population_model is not None:
+        cl_child, vd_child = _population_cl_vd(population_model, mods)
+        warnings.append(
+            f"POPULATION MODEL USED: {population_model.get('label', 'cited model')} (PMID "
+            f"{population_model.get('pmid', '?')}). Clearance and volume come from this model, "
+            "not allometry × maturation; the pathway breakdown shows the estimate it replaced."
+        )
     half_life = math.log(2) * vd_child / cl_child if cl_child > 0 else float("inf")
     cl_fraction_adult = cl_child / cl_adult_l_h if cl_adult_l_h else float("nan")
 
@@ -303,6 +316,7 @@ def compute_pediatric_dose(
         target_metric=target_metric,
         warnings=warnings,
         body_size=size,
+        population_model=population_model,
     )
 
     # ---- route viability HARD STOP ----------------------------------------
@@ -426,6 +440,12 @@ def compute_pediatric_dose(
                 "EXTENSION to avoid accumulation, not just a smaller dose."
             )
 
+    # A cited population model's interval replaces the half-life-scaled one.
+    if population_model is not None and population_model.get("interval_h"):
+        result.suggested_interval_h = float(population_model["interval_h"])
+        result.dose_basis += (f" Interval {result.suggested_interval_h:g} h from the population "
+                              "model's paper.")
+
     # ---- safety bounds ----------------------------------------------------
     dpk = result.recommended_dose_mg_per_kg_per_day
     if dpk is not None:
@@ -447,6 +467,20 @@ def compute_pediatric_dose(
             )
 
     return result
+
+
+def _population_cl_vd(model: dict, modifiers: dict) -> tuple[float, float]:
+    """Validated (CL, V) from a population model; refuses stacking with an interaction."""
+    if modifiers:
+        raise ValueError("A population model cannot be combined with interaction modifiers: no "
+                         "cited rule stacks them.")
+    out = []
+    for k in ("cl_l_h", "vd_l"):
+        v = model.get(k)
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0:
+            raise ValueError(f"Population model {k} must be a positive finite number, got {v!r}.")
+        out.append(float(v))
+    return out[0], out[1]
 
 
 def size_descriptor_comparison(**case) -> list[dict]:
@@ -514,4 +548,6 @@ def result_to_dict(r: DoseResult) -> dict:
         "warnings": r.warnings,
         "blocked": r.blocked,
         "block_reason": r.block_reason,
+        # Only when a cited population model was used, so other outputs are unchanged.
+        **({"population_model": dict(r.population_model)} if r.population_model else {}),
     }

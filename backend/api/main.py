@@ -35,6 +35,7 @@ from engine.ages import age_refusal, resolve_case_ages  # noqa: E402
 from engine.renal import renal_assessment_for_case  # noqa: E402
 from engine.body_size import body_size_to_dict, size_kwargs, size_refusal_for_case  # noqa: E402
 from engine.calculator import calculator_dose, unsourced_fields  # noqa: E402
+from engine.critical_illness import assess_critical_illness  # noqa: E402
 
 # Chat follow-ups are a single cheap call; default to the orchestrator model so it always works,
 # override with CHAT_MODEL (e.g. claude-sonnet-5) to make them cheaper/faster.
@@ -121,6 +122,14 @@ class Case(BaseModel):
     # Other medicines the child takes. Cited CYP inhibitors/inducers adjust clearance
     # (engine/interactions.py); unknown ones are reported as "interaction not assessed".
     comedications: list[str] | None = None
+    # Critical illness (engine/critical_illness.py, issue #17). Defaults leave every output as
+    # before. ECMO and hypothermia use a cited population model when one covers the child, else
+    # the dose is unchanged and flagged; a MEASURED (timed urine) creatinine clearance above the
+    # ARC threshold may raise renal clearance (engine/renal.py). Bedside eGFR never does.
+    ecmo: bool = False
+    therapeutic_hypothermia: bool = False
+    measured_crcl_ml_min_1_73m2: float | None = Field(
+        default=None, gt=0, description="Measured 8-24 h urine creatinine clearance, mL/min/1.73 m^2")
 
 
 @app.get("/")
@@ -331,6 +340,12 @@ def pk(case: Case):
     interactions = assess_interactions(case.comedications, **kwargs)
     if interactions and interactions["pathway_modifiers"]:
         kwargs["pathway_modifiers"] = interactions["pathway_modifiers"]
+    critical = assess_critical_illness(
+        ecmo=case.ecmo, therapeutic_hypothermia=case.therapeutic_hypothermia,
+        serum_creatinine_mg_dl=case.serum_creatinine_mg_dl,
+        renal=asdict(renal) if renal else None, dossier=seed, **kwargs)
+    if critical and critical["population_model"]:
+        kwargs["population_model"] = critical["population_model"]
     result = compute_pediatric_dose(**kwargs)
     out = result_to_dict(result)
     if case.size_descriptor is not None:
@@ -347,6 +362,8 @@ def pk(case: Case):
             out["parameter_uncertainty"] = None
     if interactions is not None:
         out["interactions"] = interactions
+    if critical is not None:
+        out["critical_illness"] = critical
     return out
 
 
