@@ -14,6 +14,7 @@ import json
 import os
 import queue
 import threading
+from dataclasses import asdict
 from typing import Literal
 
 from dotenv import load_dotenv
@@ -27,11 +28,9 @@ load_dotenv()  # pulls ANTHROPIC_API_KEY from backend/.env
 from agents.agent import ORCHESTRATOR_MODEL, run_case  # noqa: E402  (after load_dotenv)
 from engine.child_pugh import hi_gate_error  # noqa: E402
 from engine.uncertainty import INTERACTIVE_DRAWS, dose_uncertainty_interval  # noqa: E402
-from engine.pk_engine import (  # noqa: E402
-    compute_pediatric_dose,
-    renal_function_fraction_from_labs,
-    result_to_dict,
-)
+from engine.pk_engine import compute_pediatric_dose, result_to_dict  # noqa: E402
+from engine.ages import age_refusal, resolve_case_ages  # noqa: E402
+from engine.renal import renal_assessment_for_case  # noqa: E402
 
 # Chat follow-ups are a single cheap call; default to the orchestrator model so it always works,
 # override with CHAT_MODEL (e.g. claude-sonnet-5) to make them cheaper/faster.
@@ -64,15 +63,6 @@ def _oracle_pk() -> dict:
         return json.load(f)["drugs"]
 
 
-def _renal_fraction(case: "Case") -> float:
-    """Renal organ-function modifier from labs (bedside Schwartz). No labs / no impairment
-    → 1.0 (no silent reduction). Mirrors agent._normalize_case for the /calculate path."""
-    if not case.renal_impairment:
-        return 1.0
-    frac = renal_function_fraction_from_labs(case.height_cm, case.serum_creatinine_mg_dl)
-    return frac if frac is not None else 1.0
-
-
 def _enforce_hi_gate(case: "Case") -> None:
     """Same incomplete-HI rejection as the form. Age does not switch facades."""
     err = hi_gate_error(case.model_dump())
@@ -90,7 +80,7 @@ class Case(BaseModel):
     postnatal_age_weeks: float | None = None
     renal_impairment: bool = False
     hepatic_impairment: bool = False
-    serum_creatinine_mg_dl: float | None = None  # for bedside-Schwartz eGFR when renal-impaired
+    serum_creatinine_mg_dl: float | None = None  # Schwartz eGFR vs age-expected GFR (renal OF)
     height_cm: float | None = None               # required alongside creatinine for Schwartz
     child_pugh: str | None = None                # "A" | "B" | "C" — noted only (drug-specific)
     # Child-Pugh calculate-from-labs mode (optional; server computes class when all three labs set)
@@ -290,6 +280,14 @@ def pk(case: Case):
     seed = oracle.get(case.drug.strip().lower())
     if not seed:
         raise HTTPException(404, f"'{case.drug}' not in eval oracle {sorted(oracle)}")
+    # Same renal mapping as agent._normalize_case. None when no labs; abstained → OF 1.0.
+    renal = renal_assessment_for_case(case.model_dump())
+    if renal and renal.safety_stop:
+        raise HTTPException(400, " ".join(renal.notes))
+    # Unusable ages are the caller's fault (400); anything the engine raises after this is a bug.
+    refusal = age_refusal(resolve_case_ages(case.model_dump()))
+    if refusal:
+        raise HTTPException(400, refusal)
     kwargs = dict(
         drug=case.drug, weight_kg=case.weight_kg,
         cl_adult_l_h=seed["cl_adult_l_h"], vd_adult_l=seed["vd_adult_l"],
@@ -298,7 +296,7 @@ def pk(case: Case):
         gestational_age_weeks=case.gestational_age_weeks,
         postnatal_age_weeks=case.postnatal_age_weeks,
         adult_dose_mg_per_day=seed.get("typical_adult_dose_mg_per_day"),
-        renal_function_fraction=_renal_fraction(case),
+        renal_function_fraction=renal.renal_function_fraction if renal else 1.0,
         hepatic_function_fraction=1.0,  # drug-specific; no automatic hepatic reduction
         route=case.route,
         oral_bioavailability=seed.get("oral_bioavailability", 1.0),
@@ -306,6 +304,7 @@ def pk(case: Case):
         effective_dose_mg_per_kg_per_day=seed.get("effective_dose_mg_per_kg_per_day"),
     )
     out = result_to_dict(compute_pediatric_dose(**kwargs))
+    out["renal_assessment"] = asdict(renal) if renal else None
     if not out.get("blocked"):
         # Same seeded 90% parameter-uncertainty interval the agent attaches. Optional context:
         # a failure here must never discard the engine dose.
