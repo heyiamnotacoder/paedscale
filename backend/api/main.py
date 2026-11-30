@@ -33,7 +33,7 @@ from engine.pk_engine import (compute_pediatric_dose, result_to_dict,  # noqa: E
                               size_descriptor_comparison)
 from engine.ages import age_refusal, resolve_case_ages  # noqa: E402
 from engine.renal import renal_assessment_for_case  # noqa: E402
-from engine.body_size import body_size_to_dict, size_kwargs, size_refusal_for_case  # noqa: E402
+from engine.body_size import body_size_payload, size_kwargs, size_refusal_for_case  # noqa: E402
 
 # Chat follow-ups are a single cheap call; default to the orchestrator model so it always works,
 # override with CHAT_MODEL (e.g. claude-sonnet-5) to make them cheaper/faster.
@@ -333,8 +333,8 @@ def pk(case: Case):
     result = compute_pediatric_dose(**kwargs)
     out = result_to_dict(result)
     if case.size_descriptor is not None:
-        out["body_size"] = {**body_size_to_dict(result.body_size),
-                            "comparison": size_descriptor_comparison(**kwargs)}
+        out["body_size"] = body_size_payload(
+            result.body_size, lambda: size_descriptor_comparison(**kwargs))
     out["renal_assessment"] = asdict(renal) if renal else None
     if not out.get("blocked"):
         # Same seeded 90% parameter-uncertainty interval the agent attaches. Optional context:

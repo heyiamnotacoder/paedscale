@@ -27,6 +27,8 @@ EXT_OUTPUT = os.path.join(EXT, "output")
 EXTENSION = os.path.join(EXT, "extension")
 HERE = os.path.dirname(os.path.abspath(__file__))
 BUILD = os.path.join(HERE, "build")
+with open(os.path.join(HERE, "gtop_terms.json")) as _f:
+    GTOP_TERMS = json.load(_f)   # Guide to Pharmacology IDs, from its data download
 
 METHOD_LABEL = {"weight_linear": "Weight-linear", "bsa": "Body surface area",
                 "allometry": "Allometry only", "allometry_class": "Allometry + class rule (A1)",
@@ -493,7 +495,7 @@ def table_and_figure_counts(markdown: str) -> dict:
             "supp_figures": len(re.findall(r"^## Figure S", supp, flags=re.M))}
 
 
-def _section(markdown: str, heading: str) -> str:
+def section(markdown: str, heading: str) -> str:
     i = markdown.index(heading) + len(heading)
     j = markdown.find("\n#", i)
     return markdown[i:j if j >= 0 else None]
@@ -510,14 +512,14 @@ def bjcp_problems(markdown: str) -> list[str]:
         out.append(f"title has {len(title)} characters (limit 150)")
     if re.search(r"\b[A-Z]{2,}\b", title):
         out.append("title contains an abbreviation")
-    abstract = _section(markdown, "# Abstract")
+    abstract = section(markdown, "# Abstract")
     if len(abstract.split()) > 250:
         out.append(f"abstract has {len(abstract.split())} words (limit 250)")
     for h in ("**Aim.**", "**Methods.**", "**Results.**", "**Conclusion.**"):
         if h not in abstract:
             out.append(f"abstract lacks {h}")
     for box in ("## What is already known about this subject", "## What this study adds"):
-        bullets = [b for b in _section(markdown, box).splitlines() if b.startswith("- ")]
+        bullets = [b for b in section(markdown, box).splitlines() if b.startswith("- ")]
         words = sum(len(b.split()) - 1 for b in bullets)
         if len(bullets) > 3 or words > 50:
             out.append(f"{box[3:]}: {len(bullets)} bullets, {words} words (limits 3 and 50)")
@@ -527,14 +529,89 @@ def bjcp_problems(markdown: str) -> list[str]:
     return out
 
 
+_NOT_PROSE = ("#", "|", "Table:", "![", "$$")
+# Spans a link must not go inside: code, an existing link, a URL, inline math.
+_PROTECTED = re.compile(r"`[^`]*`|\[[^\]]*\]\([^)]*\)|https?://\S+|\$[^$]*\$")
+
+
+def _gtop_url(term: str, gtop: dict) -> str:
+    if term in gtop["targets"]:
+        return gtop["target_url"].format(id=gtop["targets"][term])
+    return gtop["ligand_url"].format(id=gtop["ligands"][term])
+
+
+def _term(term: str) -> re.Pattern:
+    """A whole term: not part of a hyphenated or longer word (morphine-6-glucuronide)."""
+    return re.compile(rf"(?<![-\w\[]){re.escape(term)}(?![-\w])", flags=re.I)
+
+
+def _prose_lines(lines: list[str]) -> list[int]:
+    """Indexes of running-text lines: not headings, tables, captions or display math."""
+    out, in_math = [], False
+    for i, line in enumerate(lines):
+        if line.strip() == "$$":
+            in_math = not in_math
+        elif not in_math and not line.startswith(_NOT_PROSE):
+            out.append(i)
+    return out
+
+
+def _first_free(pattern: re.Pattern, line: str) -> re.Match | None:
+    protected = [m.span() for m in _PROTECTED.finditer(line)]
+    return next((m for m in pattern.finditer(line)
+                 if not any(a < m.end() and m.start() < b for a, b in protected)), None)
+
+
+def link_gtop(markdown: str, gtop: dict) -> tuple[str, list[str]]:
+    """Link each Guide to Pharmacology term at its first mention in the running text of the
+    main body (Introduction to Declarations), never inside code, math, URLs or other links.
+    Returns the text and the linked terms."""
+    start, end = markdown.index("# Introduction"), markdown.index("# Declarations")
+    lines = markdown[start:end].split("\n")
+    prose = _prose_lines(lines)
+    linked = []
+    for term in [*gtop["targets"], *gtop["ligands"]]:
+        pattern = _term(term)
+        for i in prose:
+            m = _first_free(pattern, lines[i])
+            if m:
+                line = lines[i]
+                lines[i] = f"{line[:m.start()]}[{m.group(0)}]({_gtop_url(term, gtop)}){line[m.end():]}"
+                linked.append(term)
+                break
+    return markdown[:start] + "\n".join(lines) + markdown[end:], sorted(linked, key=str.lower)
+
+
+def nomenclature_statement(linked: list[str], gtop: dict, text: str) -> str:
+    """The Declarations' list of linked terms, and the terms in `text` the Guide lacks."""
+    terms = _and([f"[{t}]({_gtop_url(t, gtop)})" for t in linked])
+    version = f" (version {gtop['version']})" if gtop.get("version") else ""
+    missing = [t for t in gtop["no_entry"] if _term(t).search(text)]
+    out = (f"**Nomenclature.** Key ligands and targets are linked at first mention in the text to "
+           f"the IUPHAR/BPS Guide to Pharmacology{version}: {terms}.")
+    for ours, theirs in gtop.get("guide_names", {}).items():
+        if ours in linked:
+            out += f" {ours[0].upper()}{ours[1:]} is listed in the Guide as {theirs}."
+    if missing:
+        names = _and(missing)
+        out += f" {names[0].upper()}{names[1:]} {'has' if len(missing) == 1 else 'have'} no entry in the Guide."
+    return out
+
+
+NOMENCLATURE_SLOT = "\x00nomenclature\x00"
+
+
 def render_manuscript(template: str, v: dict) -> str:
     """Fill the template, with the word, table and figure counts of the filled text itself."""
-    draft = render(template, {**v, "word_count": "0", "n_tables": "0", "n_figures": "0",
+    draft = render(template, {**v, "word_count": "0", "n_tables": "0", "n_figures": "0", "nomenclature": "",
                               "n_supp_tables": "0", "n_supp_figures": "0"})
     c = table_and_figure_counts(draft)
-    return render(template, {**v, "word_count": f"{word_count(draft):,}", "n_tables": c["tables"],
+    text = render(template, {**v, "word_count": f"{word_count(draft):,}", "n_tables": c["tables"],
                              "n_figures": c["figures"], "n_supp_tables": _n_of(c["supp_tables"], "table"),
-                             "n_supp_figures": _n_of(c["supp_figures"], "figure")})
+                             "n_supp_figures": _n_of(c["supp_figures"], "figure"),
+                             "nomenclature": NOMENCLATURE_SLOT})
+    text, linked = link_gtop(text, GTOP_TERMS)
+    return text.replace(NOMENCLATURE_SLOT, nomenclature_statement(linked, GTOP_TERMS, text))
 
 
 def check_provenance(prov: dict) -> None:
@@ -678,18 +755,23 @@ def all_values(results: dict, refset: dict, ext: dict, agreement: dict, flow: di
     return v
 
 
-def _pdf(html_path: str, pdf_path: str) -> None:
+def print_pdf(html_path: str, pdf_path: str) -> None:
     subprocess.run(["node", os.path.join(HERE, "pdf.js"), html_path, pdf_path], check=True)
 
 
-def main(pdf: bool = False) -> None:
+def load_values() -> dict:
+    """Every manuscript value, from the committed outputs (provenance checked)."""
     with open(os.path.join(OUTPUT, "results.json")) as f:
         results = json.load(f)
     with open(os.path.join(BENCH, "reference_set.json")) as f:
         refset = json.load(f)
+    return all_values(results, refset, *load_external())
+
+
+def main(pdf: bool = False) -> None:
     with open(os.path.join(HERE, "manuscript.md")) as f:
         template = f.read()
-    text = render_manuscript(template, all_values(results, refset, *load_external()))
+    text = render_manuscript(template, load_values())
     problems = bjcp_problems(text)
     if problems:
         raise ValueError("the manuscript breaks the journal's limits: " + "; ".join(problems))
@@ -706,7 +788,7 @@ def main(pdf: bool = False) -> None:
                     "--resource-path", BUILD + ":" + HERE, "--metadata", "lang=en", "--mathml"],
                    check=True, cwd=BUILD)
     if pdf:
-        _pdf(html, os.path.join(BUILD, "manuscript.pdf"))
+        print_pdf(html, os.path.join(BUILD, "manuscript.pdf"))
     print("wrote", md, html, "and PDF" if pdf else "")
 
 

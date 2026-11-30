@@ -117,3 +117,29 @@ def test_the_recommendation_carries_the_four_weight_comparison():
     rec = _run({**BOY, "size_descriptor": "ibw"}, {})
     assert [r["descriptor"] for r in rec["body_size"]["comparison"]] == \
         ["tbw", "ibw", "lbw", "adjbw"]
+
+
+def test_a_mg_per_day_only_dose_still_names_its_dosing_weight():
+    from agents.agent import attach_body_size
+    state = {"last_body_size": {"descriptor": "ibw", "label": "Ideal body weight",
+                                "dosing_weight_kg": 32.6, "total_body_weight_kg": 55,
+                                "formula": "", "citations": [], "warnings": []}}
+    rec = attach_body_size({"blocked": False, "final_dose_mg_per_kg_per_day": None,
+                            "final_dose_mg_per_day": 1100.0, "flags": []},
+                           state, _normalize_case(BOY))
+    assert rec["body_size"]["descriptor"] == "ibw"
+
+
+def test_a_failing_comparison_never_discards_the_engine_dose():
+    from unittest.mock import patch
+    with patch("agents.agent.size_descriptor_comparison", side_effect=RuntimeError("boom")):
+        out = _compute({**BOY, "size_descriptor": "ibw"}, {})
+    assert out["recommended_dose_mg_per_day"] and out["body_size"]["comparison"] is None
+
+
+def test_a_withheld_dose_keeps_the_obesity_flag_but_does_not_say_what_it_was_built_on():
+    from agents.agent import attach_body_size
+    rec = attach_body_size({"blocked": True, "final_dose_mg_per_kg_per_day": None, "flags": []},
+                           {}, _normalize_case({**BOY, "weight_kg": 55}))
+    obesity = [f for f in rec["flags"] if f.startswith("OBESITY")]
+    assert obesity and "Dose built on" not in obesity[0]
