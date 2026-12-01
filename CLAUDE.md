@@ -61,6 +61,10 @@ backend/                    (run all commands from here; backend/ is the package
   tests/                    pytest; test_agent.py needs key + network, the rest run in CI
   benchmark/                FDA-label benchmark (harness only; product code never imports it)
     PROTOCOL.md             pre-registered protocol + dated amendments — read before touching benchmark/
+  prospective/              AIIMS silent-mode validation harness (harness only; product never imports it;
+                            no network, no agent). Docs in docs/prospective/; real records only in the
+                            gitignored prospective/data/; editing docs/prospective/sap.md needs a new
+                            entry in prospective/sap_freeze.json (a test checks the hash)
   skills/                   lean markdown skills (mechanism, pubmed, openfda, webfetch, edge_cases)
   eval_data/                ANSWER KEYS ONLY — harness never product path
 ```

@@ -1,0 +1,13 @@
+{
+  "about": "SHA-256 of docs/prospective/sap.md (line endings as LF) at each version. A version is 'frozen' only after the principal investigator signs it off, and must be dated before the first enrolment. tests/test_prospective_sap_freeze.py fails if the SAP changes without a new entry.",
+  "versions": [
+    {
+      "version": "1.0",
+      "date": "2026-12-01",
+      "status": "draft",
+      "sha256": "6ce5b89e56c5a7b0a973c9015ba7b0523f94fb5af3d5dfe8fdfe72eebae0a2aa",
+      "code_commit": "70d98f7fe24e",
+      "note": "First draft, written with the analysis code before any real data exist; awaiting PI sign-off and IEC review."
+    }
+  ]
+}
