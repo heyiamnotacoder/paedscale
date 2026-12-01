@@ -2696,7 +2696,7 @@ function qcCsv(sw, pk, d){
   const mods = Object.entries(ix.pathway_modifiers||{});
   const notApplied = (ix.comedications||[]).filter(c=>c.status!=="applied").map(c=>`${t(c.name)} (${t(c.status)})`);
   const mark = qcChildMark(sw, d);
-  const head = [`# PaedScale quick calculator: ${t(sw.label)}. Text after each label is percent-encoded where it holds a separator / quote / | or % (decode with decodeURIComponent).`,
+  const head = [`# PaedScale quick calculator: ${t(sw.label)}. Decision support - not a prescription. Text after each label is percent-encoded where it holds a separator / quote / | or % (decode with decodeURIComponent).`,
     `# drug: ${t(pk.drug)} | target metric: ${pk.target_metric} | route: ${pk.route} | units: ${sw.units}`,
     `# ${t(sw.kind)} | ${sw.n_draws} draws | seed ${sw.seed} | weight-linear: ${t(sw.weight_linear_basis)}`,
     `# PK sources: ` + Object.entries(sw.pk_sources||{}).map(([k,s])=>`${k} ${t(s)}`).join(" | "),
