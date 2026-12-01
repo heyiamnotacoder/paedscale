@@ -76,8 +76,9 @@ def test_an_invalid_record_is_a_data_quality_failure_not_an_exclusion(results):
 
 def test_every_record_is_accounted_for_in_the_patient_flow(results):
     flow = results["flow"]
-    assert flow == {"records": 8, "data_quality_failures": 1, "excluded": 2, "eligible": 5,
-                    "abstained": 1, "predicted": 4, "no_primary_level": 0, "primary": 4}
+    counts = {k: v for k, v in flow.items() if isinstance(v, int)}
+    assert counts == {"records": 8, "data_quality_failures": 1, "excluded": 2, "eligible": 5,
+                      "abstained": 1, "predicted": 4, "no_primary_level": 0, "primary": 4}
 
 
 def test_a_rerun_gives_identical_results():
@@ -110,6 +111,32 @@ def test_abstention_is_an_outcome_over_the_eligible_patients(results):
     assert ab["reasons"] == [{"study_id": "PS-0005", "reason": "SAFETY STOP — test"}]
 
 
+def test_duplicate_study_ids_are_data_quality_failures_not_two_children():
+    a = record("PS-0011", levels=[(3.0, 5.0, True)])
+    out = analyse([a, copy.deepcopy(a), record("PS-0012", levels=[(3.0, 6.0, True)])],
+                  predict=lambda r: dict(stub_predict(dict(r, study_id="PS-0006")),
+                                         predicted_mg_l=[5.0]), n_boot=20, seed=1)
+    assert [f["study_id"] for f in out["data_quality_failures"]] == ["PS-0011", "PS-0011"]
+    assert [r["study_id"] for r in out["primary"]["rows"]] == ["PS-0012"]
+
+
+def test_a_level_drawn_before_any_dose_has_no_fold_error_and_does_not_stop_the_run():
+    rec = record("PS-0013", levels=[(0.0, 3.0, True), (3.0, 5.0, True)])
+    out = analyse([rec], predict=lambda r: dict(stub_predict(dict(r, study_id="PS-0006")),
+                                                predicted_mg_l=[0.0, 5.0]), n_boot=20, seed=1)
+    assert out["flow"]["levels"]["before_first_dose"] == 1
+    assert [r["time_h"] for r in out["primary"]["rows"]] == [3.0]
+    assert [r["time_h"] for r in out["sensitivity_all_levels"]["rows"]] == [3.0]
+
+
+def test_children_assumed_term_are_reported():
+    rec = record("PS-0014", levels=[(3.0, 5.0, True)], age_years=0.1, postnatal_age_days=37)
+    pred = dict(stub_predict(dict(rec, study_id="PS-0006")),
+                warnings=["PMA not supplied for a child < 2 yr — assumed TERM gestation (40 wk)."])
+    out = analyse([rec], predict=lambda r: pred, n_boot=20, seed=1)
+    assert out["assumed_term"] == ["PS-0014"]
+
+
 def test_a_trough_charted_at_the_next_dose_start_is_not_during_the_infusion():
     doses = [{"time_h": t, "dose_mg": 100.0, "infusion_h": 1.0, "time_exact": True}
              for t in (0.0, 12.0)]
@@ -137,7 +164,8 @@ def test_the_sensitivity_set_keeps_every_quantified_level_outside_an_infusion(re
 P9_DOSES = [{"time_h": t, "dose_mg": 100.0, "infusion_h": 1.0, "time_exact": True}
             for t in (0.0, 12.0, 24.0)]
 P9 = record("PS-0009", doses=P9_DOSES, levels=[(3.0, 8.0, True), (11.75, 3.0, True)])
-VANCO_TARGET = {"metric": "auc24", "low": 400.0, "high": 600.0, "trough_max": None}
+VANCO_TARGET = {"metric": "auc24", "low": 400.0, "high": 600.0, "trough_max": None,
+                "target_id": "vancomycin_auc24"}
 
 
 def stub_predict_9(rec):
@@ -177,6 +205,9 @@ def test_bayesian_refinement_predicts_each_next_level_from_the_earlier_ones(seco
     assert b["refined"]["n"] == 2
     assert b["refined"]["aafe"] == pytest.approx(1.18892, abs=1e-5)
     assert b["a_priori_same_levels"]["aafe"] == pytest.approx(1.15470, abs=1e-5)   # FE 1, 4/3
+    paired = b["aafe_ratio_refined_vs_a_priori"]
+    assert paired["ratio"] == pytest.approx(1.18892 / 1.15470, abs=1e-4)
+    assert paired["ci95"][0] <= paired["ratio"] <= paired["ci95"][1]
 
 
 def test_without_the_bayesian_feature_the_endpoint_is_reported_pending():
@@ -189,7 +220,7 @@ def test_target_attainment_under_paedscale_and_prescribed_regimens(secondary):
     t = secondary[0]["secondary"]["target_attainment"]
     # Individual CL 1 L/h: PaedScale 400 mg q24h -> AUC24 400 (on target, edge counts);
     # prescribed 100 mg q12h -> AUC24 200 (below).
-    assert t["n"] == 1
+    assert t["n"] == 1 and t["n_not_evaluable"] == 4    # P1, P2, P6, P7 had a single dose
     assert t["paedscale_on_target"] == 1.0 and t["prescribed_on_target"] == 0.0
 
 
@@ -203,7 +234,23 @@ def test_starting_dose_concordance_with_the_prescribed_dose(secondary):
 
 def test_primary_endpoint_by_pre_specified_subgroup_and_grade_cap(secondary):
     out = secondary[0]
-    assert out["subgroups"]["critical_illness"]["yes"]["n"] == 1          # P7
-    assert out["subgroups"]["critical_illness"]["no"]["n"] == 4
+    # Primary FE: P1 2, P2 0.5, P6 1, P9 1 (no critical illness, uncapped); P7 1.25 (both).
+    crit = out["subgroups"]["critical_illness"]
+    assert crit["yes"]["n"] == 1 and crit["yes"]["aafe"] == pytest.approx(1.25)
+    assert crit["no"]["n"] == 4 and crit["no"]["aafe"] == pytest.approx(1.41421, abs=1e-5)
     assert out["subgroups"]["age_group"]["child"]["n"] == 5
-    assert out["by_grade_cap"]["C"]["n"] == 1 and out["by_grade_cap"]["uncapped"]["n"] == 4
+    caps = out["by_grade_cap"]
+    assert caps["C"]["n"] == 1 and caps["uncapped"]["n"] == 4 and caps["B"]["n"] == 0
+    assert caps["aafe_ratio_c_vs_uncapped_or_b"]["ratio"] == pytest.approx(1.25 / 1.41421, abs=1e-4)
+
+
+def test_the_flow_counts_exclusions_by_reason_and_what_happened_to_each_level(results):
+    flow = results["flow"]
+    assert flow["excluded_by_reason"] == {
+        "dialysis or CRRT during the course": 1,
+        "no quantifiable level (all below the limit of quantification)": 1}
+    # Predicted: P1 3 levels (1 during infusion), P2 2 (1 estimated), P6 1, P7 2 (1 after change)
+    assert flow["levels"] == {"total": 8, "below_lloq": 0, "before_first_dose": 0,
+                              "during_infusion": 1,
+                              "estimated_time": 1, "after_ecmo_or_cooling_change": 1,
+                              "primary_eligible": 5}

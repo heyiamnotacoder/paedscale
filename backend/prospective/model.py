@@ -5,8 +5,9 @@ For one study record, `a_priori` runs the deterministic web-calculator path
 (engine/calculator.py: calculator_dose, without its uncertainty band) with the frozen, cited adult PK in index_test.json and
 the child's de-identified covariates (weight, ages, kidney function, ECMO / hypothermia,
 co-medications). That gives the child's predicted clearance and volume, exactly as a clinician
-would see them on the calculator. `concentrations` then predicts every sampled level from the
-doses actually given: a one-compartment model with zero-order infusions, superposed.
+would see them on the calculator. engine/tdm.py's predict_concentrations then predicts every
+sampled level from the doses actually given: the one-compartment, zero-order-infusion model
+superposed over the dosing history that the Bayesian refinement (#18) also fits.
 
 Nothing here talks to the network or the agent; the live agent path is outside the primary
 analysis because it would send data to external services.
@@ -25,48 +26,19 @@ from engine.critical_illness import attach_critical_illness_report, with_critica
 from engine.interactions import assess_interactions
 from engine.pk_engine import compute_pediatric_dose, result_to_dict
 from engine.renal import renal_assessment_for_case, renal_to_dict
-# The target windows are chosen exactly as engine/target_concentration.py chooses them; its
-# selection helpers are private, so tests/test_prospective_model.py checks this choice against
-# target_concentration_regimen for every drug and age band.
-from engine.target_concentration import TARGETS, _applies, _patient_bands, solve_regimen
+from engine.target_concentration import TARGETS, patient_bands, solve_regimen, target_applies
+from engine.tdm import predict_concentrations
 from prospective.schema import ENGINE_SEX
 
 INDEX_TEST = json.loads((Path(__file__).with_name("index_test.json")).read_text())
 _GRADE_ORDER = {"A": 0, "B": 1, "C": 2, "D": 3}   # as engine/pediatric_hi.py orders grades
 
 
-def concentrations(doses: list[dict], times_h: list[float], *, cl_l_h: float,
-                   vd_l: float) -> list[float]:
-    """Predicted concentration (mg/L) at each time, superposing every dose started before it.
-
-    A dose is {"time_h", "dose_mg", "infusion_h"}; infusion_h 0 is a bolus.
-    """
-    k = cl_l_h / vd_l
-    out = []
-    for t in times_h:
-        c = 0.0
-        for d in doses:
-            dt = t - d["time_h"]
-            if dt < 0:
-                continue
-            t_inf = d["infusion_h"]
-            if t_inf <= 0:
-                c += d["dose_mg"] / vd_l * math.exp(-k * dt)
-                continue
-            rate = d["dose_mg"] / t_inf
-            if dt <= t_inf:
-                c += rate / cl_l_h * (1 - math.exp(-k * dt))
-            else:
-                c += rate / cl_l_h * (1 - math.exp(-k * t_inf)) * math.exp(-k * (dt - t_inf))
-        out.append(c)
-    return out
-
-
 def steady_state_exposure(*, dose_mg: float, interval_h: float, infusion_h: float,
                           cl_l_h: float, vd_l: float) -> dict:
     """Steady-state AUC24, end-of-infusion peak and pre-dose trough of a repeated regimen.
 
-    The peak and trough come from `concentrations` over a dose train long enough for the first
+    The peak and trough come from `predict_concentrations` over a dose train long enough for the first
     dose to have decayed to a millionth; AUC24 is dose × 24 / (interval × CL).
     """
     k = cl_l_h / vd_l
@@ -74,8 +46,8 @@ def steady_state_exposure(*, dose_mg: float, interval_h: float, infusion_h: floa
     doses = [{"time_h": i * interval_h, "dose_mg": dose_mg, "infusion_h": infusion_h}
              for i in range(n)]
     last = (n - 1) * interval_h
-    peak, trough = concentrations(doses, [last + infusion_h, last + interval_h - 1e-9],
-                                  cl_l_h=cl_l_h, vd_l=vd_l)
+    peak, trough = predict_concentrations(cl_l_h, vd_l, doses,
+                                          [last + infusion_h, last + interval_h - 1e-9])
     return {"auc24_mg_h_l": dose_mg * 24.0 / (interval_h * cl_l_h), "peak_mg_l": peak,
             "trough_mg_l": trough}
 
@@ -88,8 +60,9 @@ def _target_regimen(pk: dict, child: dict, weight_kg: float, cl: float, vd: floa
     the regimen is solved from the index test's own CL and V, so it is the regimen for the same
     prediction the levels are compared with.
     """
-    bands = _patient_bands(engine_kwargs(pk, child), pma_weeks)
-    target_id = next((k for k, t in TARGETS.items() if _applies(t, pk["drug"], bands)), None)
+    bands = patient_bands(engine_kwargs(pk, child), pma_weeks)
+    target_id = next((k for k, t in TARGETS.items() if target_applies(t, pk["drug"], bands)),
+                     None)
     if target_id is None:
         return None, None
     target = TARGETS[target_id]
@@ -135,7 +108,7 @@ def engine_prediction(pk: dict, child: dict, comedications: list[str]) -> dict:
     return out
 
 
-def _child(record: dict) -> dict:
+def engine_child(record: dict) -> dict:
     """The calculator's child from a study record (covariates only, nothing identifying)."""
     days = record.get("postnatal_age_days")
     return {
@@ -175,9 +148,9 @@ def a_priori(record: dict, index_test: dict = INDEX_TEST) -> dict:
     target-concentration regimen and its cited window (None for a drug without one), for the
     simulated target-attainment endpoint.
     """
-    pk = index_test["drugs"][record["drug"]]
+    pk, child = index_test["drugs"][record["drug"]], engine_child(record)
     try:
-        out = engine_prediction(pk, _child(record), record.get("comedications") or [])
+        out = engine_prediction(pk, child, record.get("comedications") or [])
     except ValueError as exc:
         return _abstained(str(exc))
     if out.get("blocked"):
@@ -185,8 +158,7 @@ def a_priori(record: dict, index_test: dict = INDEX_TEST) -> dict:
     cl, vd = out["cl_child_l_h"], out["vd_child_l"]
     if not (cl and vd and cl > 0 and vd > 0):
         return _abstained("The engine predicted no usable clearance or volume.")
-    regimen, target = _target_regimen(pk, _child(record), record["weight_kg"], cl, vd,
-                                      out["pma_weeks"])
+    regimen, target = _target_regimen(pk, child, record["weight_kg"], cl, vd, out["pma_weeks"])
     return {
         "status": "predicted", "reason": None, "cl_l_h": cl, "vd_l": vd,
         "pma_weeks": out["pma_weeks"],
@@ -196,7 +168,6 @@ def a_priori(record: dict, index_test: dict = INDEX_TEST) -> dict:
         "regimen": regimen,
         "target": target,
         "warnings": list(out.get("warnings") or []),
-        "predicted_mg_l": concentrations(record["doses"],
-                                         [lv["time_h"] for lv in record["levels"]],
-                                         cl_l_h=cl, vd_l=vd),
+        "predicted_mg_l": predict_concentrations(cl, vd, record["doses"],
+                                                 [lv["time_h"] for lv in record["levels"]]),
     }

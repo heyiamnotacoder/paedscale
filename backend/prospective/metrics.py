@@ -19,11 +19,17 @@ from typing import Callable
 import numpy as np
 
 BANDS = {"within_0_67_1_5": (0.67, 1.5), "within_0_8_1_25": (0.8, 1.25)}
+DEFAULT_SEED = 20261201
 _EPS = 1e-12          # float slack at the band edges
 
 
+def within(value: float, band: tuple[float, float]) -> bool:
+    """True when value lies in the band; the edges count."""
+    return band[0] - _EPS <= value <= band[1] + _EPS
+
+
 def _share(values: list[float], lo: float, hi: float) -> float:
-    return sum(lo - _EPS <= v <= hi + _EPS for v in values) / len(values)
+    return sum(within(v, (lo, hi)) for v in values) / len(values)
 
 
 def fold_error_summary(fold_errors: list[float]) -> dict:

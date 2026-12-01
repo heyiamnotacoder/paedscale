@@ -6,12 +6,15 @@ record exists.
 Each synthetic child gets covariates across the study's age range, a plausible routine regimen
 and routine TDM sampling. Its "true" clearance and volume are the index test's own prediction
 times log-normal between-subject variability, so an unbiased pipeline recovers an average
-fold error near 1. Numbers that shape the synthetic children:
+fold error near 1 (a plumbing check, not evidence). Numbers that shape the synthetic children:
 
-- Between-subject variability, CL 18.6% and V 19.4% (used as log-scale SDs): Anderson BJ et al.,
-  Br J Clin Pharmacol 2007;63:75-84, PMID 16869817 (vancomycin, preterm neonates).
-- Residual error: 10% proportional. A synthetic assumption, to be replaced by the cited residual
-  model of the Bayesian TDM feature (#18, simulate_levels) once it is merged.
+- Vancomycin and gentamicin: the cited between-child variability and residual error of the
+  Bayesian TDM feature (engine/tdm.py prior_variability, sources in
+  docs/bayesian_tdm_2026-12.md), and its simulate_levels for the measured levels.
+- Amikacin, which has no cited entry there: between-subject variability CL 18.6% and V 19.4%
+  (used as log-scale SDs) from Anderson BJ et al., Br J Clin Pharmacol 2007;63:75-84,
+  PMID 16869817 (vancomycin, preterm neonates; renal clearance like amikacin's), and a 10%
+  proportional residual error, which is a synthetic assumption.
 - Regimens, sampling times, the share of estimated times, ECMO/cooling/dialysis rates and the
   assay limits are synthetic choices that only exercise the analysis rules.
 """
@@ -23,13 +26,14 @@ import math
 import numpy as np
 
 from engine.growth import median_weight_kg
-from prospective.analysis import DEFAULT_SEED
-from prospective.model import a_priori, concentrations
+from prospective.metrics import DEFAULT_SEED
+from engine.tdm import predict_concentrations, prior_variability, simulate_levels
+from prospective.model import a_priori, engine_child
 from prospective.schema import DAYS_PER_YEAR
 
-OMEGA_CL = 0.186          # PMID 16869817
-OMEGA_V = 0.194           # PMID 16869817
-RESIDUAL_CV = 0.10        # synthetic assumption (see module docstring)
+OMEGA_CL = 0.186          # PMID 16869817 (amikacin fallback only)
+OMEGA_V = 0.194           # PMID 16869817 (amikacin fallback only)
+RESIDUAL_CV = 0.10        # synthetic assumption (amikacin fallback only)
 LLOQ_MG_L = {"vancomycin": 2.0, "gentamicin": 0.3, "amikacin": 0.8}
 _DRUG_P = (("vancomycin", 0.5), ("gentamicin", 0.3), ("amikacin", 0.2))
 _AGE_P = (("preterm neonate", 0.15), ("term neonate", 0.15), ("infant", 0.2), ("child", 0.35),
@@ -88,6 +92,8 @@ def _child(rng, i: int) -> dict:
         egfr = rng.uniform(30, 60) if rng.random() < 0.1 else rng.uniform(90, 140)
         rec["serum_creatinine_mg_dl"] = round(max(0.1, 0.413 * rec["height_cm"] / egfr), 2)
         rec["creatinine_method"] = "enzymatic"
+    if ages["age_years"] >= 2 and rng.random() < 0.02:
+        rec["serum_creatinine_mg_dl"] = 11.0     # the engine's creatinine safety stop: abstains
     if rng.random() < 0.05:
         rec["critical_illness_change_h"] = round(float(rng.uniform(4, 48)), 1)
     if rng.random() < 0.3:
@@ -128,14 +134,22 @@ def synthetic_cohort(n: int = 200, seed: int = DEFAULT_SEED) -> list[dict]:
         else:
             cl = _PLACEHOLDER_CL_L_H_PER_KG * rec["weight_kg"]
             vd = _PLACEHOLDER_V_L_PER_KG * rec["weight_kg"]
-        cl *= math.exp(rng.normal(0, OMEGA_CL))
-        vd *= math.exp(rng.normal(0, OMEGA_V))
+        variability = prior_variability(rec["drug"], engine_child(rec))
+        omega_cl, omega_v = ((variability["omega_cl"], variability["omega_v"]) if variability
+                             else (OMEGA_CL, OMEGA_V))
+        cl *= math.exp(rng.normal(0, omega_cl))
+        vd *= math.exp(rng.normal(0, omega_v))
         times = _sample_times(rng, rec["drug"], rec["doses"])
-        true = concentrations(rec["doses"], times, cl_l_h=cl, vd_l=vd)
+        if variability:
+            measured = simulate_levels(cl, vd, variability, rec["doses"], times,
+                                       seed=int(rng.integers(2 ** 31)))
+        else:
+            measured = [c * math.exp(rng.normal(0, RESIDUAL_CV))
+                        for c in predict_concentrations(cl, vd, rec["doses"], times)]
         lloq = LLOQ_MG_L[rec["drug"]]
         levels = []
-        for t, c in zip(times, true):
-            obs = round(c * math.exp(rng.normal(0, RESIDUAL_CV)), 2)
+        for t, c in zip(times, measured):
+            obs = round(c, 2)
             levels.append({"time_h": round(t, 2), "conc_mg_l": obs if obs >= lloq else None,
                            "blq": obs < lloq, "time_exact": bool(rng.random() > 0.1)})
         rec["levels"] = levels

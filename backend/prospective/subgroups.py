@@ -56,7 +56,8 @@ def subgroups(rec: dict, prediction: dict) -> dict[str, Optional[bool]]:
         "neonatal_or_preterm": _days(rec) < NEONATAL_DAYS or
                                (_preterm(rec) and rec["age_years"] < 1),
         "critical_illness": bool(rec["ecmo"] or rec["therapeutic_hypothermia"]
-                                 or rec.get("critical_illness_change_h") is not None),
+                                 or rec.get("critical_illness_change_h") is not None
+                                 or renal.get("status") == "augmented"),
         "renal_impairment": status,
         "obesity": size["obese"] if size else None,
     }

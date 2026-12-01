@@ -16,7 +16,9 @@ import os
 from pathlib import Path
 
 from prospective import figures
-from prospective.analysis import DEFAULT_N_BOOT, DEFAULT_SEED, analyse
+from prospective.analysis import DEFAULT_N_BOOT, analyse
+from prospective.metrics import DEFAULT_SEED
+from prospective.refine import tdm_refine
 from prospective.report import build_report
 from prospective.subgroups import age_group
 from prospective.synthetic import synthetic_cohort
@@ -46,7 +48,7 @@ def main(argv: list[str] | None = None) -> dict:
 
     source = "synthetic" if args.synthetic else "real"
     records = synthetic_cohort(args.n, args.seed) if args.synthetic else load_records(args.data)
-    results = analyse(records, n_boot=args.n_boot, seed=args.seed)
+    results = analyse(records, refine=tdm_refine, n_boot=args.n_boot, seed=args.seed)
     results.update(source=source, n_boot=args.n_boot, seed=args.seed)
     out = args.out or OUTPUT / source
     os.makedirs(out, exist_ok=True)

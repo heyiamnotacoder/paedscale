@@ -1,7 +1,8 @@
 """AIIMS prospective validation (issue #19): the index test's predicted levels.
 
-Concentrations follow a one-compartment model with zero-order infusions, superposed over the
-child's actual doses. Expected values are worked by hand from the closed-form equations.
+Concentrations follow engine/tdm.py's one-compartment model with zero-order infusions,
+superposed over the child's actual doses (its own tests check that model). Expected values
+here are worked by hand from the closed-form equations.
 """
 
 import json
@@ -10,29 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from prospective.model import INDEX_TEST, a_priori, concentrations
-
-BOLUS = {"time_h": 0.0, "dose_mg": 100.0, "infusion_h": 0.0}
-
-
-def test_a_bolus_decays_from_dose_over_volume():
-    # CL 1 L/h, V 10 L: k = 0.1/h; C(5) = 100/10 · e^-0.5 = 6.0653
-    assert concentrations([BOLUS], [5.0], cl_l_h=1.0, vd_l=10.0)[0] == pytest.approx(6.0653, abs=1e-4)
-
-
-def test_an_infusion_rises_then_decays():
-    dose = {"time_h": 0.0, "dose_mg": 100.0, "infusion_h": 1.0}
-    end, later = concentrations([dose], [1.0, 3.0], cl_l_h=1.0, vd_l=10.0)
-    assert end == pytest.approx(9.5163, abs=1e-4)      # 100/1 · (1 − e^-0.1)
-    assert later == pytest.approx(7.7913, abs=1e-4)    # 9.5163 · e^-0.2
-
-
-def test_doses_superpose_and_later_doses_do_not_count_yet():
-    second = {"time_h": 12.0, "dose_mg": 100.0, "infusion_h": 0.0}
-    c13, c11 = concentrations([BOLUS, second], [13.0, 11.0], cl_l_h=1.0, vd_l=10.0)
-    assert c13 == pytest.approx(11.7737, abs=1e-4)     # 10 · (e^-1.3 + e^-0.1)
-    assert c11 == pytest.approx(3.3287, abs=1e-4)      # 10 · e^-1.1
-
+from prospective.model import INDEX_TEST, a_priori
 
 def test_every_index_test_value_is_sourced_and_quoted():
     for drug, pk in INDEX_TEST["drugs"].items():
@@ -117,10 +96,10 @@ DRIFT_CHILDREN = [
 @pytest.mark.parametrize("child", DRIFT_CHILDREN, ids=lambda c: f"{c['drug']}-{c['age_years']}")
 def test_the_index_test_matches_the_web_calculator_exactly(child):
     from engine.calculator import calculator_dose
-    from prospective.model import _child, engine_prediction
+    from prospective.model import engine_child, engine_prediction
     pk = INDEX_TEST["drugs"][child["drug"]]
-    ours = engine_prediction(pk, _child(child), child["comedications"])
-    calc = calculator_dose(pk, _child(child), child["comedications"])
+    ours = engine_prediction(pk, engine_child(child), child["comedications"])
+    calc = calculator_dose(pk, engine_child(child), child["comedications"])
     for key in ("cl_child_l_h", "vd_child_l", "pma_weeks", "recommended_dose_mg_per_kg_per_day",
                 "warnings", "blocked", "renal_assessment", "interactions", "critical_illness"):
         assert ours.get(key) == calc.get(key), key
@@ -130,8 +109,8 @@ def test_the_index_test_matches_the_web_calculator_exactly(child):
 def test_the_target_window_is_the_one_the_engine_chooses(child):
     from engine.calculator import engine_kwargs
     from engine.target_concentration import target_concentration_regimen
-    from prospective.model import _child
+    from prospective.model import engine_child
     out = a_priori(child)
     engine = target_concentration_regimen(engine_kwargs(INDEX_TEST["drugs"][child["drug"]],
-                                                        _child(child)), n_draws=20)
+                                                        engine_child(child)), n_draws=20)
     assert (out["target"] or {}).get("target_id") == engine["target_id"]

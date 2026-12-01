@@ -6,10 +6,11 @@ run's results.json.
 from __future__ import annotations
 
 from benchmark.figures import BLUE, GRAY, INK, INK2, ORANGE, plt, save_figure, style_axes
+from prospective.metrics import BANDS
 from prospective.subgroups import AGE_GROUPS
 
 DRUG_STYLE = {"vancomycin": (BLUE, "o"), "gentamicin": (ORANGE, "^"), "amikacin": (GRAY, "s")}
-BAND = (0.67, 1.5)
+BAND = BANDS["within_0_67_1_5"]
 
 
 def _save(fig, out, name, label):

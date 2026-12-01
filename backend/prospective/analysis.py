@@ -15,19 +15,22 @@ from __future__ import annotations
 import statistics
 from typing import Callable, Optional
 
-from prospective.metrics import BANDS, cluster_bootstrap, fold_error_summary
-from prospective.model import a_priori, concentrations, steady_state_exposure
+from prospective.metrics import (BANDS, DEFAULT_SEED, cluster_bootstrap, fold_error_summary,
+                                 within)
+from engine.target_concentration import TARGETS, target_attained
+from engine.tdm import predict_concentrations
+from prospective.model import a_priori, steady_state_exposure
 from prospective.schema import DRUGS, validate_record
 from prospective.subgroups import AGE_GROUPS, age_group, subgroups
 
-DEFAULT_SEED = 20261201
 DEFAULT_N_BOOT = 2000
-GRADE_CAPS = ("uncapped", "B", "C")
-CONCORDANCE = (0.67, 1.5)
+GRADE_CAPS = ("uncapped", "A", "B", "C", "D")
+ASSUMED_TERM = "assumed TERM"          # the engine's warning text (engine/pk_engine.py)
 PENDING_18 = "Needs the Bayesian TDM feature (#18), which is not merged yet."
 
-# refine(record, a priori prediction, earlier levels) -> {"cl_l_h", "vd_l"}: individual PK
-Refine = Callable[[dict, dict, list[dict]], dict]
+# refine(record, a priori prediction, levels) -> {"cl_l_h", "vd_l"} (individual PK), or None
+# when it cannot fit this child (no cited variability): see prospective/refine.py.
+Refine = Callable[[dict, dict, list[dict]], Optional[dict]]
 
 
 # ------------------------------------------------------------------ level rows and sets
@@ -45,11 +48,12 @@ def _level_rows(rec: dict, predicted: list[float]) -> list[dict]:
     for i, (lv, pred) in enumerate(zip(rec["levels"], predicted)):
         t = lv["time_h"]
         earlier = [d for d in rec["doses"] if d["time_h"] <= t]
-        quantified = not lv["blq"]
+        before_first_dose = t <= rec["doses"][0]["time_h"]      # a pre-dose level: nothing to predict
+        quantified = not lv["blq"] and not before_first_dose
         row = {
             "study_id": rec["study_id"], "cluster": rec["study_id"], "drug": rec["drug"],
             "level_index": i, "time_h": t, "observed_mg_l": lv["conc_mg_l"],
-            "predicted_mg_l": pred, "blq": lv["blq"],
+            "predicted_mg_l": pred, "blq": lv["blq"], "before_first_dose": before_first_dose,
             "fold_error": pred / lv["conc_mg_l"] if quantified else None,
             "during_infusion": _during_infusion(t, rec["doses"]),
             "time_exact": lv["time_exact"] and all(d["time_exact"] for d in earlier),
@@ -73,6 +77,23 @@ def _blq_levels(patients: list[tuple]) -> dict:
                 n += 1
                 agree += r["predicted_mg_l"] < rec["assay"]["lloq_mg_l"]
     return {"n": n, "predicted_below_lloq": agree}
+
+
+def _count(items) -> dict:
+    out: dict = {}
+    for item in items:
+        out[item] = out.get(item, 0) + 1
+    return out
+
+
+def _level_flow(rows: list[dict]) -> dict:
+    """What happened to every level of the predicted children (a level can have several)."""
+    return {"total": len(rows), "below_lloq": sum(r["blq"] for r in rows),
+            "before_first_dose": sum(r["before_first_dose"] for r in rows),
+            "during_infusion": sum(r["during_infusion"] for r in rows),
+            "estimated_time": sum(not r["time_exact"] for r in rows),
+            "after_ecmo_or_cooling_change": sum(r["after_critical_change"] for r in rows),
+            "primary_eligible": sum(r["primary_eligible"] for r in rows)}
 
 
 def _eligible(rows: list[dict]) -> list[dict]:
@@ -99,6 +120,17 @@ def _endpoint(rows: list[dict], *, n_boot: int, seed: int) -> dict:
 
 
 # ------------------------------------------------------------------ secondary endpoints
+def _aafe_ratio(rows: list[dict], *, n_boot: int, seed: int) -> dict:
+    """AAFE of the rows with arm "x" over AAFE of those with arm "y", with a patient-clustered
+    95% CI (both arms of a patient are resampled together, so a paired design stays paired)."""
+    def stat(sample: list[dict]) -> dict:
+        x = fold_error_summary([r["fold_error"] for r in sample if r["arm"] == "x"])["aafe"]
+        y = fold_error_summary([r["fold_error"] for r in sample if r["arm"] == "y"])["aafe"]
+        return {"ratio": x / y if x is not None and y is not None else None}
+    ci = cluster_bootstrap(rows, stat, n_boot=n_boot, seed=seed)["ci95"]["ratio"]
+    return {"ratio": stat(rows)["ratio"], "ci95": ci}
+
+
 def _as_level(row: dict) -> dict:
     return {"time_h": row["time_h"], "conc_mg_l": row["observed_mg_l"]}
 
@@ -108,19 +140,25 @@ def _bayesian(patients: list[tuple], refine: Optional[Refine], *, n_boot: int,
     """(a) Each eligible level after the first, predicted from a fit to the earlier ones."""
     if refine is None:
         return {"status": "pending", "reason": PENDING_18}
-    refined, a_priori_rows = [], []
+    refined, a_priori_rows, not_fitted = [], [], set()
     for rec, pred, rows in patients:
         eligible = _eligible(rows)
         for j in range(1, len(eligible)):
             fit = refine(rec, pred, [_as_level(r) for r in eligible[:j]])
+            if fit is None:
+                not_fitted.add(rec["study_id"])
+                break
             target = eligible[j]
-            c = concentrations(rec["doses"], [target["time_h"]], cl_l_h=fit["cl_l_h"],
-                               vd_l=fit["vd_l"])[0]
+            c = predict_concentrations(fit["cl_l_h"], fit["vd_l"], rec["doses"],
+                                       [target["time_h"]])[0]
             refined.append(dict(target, predicted_mg_l=c, fold_error=c / target["observed_mg_l"]))
             a_priori_rows.append(target)
-    return {"status": "run", "rows": refined,
+    return {"status": "run", "rows": refined, "n_not_fitted": len(not_fitted),
             "refined": _summary(refined, n_boot=n_boot, seed=seed),
-            "a_priori_same_levels": _summary(a_priori_rows, n_boot=n_boot, seed=seed)}
+            "a_priori_same_levels": _summary(a_priori_rows, n_boot=n_boot, seed=seed),
+            "aafe_ratio_refined_vs_a_priori": _aafe_ratio(
+                [dict(r, arm="x") for r in refined] + [dict(r, arm="y") for r in a_priori_rows],
+                n_boot=n_boot, seed=seed)}
 
 
 def _prescribed_regimen(rec: dict) -> Optional[dict]:
@@ -134,31 +172,28 @@ def _prescribed_regimen(rec: dict) -> Optional[dict]:
             "infusion_h": statistics.median(d["infusion_h"] for d in doses)}
 
 
-def _on_target(exposure: dict, target: dict) -> bool:
-    if target["metric"] == "auc24":
-        ok = target["low"] <= exposure["auc24_mg_h_l"] <= target["high"]
-    else:
-        ok = target["low"] <= exposure["peak_mg_l"] <= target["high"]
-    cap = target.get("trough_max")
-    return ok and (cap is None or exposure["trough_mg_l"] <= cap)
-
-
 def _target_attainment(patients: list[tuple], refine: Optional[Refine]) -> dict:
     """(b) Share on target, simulated with each child's fitted PK, under both regimens."""
     if refine is None:
         return {"status": "pending", "reason": PENDING_18}
-    rows = []
+    rows, not_fitted, not_evaluable = [], 0, 0
     for rec, pred, levels in patients:
         prescribed, eligible = _prescribed_regimen(rec), _eligible(levels)
         if not (pred.get("regimen") and pred.get("target") and prescribed and eligible):
+            not_evaluable += 1          # no cited window (amikacin), one dose, or no level
             continue
         fit = refine(rec, pred, [_as_level(r) for r in eligible])
-        hit = {name: _on_target(steady_state_exposure(**reg, cl_l_h=fit["cl_l_h"],
-                                                      vd_l=fit["vd_l"]), pred["target"])
+        if fit is None:
+            not_fitted += 1
+            continue
+        target = TARGETS[pred["target"]["target_id"]]
+        hit = {name: target_attained(target, steady_state_exposure(**reg, cl_l_h=fit["cl_l_h"],
+                                                                   vd_l=fit["vd_l"]))
                for name, reg in (("paedscale", pred["regimen"]), ("prescribed", prescribed))}
         rows.append({"study_id": rec["study_id"], "drug": rec["drug"], **hit})
     n = len(rows)
-    return {"status": "run", "n": n, "rows": rows,
+    return {"status": "run", "n": n, "n_not_fitted": not_fitted,
+            "n_not_evaluable": not_evaluable, "rows": rows,
             "paedscale_on_target": sum(r["paedscale"] for r in rows) / n if n else None,
             "prescribed_on_target": sum(r["prescribed"] for r in rows) / n if n else None}
 
@@ -178,10 +213,10 @@ def _dose_concordance(patients: list[tuple]) -> dict:
                      "prescribed_mg_per_kg_per_day": per_kg,
                      "ratio": pred["dose_mg_per_kg_per_day"] / per_kg,
                      "target_regimen_ratio": target_per_kg / per_kg if reg else None})
-    lo, hi = CONCORDANCE
     n = len(rows)
+    band = BANDS["within_0_67_1_5"]
     return {"n": n, "ratios": rows,
-            "within_0_67_1_5": sum(lo <= r["ratio"] <= hi for r in rows) / n if n else None}
+            "within_0_67_1_5": sum(within(r["ratio"], band) for r in rows) / n if n else None}
 
 
 def _by_subgroup(primary: list[dict], context: dict, *, n_boot: int, seed: int) -> dict:
@@ -209,9 +244,12 @@ def analyse(records: list[dict], *, predict: Callable[[dict], dict] = a_priori,
     """Every pre-specified result for a list of study records (see docs/prospective/sap.md)."""
     failures, excluded, abstained, eligible, no_primary = [], [], [], [], []
     patients = []                     # (record, prediction, level rows) for analysed patients
+    ids = _count(r.get("study_id") for r in records if isinstance(r, dict))
     for rec in records:
         sid = rec.get("study_id") if isinstance(rec, dict) else None
         problems = validate_record(rec)
+        if ids.get(sid, 0) > 1:
+            problems.append(f"study_id: {sid} appears in {ids[sid]} records")
         if problems:
             failures.append({"study_id": sid if isinstance(sid, str) else None,
                              "problems": problems})
@@ -243,11 +281,15 @@ def analyse(records: list[dict], *, predict: Callable[[dict], dict] = a_priori,
         "flow": {"records": len(records), "data_quality_failures": len(failures),
                  "excluded": len(excluded), "eligible": len(eligible),
                  "abstained": len(abstained), "predicted": len(patients),
-                 "no_primary_level": len(no_primary), "primary": len(primary)},
+                 "no_primary_level": len(no_primary), "primary": len(primary),
+                 "excluded_by_reason": _count(e["reason"] for e in excluded),
+                 "levels": _level_flow([x for _, _, rows in patients for x in rows])},
         "data_quality_failures": failures,
         "excluded": excluded,
         "no_primary_level": no_primary,
         "blq_levels": _blq_levels(patients),
+        "assumed_term": [rec["study_id"] for rec, pred, _ in patients
+                         if any(ASSUMED_TERM in w for w in pred.get("warnings") or [])],
         "abstention": {"n_eligible": len(eligible), "n_abstained": len(abstained),
                        "rate": len(abstained) / len(eligible) if eligible else None,
                        "reasons": abstained},
@@ -255,8 +297,12 @@ def analyse(records: list[dict], *, predict: Callable[[dict], dict] = a_priori,
         "sensitivity_all_levels": _endpoint(
             [x for _, _, rows in patients for x in rows if x["sensitivity_eligible"]], **boot),
         "subgroups": _by_subgroup(primary, context, **boot),
-        "by_grade_cap": {c: _summary([r for r in primary if caps[r["study_id"]] == c], **boot)
-                         for c in GRADE_CAPS},
+        "by_grade_cap": {
+            **{c: _summary([r for r in primary if caps[r["study_id"]] == c], **boot)
+               for c in GRADE_CAPS},
+            "aafe_ratio_c_vs_uncapped_or_b": _aafe_ratio(
+                [dict(r, arm="x" if caps[r["study_id"]] == "C" else "y") for r in primary],
+                **boot)},
         "secondary": {
             "bayesian_refinement": _bayesian(patients, refine, **boot),
             "target_attainment": _target_attainment(patients, refine),

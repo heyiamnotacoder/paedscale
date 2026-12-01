@@ -35,7 +35,7 @@ One record per child per course of a study drug, as JSON. Times are hours from t
 |---|---|---|---|---|---|
 | `time_h` | number | yes | h | ≥ 0, ≤ 2000 | Start of this dose, hours from the start of the first dose. |
 | `dose_mg` | number | yes | mg | > 0, ≤ 10000 | Amount actually given (not prescribed). |
-| `infusion_h` | number | yes | h | ≥ 0, ≤ 24 | Infusion duration; 0 for a bolus. |
+| `infusion_h` | number | yes | h | > 0, ≤ 24 | Infusion duration. A push is recorded as its duration (3 minutes = 0.05 h), never 0. |
 | `time_exact` | boolean | yes |  |  | True when the start time was recorded to the minute (drug chart or pump record); false when estimated. |
 
 ## `levels` rows

@@ -67,7 +67,8 @@ DOSE_FIELDS = (
           "h", 0, 2000),
     Field("dose_mg", "number", True, "Amount actually given (not prescribed).", "mg", 0, 10000,
           low_open=True),
-    Field("infusion_h", "number", True, "Infusion duration; 0 for a bolus.", "h", 0, 24),
+    Field("infusion_h", "number", True, "Infusion duration. A push is recorded as its duration "
+          "(3 minutes = 0.05 h), never 0.", "h", 0, 24, low_open=True),
     Field("time_exact", "boolean", True, "True when the start time was recorded to the minute "
           "(drug chart or pump record); false when estimated."),
 )
