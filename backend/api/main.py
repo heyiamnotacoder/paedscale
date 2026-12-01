@@ -35,7 +35,7 @@ from engine.ages import age_refusal, resolve_case_ages  # noqa: E402
 from engine.renal import renal_assessment_for_case, renal_to_dict  # noqa: E402
 from engine.body_size import body_size_to_dict, size_kwargs, size_refusal_for_case  # noqa: E402
 from engine.calculator import calculator_dose, calculator_sweep, unsourced_fields  # noqa: E402
-from engine.critical_illness import assess_critical_illness  # noqa: E402
+from engine.critical_illness import assess_critical_illness, check_against_paper  # noqa: E402
 
 # Chat follow-ups are a single cheap call; default to the orchestrator model so it always works,
 # override with CHAT_MODEL (e.g. claude-sonnet-5) to make them cheaper/faster.
@@ -363,6 +363,7 @@ def pk(case: Case):
     if interactions is not None:
         out["interactions"] = interactions
     if critical is not None:
+        check_against_paper(critical, out)
         out["critical_illness"] = critical
     return out
 

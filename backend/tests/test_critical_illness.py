@@ -83,7 +83,8 @@ def test_population_model_replaces_allometry_but_no_input_change_without_it():
     assert out["population_model"]["pmid"] == "23553582"
     assert cooled.cl_child_l_h != pytest.approx(plain.cl_child_l_h)
     # cmax: dose matched on the model's volume.
-    assert cooled.recommended_dose_mg_per_day == pytest.approx(350.0 * 1.56 / 18.0, rel=0.01)
+    assert cooled.recommended_dose_mg_per_day == pytest.approx(350.0 * 1.56 / 18.0 * 24 / 36,
+                                                               rel=0.01)
 
 
 # --- schema --------------------------------------------------------------------------------------
@@ -181,3 +182,54 @@ def test_ecmo_with_hypothermia_never_stacks_models():
     assert report["status"] == "not_adjusted" and report["population_model"] is None
     assert report["grade_cap"] == "C"
     assert report["sequestration_note"]
+
+
+# --- review fixes: per-administration dose and the paper's dose ---------------------------------
+def test_peak_dose_on_a_36h_interval_is_reported_per_administration_and_per_day():
+    report = assess_critical_illness(therapeutic_hypothermia=True, serum_creatinine_mg_dl=0.9,
+                                     **GENTA, **COOLED_TERM)
+    r = _dose(report, **GENTA, **COOLED_TERM)
+    per_dose = 350.0 * 1.56 / 18.0                     # adult peak matched on the model's V
+    out = result_to_dict(r)
+    assert out["population_model"]["dose_mg_per_administration"] == pytest.approx(per_dose, rel=0.01)
+    assert r.recommended_dose_mg_per_day == pytest.approx(per_dose * 24 / 36, rel=0.01)
+    assert "every 36 h" in r.dose_basis
+
+
+def test_a_dose_far_from_the_papers_dose_is_flagged_discordant():
+    from engine.critical_illness import check_against_paper
+    report = assess_critical_illness(therapeutic_hypothermia=True, serum_creatinine_mg_dl=0.9,
+                                     **GENTA, **COOLED_TERM)
+    out = result_to_dict(_dose(report, **GENTA, **COOLED_TERM))
+    check_against_paper(report, out)
+    # ~9.2 mg/kg per dose vs 4-5 mg/kg every 36 h (Frymoyer 2013): above 1.5x the top.
+    assert any(a.startswith("DISCORDANT") and "4–5 mg/kg" in a for a in report["alerts"])
+    assert report["paper_dose_ratio"] > 1.5
+
+
+def test_a_dose_inside_the_papers_band_is_not_flagged():
+    from engine.critical_illness import check_against_paper
+    report = assess_critical_illness(therapeutic_hypothermia=True, serum_creatinine_mg_dl=0.9,
+                                     **dict(GENTA, adult_dose_mg_per_day=180.0), **COOLED_TERM)
+    out = result_to_dict(_dose(report, **dict(GENTA, adult_dose_mg_per_day=180.0), **COOLED_TERM))
+    check_against_paper(report, out)              # 180 * 1.56/18 / 3.3 = 4.7 mg/kg per dose
+    assert not any(a.startswith("DISCORDANT") for a in report["alerts"])
+
+
+def test_ecmo_note_is_neutral_for_a_low_binding_hydrophilic_drug():
+    report = assess_critical_illness(ecmo=True, dossier={"protein_binding_percent": 10}, **GENTA,
+                                     weight_kg=20.0, age_years=6.0)
+    assert "protein binding 10%" in report["sequestration_note"]
+    assert "RISK" not in report["sequestration_note"]
+
+
+def test_arc_alert_follows_the_renal_fraction_actually_applied():
+    renal = {"status": "augmented", "renal_function_fraction": 1.7,
+             "measured_crcl_ml_min_1_73m2": 180.0}
+    case = dict(drug="vancomycin", cl_adult_l_h=5.0, vd_adult_l=50.0, fm={"renal_gfr": 0.9},
+                target_metric="auc", adult_dose_mg_per_day=2000.0, weight_kg=30.0, age_years=10.0)
+    raised = assess_critical_illness(renal=renal, renal_function_fraction=1.7, **case)
+    assert raised["grade_cap"] == "B" and any("TDM REQUIRED" in a for a in raised["alerts"])
+    kept = assess_critical_illness(renal=renal, renal_function_fraction=0.8, **case)
+    assert not any("raised" in a for a in kept["alerts"])
+    assert any("NOT applied" in f for f in kept["flags"])

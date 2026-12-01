@@ -25,6 +25,7 @@ from typing import Callable, Optional
 
 from engine.ages import resolve_ages
 from engine.pathway_map import is_probe_drug
+from engine.renal import ARC_EGFR
 
 HYPOTHERMIA = "therapeutic_hypothermia"
 ECMO = "ecmo"
@@ -93,6 +94,9 @@ POPULATION_MODELS: dict[tuple[str, str], dict] = {
         "routes": ["iv"],
         "covariate_defaults": {"serum_creatinine_mg_dl": 0.9},  # Table 1 median
         "dosing_interval_h": 36.0,
+        # The paper's recommended dose, for the concordance check (check_against_paper).
+        "cited_dose": {"low": 4.0, "high": 5.0, "per": "administration",
+                       "text": "4–5 mg/kg every 36 h"},
         "dosing_note": ("4–5 mg/kg every 36 h is predicted to reach peak > 6 and trough < 2 mg/L in "
                         "> 90% of cooled neonates (Frymoyer 2013); after a change to 5 mg/kg every "
                         "36 h, troughs > 2 mg/L fell from 38% to 4% (Frymoyer 2013 J Perinatol, "
@@ -124,6 +128,8 @@ POPULATION_MODELS: dict[tuple[str, str], dict] = {
         "routes": ["iv"],
         "covariate_defaults": {},
         "dosing_interval_h": None,
+        "cited_dose": {"low": 0.12, "high": 0.12, "per": "day",   # 5 µg/kg/h x 24 h
+                       "text": "5 µg/kg/h (0.12 mg/kg/day) after a 50 µg/kg load"},
         "dosing_note": ("Loading dose 50 µg/kg then 5 µg/kg/h continuous infusion, or 40–50 µg/kg "
                         "every 6 h, predicted to keep morphine at 10–40 ng/mL (Frymoyer 2017). "
                         "At 10 µg/kg/h, 46% of simulated neonates were above 40 ng/mL."),
@@ -139,8 +145,12 @@ POPULATION_MODELS: dict[tuple[str, str], dict] = {
 }
 
 _MODEL_FIELDS = ("id", "drug", "condition", "population", "cl_equation", "v_equation",
-                 "studied_range", "dosing_interval_h", "dosing_note", "variability", "notes",
-                 "pmid", "doi", "citation", "supporting")
+                 "studied_range", "dosing_interval_h", "cited_dose", "dosing_note", "variability",
+                 "notes", "pmid", "doi", "citation", "supporting")
+
+# The project's concordance band (CLAUDE.md): within 0.67x-1.5x of the reference dose.
+CONCORDANCE_LOW, CONCORDANCE_HIGH = 0.67, 1.5
+_GRADE_ORDER = {"A": 0, "B": 1, "C": 2, "D": 3}
 
 
 def find_population_model(drug: str, condition: str) -> Optional[dict]:
@@ -256,25 +266,26 @@ def _hypothermia(report: dict, case: dict, scr: Optional[float]) -> dict:
     return report
 
 
+def sequestration_note(drug: str, dossier: Optional[dict]) -> str:
+    """ECMO circuit-loss note from the dossier's logP and protein binding (text, never a dose)."""
+    d = dossier or {}
+    known = []
+    for key, fmt in (("logp", "logP {:g}"), ("protein_binding_percent", "protein binding {:g}%")):
+        v = d.get(key)
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v):
+            known.append(fmt.format(v))
+    if not known:
+        return (f"ECMO circuit loss not assessed: logP and protein binding of {drug} are not "
+                "in the retrieved data.")
+    return (f"ECMO circuit loss (logP, protein binding): {drug} has {' and '.join(known)}. In ECMO "
+            "circuits, lipophilic drugs (higher logP) are sequestered and their volume rises, and "
+            "highly protein-bound drugs lose clearance and volume (Shekar 2012, PMID 23068416; "
+            "Shekar 2015, PMID 26667471). No cited cut-off turns these into a dose change.")
+
+
 def _ecmo(report: dict, case: dict, dossier: Optional[dict]) -> dict:
     drug = case.get("drug") or ""
-    d = dossier or {}
-    logp, pb = d.get("logp"), d.get("protein_binding_percent")
-    known = []
-    if isinstance(logp, (int, float)) and not isinstance(logp, bool):
-        known.append(f"logP {logp:g}")
-    if isinstance(pb, (int, float)) and not isinstance(pb, bool):
-        known.append(f"protein binding {pb:g}%")
-    if known:
-        report["sequestration_note"] = (
-            f"ECMO SEQUESTRATION RISK: {drug} has {' and '.join(known)}. In ECMO circuits, "
-            "lipophilic drugs (higher logP) are sequestered and their volume rises, and highly "
-            "protein-bound drugs lose clearance and volume (Shekar 2012, PMID 23068416; Shekar "
-            "2015, PMID 26667471). No cited cut-off turns these into a dose change.")
-    else:
-        report["sequestration_note"] = (
-            f"ECMO SEQUESTRATION RISK not assessed: logP and protein binding of {drug} are not "
-            "in the retrieved data.")
+    report["sequestration_note"] = sequestration_note(drug, dossier)
     report["flags"].append(report["sequestration_note"])
     return _not_adjusted(
         report, f"No cited pediatric ECMO population model for {drug} in PaedScale.",
@@ -284,13 +295,18 @@ def _ecmo(report: dict, case: dict, dossier: Optional[dict]) -> dict:
 
 
 def _arc(report: dict, case: dict, renal: dict) -> None:
-    frac = renal["renal_function_fraction"]
     measured = renal.get("measured_crcl_ml_min_1_73m2")
+    frac = case.get("renal_function_fraction", renal["renal_function_fraction"])
     renal_share = (case.get("fm") or {}).get("renal_gfr", 0.0)
     head = (f"AUGMENTED RENAL CLEARANCE: measured creatinine clearance {measured:.0f} "
-            f"mL/min/1.73m² (threshold {renal.get('arc_threshold_ml_min_1_73m2', 130):.0f}, "
-            f"Avedissian 2017, PMID 28640009) is {frac:.2f}× the GFR expected for this weight "
-            "and age (Rhodin 2009).")
+            f"mL/min/1.73m² (≥ {ARC_EGFR:.0f}, the adult definition; pediatric ARC: Van der Heggen "
+            "2019, PMID 30778827; Avedissian 2017, PMID 28640009) is "
+            f"{renal['renal_function_fraction']:.2f}× the GFR expected for this weight and age "
+            "(Rhodin 2009).")
+    if frac <= 1.0:
+        report["flags"].append(head + f" It was NOT applied: a lower renal fraction ({frac:.2f}) "
+                               "supplied with the case was used. Use TDM.")
+        return
     if renal_share <= 0:
         report["flags"].append(head + " This drug has no renal (GFR) pathway attributed, so the "
                                "dose is unchanged by it.")
@@ -329,7 +345,8 @@ def assess_critical_illness(*, ecmo: bool = False, therapeutic_hypothermia: bool
                       "ECMO WITH THERAPEUTIC HYPOTHERMIA: no cited population model covers both, "
                       "so the dose was NOT adjusted for either. Clearance may be lower (cooling) "
                       "and volume higher (circuit). Monitor closely and use TDM.")
-        _ecmo_note_only(report, case, dossier)
+        report["sequestration_note"] = sequestration_note(case.get("drug") or "", dossier)
+        report["flags"].append(report["sequestration_note"])
     elif conditions == [HYPOTHERMIA]:
         _hypothermia(report, case, serum_creatinine_mg_dl)
     elif conditions == [ECMO]:
@@ -342,16 +359,39 @@ def assess_critical_illness(*, ecmo: bool = False, therapeutic_hypothermia: bool
             _arc(report, case, renal)
     caps = report.pop("grade_caps")
     if caps:
-        cap, why = max(caps, key=lambda c: c[0])  # "C" > "B": the lower grade wins
+        cap, why = max(caps, key=lambda c: _GRADE_ORDER[c[0]])  # the lowest grade wins
         report["grade_cap"], report["grade_cap_reason"] = cap, why
     else:
         report["grade_cap"], report["grade_cap_reason"] = None, None
     return report
 
 
-def _ecmo_note_only(report: dict, case: dict, dossier: Optional[dict]) -> None:
-    """The ECMO sequestration note without a second not-adjusted alert."""
-    probe = {"alerts": [], "flags": [], "grade_caps": []}
-    _ecmo(probe, case, dossier)
-    report["sequestration_note"] = probe["sequestration_note"]
-    report["flags"].append(probe["sequestration_note"])
+def check_against_paper(report: Optional[dict], result: dict) -> None:
+    """Compare the dose with the population model paper's own dose; alert outside 0.67-1.5x.
+
+    `result` is result_to_dict output. Adds `paper_dose_ratio` (dose / nearest end of the cited
+    range, 1.0 inside it) and, when discordant, an alert. No-op without a population model.
+    """
+    model = (report or {}).get("model")
+    cited = (model or {}).get("cited_dose")
+    if not cited or result.get("blocked"):
+        return
+    weight = result.get("weight_kg")
+    if cited["per"] == "administration":
+        per_dose = (result.get("population_model") or {}).get("dose_mg_per_kg_per_administration")
+        dose, unit = per_dose, "mg/kg per dose"
+    else:
+        dose, unit = result.get("recommended_dose_mg_per_kg_per_day"), "mg/kg/day"
+    if dose is None or not weight:
+        return
+    lo, hi = cited["low"], cited["high"]
+    ratio = dose / lo if dose < lo else dose / hi if dose > hi else 1.0
+    report["paper_dose_ratio"] = ratio
+    if CONCORDANCE_LOW <= ratio <= CONCORDANCE_HIGH:
+        return
+    report["alerts"].insert(0, (
+        f"DISCORDANT with the population model paper's dose ({cited['text']}, PMID "
+        f"{model['pmid']}): the engine gives {dose:.3g} {unit}, {ratio:.2f}× outside "
+        f"{CONCORDANCE_LOW}–{CONCORDANCE_HIGH}×. The engine matches the ADULT exposure; the paper "
+        "set its own target for this population. Prefer the paper's dose as the starting point "
+        "and confirm by TDM."))

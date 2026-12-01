@@ -442,9 +442,19 @@ def compute_pediatric_dose(
 
     # A cited population model's interval replaces the half-life-scaled one.
     if population_model is not None and population_model.get("interval_h"):
-        result.suggested_interval_h = float(population_model["interval_h"])
-        result.dose_basis += (f" Interval {result.suggested_interval_h:g} h from the population "
-                              "model's paper.")
+        interval = result.suggested_interval_h = float(population_model["interval_h"])
+        result.dose_basis += f" Interval {interval:g} h from the population model's paper."
+        if metric == "cmax" and result.recommended_dose_mg_per_day is not None:
+            # A peak-matched amount is one administration; given every `interval` hours it is
+            # per_dose x 24 / interval per day, which is what the daily fields and bounds mean.
+            per_dose = result.recommended_dose_mg_per_day
+            result.population_model = dict(population_model,
+                                           dose_mg_per_administration=per_dose,
+                                           dose_mg_per_kg_per_administration=per_dose / weight_kg)
+            result.recommended_dose_mg_per_day = per_dose * 24.0 / interval
+            result.recommended_dose_mg_per_kg_per_day = result.recommended_dose_mg_per_day / weight_kg
+            result.dose_basis += (f" {per_dose:.3g} mg ({per_dose / weight_kg:.3g} mg/kg) every "
+                                  f"{interval:g} h = {result.recommended_dose_mg_per_day:.3g} mg/day.")
 
     # ---- safety bounds ----------------------------------------------------
     dpk = result.recommended_dose_mg_per_kg_per_day
