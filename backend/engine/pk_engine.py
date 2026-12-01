@@ -445,9 +445,11 @@ def compute_pediatric_dose(
         interval = result.suggested_interval_h = float(population_model["interval_h"])
         result.dose_basis += f" Interval {interval:g} h from the population model's paper."
         if metric == "cmax" and result.recommended_dose_mg_per_day is not None:
-            # A peak-matched amount is one administration; given every `interval` hours it is
-            # per_dose x 24 / interval per day, which is what the daily fields and bounds mean.
-            per_dose = result.recommended_dose_mg_per_day
+            # A peak-matched amount is one administration: the solve above matched the adult
+            # DAILY dose, which is one administration only for a once-daily adult reference, so
+            # a divided adult regimen is scaled to its single dose first. Given every `interval`
+            # hours the child's daily amount is per_dose x 24 / interval (daily fields, bounds).
+            per_dose = result.recommended_dose_mg_per_day * (adult_interval_h or 24.0) / 24.0
             result.population_model = dict(population_model,
                                            dose_mg_per_administration=per_dose,
                                            dose_mg_per_kg_per_administration=per_dose / weight_kg)
@@ -469,6 +471,9 @@ def compute_pediatric_dose(
             result.warnings.append(result.block_reason)
             result.recommended_dose_mg_per_day = None
             result.recommended_dose_mg_per_kg_per_day = None
+            if result.population_model:   # no per-dose amount of a withheld dose either
+                result.population_model = {k: v for k, v in result.population_model.items()
+                                           if not k.startswith("dose_mg")}
         if effective_dose_mg_per_kg_per_day is not None and dpk < effective_dose_mg_per_kg_per_day:
             # Below-effective stays a SOFT flag — a sub-therapeutic estimate is still informative.
             result.warnings.append(

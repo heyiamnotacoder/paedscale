@@ -233,3 +233,22 @@ def test_arc_alert_follows_the_renal_fraction_actually_applied():
     kept = assess_critical_illness(renal=renal, renal_function_fraction=0.8, **case)
     assert not any("raised" in a for a in kept["alerts"])
     assert any("NOT applied" in f for f in kept["flags"])
+
+
+def test_a_blocked_peak_dose_leaks_no_per_administration_amount():
+    report = assess_critical_illness(therapeutic_hypothermia=True, serum_creatinine_mg_dl=0.9,
+                                     **GENTA, **COOLED_TERM)
+    r = _dose(report, **dict(GENTA, toxic_dose_mg_per_kg_per_day=1.0), **COOLED_TERM)
+    assert r.blocked
+    out = result_to_dict(r)
+    assert "dose_mg_per_administration" not in json.dumps(out)
+
+
+def test_a_divided_adult_reference_is_matched_per_administration():
+    # Adult 350 mg/day given every 8 h: one adult dose is 350 * 8/24; matched on V.
+    report = assess_critical_illness(therapeutic_hypothermia=True, serum_creatinine_mg_dl=0.9,
+                                     **GENTA, **COOLED_TERM)
+    r = _dose(report, **dict(GENTA, adult_interval_h=8.0), **COOLED_TERM)
+    per_dose = 350.0 * 8 / 24 * 1.56 / 18.0
+    assert r.population_model["dose_mg_per_administration"] == pytest.approx(per_dose, rel=0.01)
+    assert r.recommended_dose_mg_per_day == pytest.approx(per_dose * 24 / 36, rel=0.01)

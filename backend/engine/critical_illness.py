@@ -25,6 +25,7 @@ from typing import Callable, Optional
 
 from engine.ages import resolve_ages
 from engine.pathway_map import is_probe_drug
+from engine.pediatric_hi import _GRADE_ORDER
 from engine.renal import ARC_EGFR
 
 HYPOTHERMIA = "therapeutic_hypothermia"
@@ -150,7 +151,6 @@ _MODEL_FIELDS = ("id", "drug", "condition", "population", "cl_equation", "v_equa
 
 # The project's concordance band (CLAUDE.md): within 0.67x-1.5x of the reference dose.
 CONCORDANCE_LOW, CONCORDANCE_HIGH = 0.67, 1.5
-_GRADE_ORDER = {"A": 0, "B": 1, "C": 2, "D": 3}
 
 
 def find_population_model(drug: str, condition: str) -> Optional[dict]:
@@ -376,13 +376,12 @@ def check_against_paper(report: Optional[dict], result: dict) -> None:
     cited = (model or {}).get("cited_dose")
     if not cited or result.get("blocked"):
         return
-    weight = result.get("weight_kg")
     if cited["per"] == "administration":
         per_dose = (result.get("population_model") or {}).get("dose_mg_per_kg_per_administration")
         dose, unit = per_dose, "mg/kg per dose"
     else:
         dose, unit = result.get("recommended_dose_mg_per_kg_per_day"), "mg/kg/day"
-    if dose is None or not weight:
+    if dose is None:
         return
     lo, hi = cited["low"], cited["high"]
     ratio = dose / lo if dose < lo else dose / hi if dose > hi else 1.0

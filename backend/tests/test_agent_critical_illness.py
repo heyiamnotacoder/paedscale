@@ -115,3 +115,16 @@ def test_measured_arc_reaches_the_recommendation():
     rec = _run(case)
     assert rec["grade"] == "B"
     assert any("TDM REQUIRED" in f for f in rec["flags"])
+
+
+def test_the_model_cannot_steer_the_population_model_through_the_drug_name():
+    out, _ = _compute(dict(COOLED, therapeutic_hypothermia=True), {"drug": "vancomycin"})
+    assert out["critical_illness"]["model"]["drug"] == "gentamicin"
+
+
+def test_interaction_doses_match_the_population_model_dose():
+    out, _ = _compute(dict(COOLED, therapeutic_hypothermia=True, serum_creatinine_mg_dl=0.9,
+                           comedications=["paracetamol"]))
+    assert out["critical_illness"]["status"] == "population_model"
+    assert out["interactions"]["unadjusted_dose_mg_per_day"] == \
+        pytest.approx(out["recommended_dose_mg_per_day"], abs=0.01)

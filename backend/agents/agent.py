@@ -850,10 +850,15 @@ def _build_compute(case: dict, state: dict):
                 ecmo=bool(case.get("ecmo")),
                 therapeutic_hypothermia=bool(case.get("therapeutic_hypothermia")),
                 serum_creatinine_mg_dl=case.get("serum_creatinine_mg_dl"),
-                renal=case.get("renal_assessment"), dossier=dossier, **merged)
+                renal=case.get("renal_assessment"), dossier=dossier,
+                **dict(merged, drug=case.get("drug") or merged.get("drug"),
+                       route=case.get("route") or merged.get("route") or "iv"))
             state["last_critical_illness"] = critical
             if critical and critical["population_model"]:
                 merged["population_model"] = critical["population_model"]
+                if interactions is not None:   # its doses must describe the model's dose
+                    interactions = assess_interactions(case.get("comedications"), **merged)
+                    state["last_interactions"] = interactions
             r = compute_pediatric_dose(**merged)
             out = result_to_dict(r)
             if interactions is not None:

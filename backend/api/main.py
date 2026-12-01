@@ -346,6 +346,8 @@ def pk(case: Case):
         renal=renal_to_dict(renal), dossier=seed, **kwargs)
     if critical and critical["population_model"]:
         kwargs["population_model"] = critical["population_model"]
+        if interactions is not None:   # its doses must describe the model's dose
+            interactions = assess_interactions(case.comedications, **kwargs)
     result = compute_pediatric_dose(**kwargs)
     out = result_to_dict(result)
     if case.size_descriptor is not None:
