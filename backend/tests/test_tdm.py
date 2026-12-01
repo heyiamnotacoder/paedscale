@@ -321,6 +321,13 @@ def test_an_adult_outside_the_studied_population_is_refused(case):
     assert r["available"] is False and "studied" in r["reason"]
 
 
+def test_an_age_limit_the_source_does_not_state_is_called_paedscales_choice():
+    # Llanos-Paez 2020 reports no upper age; the 18-year limit is PaedScale's, and says so.
+    r = _refine([{"time_h": 71.9, "conc_mg_l": 9.0}],
+                case={"drug": "gentamicin", "weight_kg": 70.0, "age_years": 30.0})
+    assert "PaedScale" in r["reason"] and "no upper age" in r["reason"]
+
+
 @pytest.mark.parametrize("extra, phrase", [
     ({"interval_h": -6.0}, "Interval"),
     ({"aim": 900.0}, "window"),
@@ -343,6 +350,25 @@ def test_a_refined_regimen_above_the_toxic_bound_is_withheld():
     assert r["refined"]["blocked"] is True
     assert r["refined"]["regimen"] is None and r["refined"]["pta"] is None
     assert r["alerts"][0].startswith("SAFETY STOP")
+    # The solver's notes describe the withheld dose, so they are dropped with it.
+    assert r["refined"]["warnings"] == []
+    assert not any("swing" in w for w in r["warnings"])
+
+
+@pytest.mark.parametrize("drug, case, phrase", [
+    # Frymoyer 2014: 0.5-6.3 kg; a 9 kg infant under 3 months is outside it.
+    ("vancomycin", {"age_years": 0.2, "weight_kg": 9.0}, "weight"),
+    # Fuchs 2014: GA 24-42 weeks.
+    ("gentamicin", {"age_years": 0.0, "weight_kg": 0.6, "gestational_age_weeks": 23.0,
+                    "postnatal_age_weeks": 1.0}, "gestational age"),
+    # Fuchs 2014: postnatal age 0-94 days.
+    ("gentamicin", {"age_years": 0.0, "weight_kg": 1.5, "gestational_age_weeks": 25.0,
+                    "postnatal_age_weeks": 15.0}, "postnatal age"),
+])
+def test_a_neonate_outside_the_studied_range_is_refused(drug, case, phrase):
+    assert prior_variability(drug, case) is not None   # the band exists; the range does not fit
+    r = _refine([{"time_h": 71.9, "conc_mg_l": 9.0}], case={**case, "drug": drug})
+    assert r["available"] is False and phrase in r["reason"] and "studied" in r["reason"]
 
 
 def test_refined_regimen_below_effective_or_above_adult_dose_is_flagged():

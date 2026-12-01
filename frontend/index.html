@@ -2229,10 +2229,12 @@ const TDM_CHILD_KEYS = ["weight_kg", "age_years", "pma_weeks", "gestational_age_
 function tdmChild(c){ return Object.fromEntries(TDM_CHILD_KEYS.filter(k => c && c[k] != null && Number.isFinite(+c[k])).map(k => [k, +c[k]])); }
 function tdmPrior(pk){ return pk ? {cl_l_h: pk.cl_l_h, vd_l: pk.vd_l} : null; }
 // The calculator's sourced safety bounds, as the plain numbers /tdm checks the refined regimen against.
-// The result page has the retrieved toxic bound on its uncertainty card.
+// The result page has the retrieved safety bounds on its uncertainty card.
 function tdmResultBounds(pu){
-  const t = pu && pu.toxic_dose_mg_per_kg_per_day;
-  return Number.isFinite(+t) && t != null ? {toxic_dose_mg_per_kg_per_day: +t} : {};
+  const out = {};
+  for(const k of ["toxic_dose_mg_per_kg_per_day", "effective_dose_mg_per_kg_per_day"])
+    if(pu && pu[k] != null && Number.isFinite(+pu[k])) out[k] = +pu[k];
+  return out;
 }
 function tdmBounds(pk){
   const out = {};
@@ -2336,10 +2338,10 @@ function tdmResultHtml(r){
   if(r.current) h += `<div class="tr-levels"><b>Current regimen</b> (${tdmRegimen(r.current.regimen)}): ${tdmExposure(r.current.exposure, t)}`
      + (r.current.pta != null ? ` · probability on target <b>${tdmPct(r.current.pta)}</b>` : "") + `</div>`;
   const f = r.refined;
-  if(f && f.blocked) h += `<div class="pu-warn" role="alert">${esc(f.block_reason)}</div>`;
+  if(f && f.blocked) h += `<div class="tr-dose">Proposed regimen withheld: see the safety stop above.</div>`;
   else if(f) h += `<div class="tr-dose">Proposed: <b>${tdmRegimen(f.regimen)}</b> · ${fmtDose(f.regimen.daily_dose_mg_per_kg)} mg/kg/day</div>`
      + `<div class="tr-levels">Predicted ${tdmExposure(f.exposure, t)} · probability on target <b>${tdmPct(f.pta)}</b>`
-     + (t ? ` (window ${t.metric === "auc24" ? "AUC24" : "peak"} ${t.low}–${t.high} ${esc(t.units)}${t.trough_max != null ? `, trough ≤${t.trough_max} mg/L` : ""})` : "") + `</div>`;
+     + (t ? ` (window ${t.metric === "auc24" ? "AUC24" : "peak"} ${fmtDose(t.low)}–${fmtDose(t.high)} ${esc(t.units)}${t.trough_max != null ? `, trough ≤${fmtDose(t.trough_max)} mg/L` : ""})` : "") + `</div>`;
   if(r.sawchuk_zaske){
     const z = r.sawchuk_zaske;
     h += `<div class="tr-levels">Two-level cross-check (Sawchuk–Zaske, no prior): CL ${fmtDose(z.cl_l_h)} L/h, V ${fmtDose(z.vd_l)} L, half-life ${fmtDose(z.half_life_h)} h.</div>`;

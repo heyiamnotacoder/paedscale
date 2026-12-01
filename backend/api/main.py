@@ -497,10 +497,7 @@ def tdm(req: TdmRequest):
     regimen with its probability of target attainment. Impossible entries are a 400 listing
     every reason; a drug or age without cited variability is refused in the body."""
     case = req.model_dump(exclude={"prior", "doses", "levels", "target_id", "interval_h", "aim"})
-    refusal = age_refusal(resolve_case_ages(case))
-    if refusal:
-        raise HTTPException(400, refusal)
-    try:
+    try:   # refine_dose refuses unusable ages itself, as a TDMInputError
         return refine_dose(case=case, prior_cl_l_h=req.prior.cl_l_h, prior_vd_l=req.prior.vd_l,
                            prior_basis=req.prior.basis,
                            doses=[d.model_dump() for d in req.doses],
@@ -508,5 +505,5 @@ def tdm(req: TdmRequest):
                            target_id=req.target_id, interval_h=req.interval_h, aim=req.aim)
     except TDMInputError as e:
         raise HTTPException(400, " ".join(e.reasons))
-    except ValueError as e:  # a caller interval or aim outside the cited window
+    except ValueError as e:  # any other entry the engine cannot use
         raise HTTPException(400, str(e))
