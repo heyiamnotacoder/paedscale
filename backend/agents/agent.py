@@ -23,6 +23,7 @@ from engine.formulation import attach_administration
 from engine.pathway_map import curve_catalogue, curve_suggestions
 from engine.pk_cache import CACHE as PK_CACHE
 from engine.uncertainty import INTERACTIVE_DRAWS, dose_uncertainty_interval
+from engine.critical_illness import assess_critical_illness, check_against_paper
 from engine.interactions import assess_interactions, interaction_uncertainty
 from engine.pediatric_hi import cap_grade
 from engine.body_size import (ABOVE_TBW_WARNING, CITE_DESCRIPTOR_CHOICE, body_size_to_dict,
@@ -84,7 +85,11 @@ Engine vs guideline (validated limits — act on them):
 - Co-medications (case.comedications): the engine applies cited CYP inhibition/induction itself
   and returns `interactions` (AUC ratio, adjusted vs unadjusted dose). Never adjust for or invent
   interactions yourself. A guideline dose does not include them: prefer the engine's adjusted
-  dose, report the AUC ratio, and name every "not assessed" co-medication in the rationale."""
+  dose, report the AUC ratio, and name every "not assessed" co-medication in the rationale.
+- Critical illness (case ecmo / therapeutic_hypothermia / measured CrCl): the engine applies a
+  cited population model or leaves the dose unchanged, and returns `critical_illness`. Never set
+  these states yourself. In the rationale name the population model (with PMID) or the reason
+  none was used; a DISCORDANT paper-dose alert means prefer the paper's dose."""
 
 TOOLS = [
     {
@@ -392,6 +397,7 @@ def _run_adult_hi_case(case: dict, on_step=None) -> dict:
     _apply_organ_function_flags(rec, case, applied_renal_frac=None)
     merge_adult_hi_into_recommendation(rec, result)
     attach_interactions(rec, {}, case)  # label lookup: interactions are not assessed here
+    attach_critical_illness(rec, {}, case)  # nor critical illness
     attach_administration(rec, case)
     if on_step:
         label = rec.get("hi_outcome_label") or rec.get("hi_outcome") or "done"
@@ -646,6 +652,50 @@ def attach_interactions(rec: dict, state: dict, case: dict) -> dict:
     return rec
 
 
+UNASSESSED_CRITICAL_ILLNESS_FLAG = (
+    "CRITICAL ILLNESS NOT ASSESSED ({states}): no engine calculation ran for this "
+    "recommendation, so the dose was not checked against a population model. Use TDM."
+)
+
+
+def _critical_states(case: dict) -> list[str]:
+    states = [name for key, name in (("ecmo", "ECMO"),
+                                     ("therapeutic_hypothermia", "therapeutic hypothermia"))
+              if case.get(key)]
+    if case.get("measured_crcl_ml_min_1_73m2"):
+        states.append("measured creatinine clearance")
+    return states
+
+
+def attach_critical_illness(rec: dict, state: dict, case: dict) -> dict:
+    """Attach the critical-illness report (model-independent), like attach_interactions.
+
+    Only when the case sets a critical-illness input, so other outputs are unchanged. With no
+    engine report the states are flagged as not assessed and the grade capped at C. On a
+    prescribable recommendation the report's alerts and flags join its flags and its grade cap
+    applies; a blocked or grade-D one keeps the report but gets no dose advice.
+    """
+    states = _critical_states(case)
+    if not states:
+        return rec
+    report = state.get("last_critical_illness")
+    rec["critical_illness"] = report
+    flags = list(rec.get("flags") or [])
+    blocked = rec.get("blocked") or str(rec.get("grade") or "").upper() == "D"
+    if report is None and not (case.get("ecmo") or case.get("therapeutic_hypothermia")):
+        rec["flags"] = flags     # measured CrCl without ARC: the renal flag already says why
+        return rec
+    if report is None:
+        flags.append(UNASSESSED_CRITICAL_ILLNESS_FLAG.format(states=", ".join(states)))
+        cap_grade(rec, "C", "critical illness not assessed")
+    elif not blocked:
+        flags += [f for f in list(report["alerts"]) + list(report["flags"]) if f not in flags]
+        if report.get("grade_cap"):
+            cap_grade(rec, report["grade_cap"], report["grade_cap_reason"])
+    rec["flags"] = flags
+    return rec
+
+
 def _build_compute(case: dict, state: dict):
     """Return a compute_pediatric_dose tool handler closed over case + retrieval state.
 
@@ -661,6 +711,7 @@ def _build_compute(case: dict, state: dict):
         state["last_compute_case"] = None
         state["last_target_regimen"] = None
         state["last_interactions"] = None
+        state["last_critical_illness"] = None
         try:
             from engine.child_pugh import resolve_calculator_mode as _mode
             try:
@@ -793,10 +844,23 @@ def _build_compute(case: dict, state: dict):
             state["last_interactions"] = interactions
             if interactions and interactions["pathway_modifiers"]:
                 merged["pathway_modifiers"] = interactions["pathway_modifiers"]
+            # Critical illness comes from the case only (#17): the model can neither switch the
+            # states nor pass a population model (neither is in _COMPUTE_KEYS).
+            critical = assess_critical_illness(
+                ecmo=bool(case.get("ecmo")),
+                therapeutic_hypothermia=bool(case.get("therapeutic_hypothermia")),
+                serum_creatinine_mg_dl=case.get("serum_creatinine_mg_dl"),
+                renal=case.get("renal_assessment"), dossier=dossier, **merged)
+            state["last_critical_illness"] = critical
+            if critical and critical["population_model"]:
+                merged["population_model"] = critical["population_model"]
             r = compute_pediatric_dose(**merged)
             out = result_to_dict(r)
             if interactions is not None:
                 out["interactions"] = interactions
+            if critical is not None:
+                check_against_paper(critical, out)
+                out["critical_illness"] = critical
             if case.get("size_descriptor") is not None:
                 out["body_size"] = {**body_size_to_dict(r.body_size),
                                     "comparison": size_descriptor_comparison(**merged)}
@@ -864,7 +928,7 @@ def _normalize_case(case: dict) -> dict:
     lab_frac = renal.renal_function_fraction if renal else 1.0
     if supplied:
         c["renal_function_fraction_supplied"] = supplied
-        estimated = renal is not None and renal.status == "estimated"
+        estimated = renal is not None and renal.status in ("estimated", "augmented")
         c["renal_function_fraction"] = min(supplied, lab_frac) if estimated else supplied
     else:
         c["renal_function_fraction"] = lab_frac
@@ -989,6 +1053,10 @@ def _supplied_renal_flag(case: dict, supplied: float, renal: dict | None,
     if not renal:
         return f"{head} (fraction supplied with the case, not estimated from labs).{tail}"
     notes = " ".join(renal.get("notes") or [])
+    if renal.get("status") == "augmented":
+        return (f"{head} (fraction supplied with the case, lower than the measured-clearance "
+                f"estimate of {renal['renal_function_fraction']:.2f}x, so the lower was used; "
+                f"check which is right). {notes}{tail}")
     if renal.get("status") != "estimated":
         return (f"{head} (fraction supplied with the case). The creatinine estimate abstained: "
                 f"{notes}{tail}")
@@ -1221,6 +1289,7 @@ def run_case(case: dict, on_step=None, max_turns: int = 12) -> dict:
                         )
                     merge_pediatric_hi_into_recommendation(rec, ped_hi)
                 attach_interactions(rec, state, case)
+                attach_critical_illness(rec, state, case)
                 apply_final_dose_safety_flags(rec, state.get("last_dossier"), case.get("weight_kg"))
                 attach_parameter_uncertainty(rec, state)
                 attach_body_size(rec, state, case)
