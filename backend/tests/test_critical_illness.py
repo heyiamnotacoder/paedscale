@@ -96,3 +96,88 @@ def test_every_population_model_is_cited_with_its_studied_range(key):
     for k in ("gestational_age_weeks", "postnatal_age_days", "weight_kg", "temperature_c"):
         assert k in rng and rng[k].get("source"), (key, k)
     assert m["variability"]
+
+
+# --- hypothermia: morphine (Frymoyer 2017) and refusals -----------------------------------------
+MORPHINE = dict(drug="morphine", cl_adult_l_h=90.0, vd_adult_l=230.0, fm={"ugt2b7": 0.7},
+                target_metric="css", adult_dose_mg_per_day=None)
+
+
+def test_cooled_neonate_on_morphine_gets_the_frymoyer_2017_model():
+    case = dict(COOLED_TERM, weight_kg=3.5)
+    report = assess_critical_illness(therapeutic_hypothermia=True, **MORPHINE, **case)
+    assert report["status"] == "population_model"
+    assert report["model"]["pmid"] == "27225747"
+    # Abstract: for a 3.5-kg neonate CL 0.77 L/h (CV 48%) and steady-state V 8.0 L (CV 49%).
+    assert report["model"]["cl_l_h"] == pytest.approx(0.77, abs=0.01)
+    assert report["model"]["vd_l"] == pytest.approx(8.0, abs=0.05)
+    assert "5 µg/kg/h" in report["model"]["dosing_note"]
+    assert "48.2%" in report["variability"]
+    assert any("M6G" in f for f in report["flags"])
+    r = _dose(report, **MORPHINE, **case)
+    assert r.cl_child_l_h == pytest.approx(0.77, abs=0.01)
+
+
+@pytest.mark.parametrize("change, why", [
+    ({"gestational_age_weeks": 34.0, "postnatal_age_weeks": 2 / 7}, "gestational age"),
+    ({"weight_kg": 1.5}, "weight"),                       # below the 1.82 kg studied
+    ({"age_years": 4.0, "weight_kg": 16.0, "gestational_age_weeks": None,
+      "postnatal_age_weeks": None}, "postnatal age"),     # not a cooled neonate
+])
+def test_hypothermia_outside_the_studied_population_is_refused_with_the_reason(change, why):
+    case = {k: v for k, v in {**COOLED_TERM, "weight_kg": 3.5, **change}.items() if v is not None}
+    report = assess_critical_illness(therapeutic_hypothermia=True, **MORPHINE, **case)
+    assert report["status"] == "not_adjusted"
+    assert why in report["reason"]
+    assert report["population_model"] is None
+    assert report["grade_cap"] == "C" and report["tdm_required"]
+    assert any("NOT adjusted" in a for a in report["alerts"])
+
+
+def test_hypothermia_for_a_drug_with_no_model_flags_without_changing_the_dose():
+    case = dict(drug="vancomycin", cl_adult_l_h=5.0, vd_adult_l=50.0, fm={"renal_gfr": 0.9},
+                target_metric="auc", adult_dose_mg_per_day=2000.0, **COOLED_TERM)
+    report = assess_critical_illness(therapeutic_hypothermia=True, **case)
+    assert report["status"] == "not_adjusted" and report["population_model"] is None
+    assert report["grade_cap"] == "C"
+    assert any("THERAPEUTIC HYPOTHERMIA" in a for a in report["alerts"])
+
+
+def test_an_oral_route_or_an_interaction_refuses_the_model():
+    oral = assess_critical_illness(therapeutic_hypothermia=True, **dict(GENTA, route="oral"),
+                                   **COOLED_TERM)
+    assert oral["status"] == "not_adjusted" and "route" in oral["reason"]
+    mixed = assess_critical_illness(therapeutic_hypothermia=True, **MORPHINE,
+                                    pathway_modifiers={"ugt2b7": 0.5}, **COOLED_TERM)
+    assert mixed["status"] == "not_adjusted" and "interaction" in mixed["reason"]
+
+
+# --- ECMO: flag only (no seeded pediatric ECMO model) ----------------------------------------
+MIDAZ = dict(drug="midazolam", cl_adult_l_h=24.0, vd_adult_l=77.0, fm={"cyp3a4": 0.95},
+             target_metric="css", adult_dose_mg_per_day=None, weight_kg=12.0, age_years=2.0)
+
+
+def test_ecmo_without_a_model_leaves_the_dose_and_notes_sequestration_risk():
+    report = assess_critical_illness(ecmo=True, dossier={"logp": 3.9, "protein_binding_percent": 97},
+                                     **MIDAZ)
+    assert report["conditions"] == ["ecmo"]
+    assert report["status"] == "not_adjusted" and report["population_model"] is None
+    assert report["grade_cap"] == "C" and report["tdm_required"]
+    assert any(a.startswith("ECMO") and "NOT adjusted" in a for a in report["alerts"])
+    note = report["sequestration_note"]
+    assert "logP 3.9" in note and "protein binding 97%" in note and "23068416" in note
+    assert note in report["flags"]
+
+
+def test_ecmo_with_no_logp_or_binding_says_the_risk_was_not_assessed():
+    report = assess_critical_illness(ecmo=True, **MIDAZ)
+    assert "not assessed" in report["sequestration_note"]
+
+
+def test_ecmo_with_hypothermia_never_stacks_models():
+    report = assess_critical_illness(ecmo=True, therapeutic_hypothermia=True,
+                                     serum_creatinine_mg_dl=0.9, **GENTA, **COOLED_TERM)
+    assert report["conditions"] == ["ecmo", "therapeutic_hypothermia"]
+    assert report["status"] == "not_adjusted" and report["population_model"] is None
+    assert report["grade_cap"] == "C"
+    assert report["sequestration_note"]

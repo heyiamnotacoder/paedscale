@@ -30,7 +30,7 @@ from engine.body_size import (ABOVE_TBW_WARNING, CITE_DESCRIPTOR_CHOICE, body_si
 from engine.target_concentration import TARGETS, add_alert, target_concentration_regimen
 from engine.pk_engine import compute_pediatric_dose, result_to_dict, size_descriptor_comparison
 from engine.ages import age_refusal, non_negative, postnatal_weeks_from_case, resolve_case_ages
-from engine.renal import OF_FLOOR, renal_assessment_for_case, renal_reduction_applied
+from engine.renal import OF_FLOOR, renal_assessment_for_case, renal_reduction_applied, renal_to_dict
 from skills import load_skill, list_skills
 
 ORCHESTRATOR_MODEL = os.environ.get("ORCHESTRATOR_MODEL", "claude-opus-4-8")
@@ -856,7 +856,7 @@ def _normalize_case(case: dict) -> dict:
     # estimate is lower, the lower one is used (conservative starting dose).
     renal = renal_assessment_for_case(c)
     if renal is not None:
-        c["renal_assessment"] = asdict(renal)
+        c["renal_assessment"] = renal_to_dict(renal)
         c["estimated_gfr_ml_min_1_73m2"] = renal.egfr_ml_min_1_73m2
     supplied, input_note = _supplied_renal_fraction(c.pop("renal_function_fraction", None))
     if input_note:

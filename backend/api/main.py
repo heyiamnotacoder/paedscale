@@ -32,7 +32,7 @@ from engine.interactions import assess_interactions, interaction_uncertainty  # 
 from engine.pk_engine import (compute_pediatric_dose, result_to_dict,  # noqa: E402
                               size_descriptor_comparison)
 from engine.ages import age_refusal, resolve_case_ages  # noqa: E402
-from engine.renal import renal_assessment_for_case  # noqa: E402
+from engine.renal import renal_assessment_for_case, renal_to_dict  # noqa: E402
 from engine.body_size import body_size_to_dict, size_kwargs, size_refusal_for_case  # noqa: E402
 from engine.calculator import calculator_dose, unsourced_fields  # noqa: E402
 from engine.critical_illness import assess_critical_illness  # noqa: E402
@@ -343,7 +343,7 @@ def pk(case: Case):
     critical = assess_critical_illness(
         ecmo=case.ecmo, therapeutic_hypothermia=case.therapeutic_hypothermia,
         serum_creatinine_mg_dl=case.serum_creatinine_mg_dl,
-        renal=asdict(renal) if renal else None, dossier=seed, **kwargs)
+        renal=renal_to_dict(renal), dossier=seed, **kwargs)
     if critical and critical["population_model"]:
         kwargs["population_model"] = critical["population_model"]
     result = compute_pediatric_dose(**kwargs)
@@ -351,7 +351,7 @@ def pk(case: Case):
     if case.size_descriptor is not None:
         out["body_size"] = {**body_size_to_dict(result.body_size),
                             "comparison": size_descriptor_comparison(**kwargs)}
-    out["renal_assessment"] = asdict(renal) if renal else None
+    out["renal_assessment"] = renal_to_dict(renal)
     if not out.get("blocked"):
         # Same seeded 90% parameter-uncertainty interval the agent attaches. Optional context:
         # a failure here must never discard the engine dose.
