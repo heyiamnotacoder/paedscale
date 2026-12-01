@@ -2644,7 +2644,10 @@ function qcValidState(st){
   const str = v => typeof v === "string";
   return st && typeof st === "object" && st.v === 1
     && (st.f == null || (typeof st.f === "object" && Object.values(st.f).every(str)))
-    && (st.pw == null || (Array.isArray(st.pw) && st.pw.every(r => Array.isArray(r) && r.length === 3 && r.every(str))));
+    && (st.route == null || ["iv","oral"].includes(st.route))
+    && (st.size == null || ["tbw","ibw","lbw","adjbw"].includes(st.size))
+    && (st.pw == null || (Array.isArray(st.pw) && st.pw.every(r => Array.isArray(r) && r.length === 3 && r.every(str)
+        && Object.prototype.hasOwnProperty.call(PATHWAY_LABEL, r[0]))));   // an unknown pathway is refused, never swapped for another
 }
 function qcApplyState(st){
   if(!qcValidState(st)) throw new Error("This share link is damaged or from another version.");
@@ -2667,16 +2670,24 @@ async function qcCopyLink(){
   catch(_){ $("qc-share").textContent = "Copy the link below"; }
 }
 /* ---- CSV: exactly the rows the chart and table draw ---- */
+// One CSV cell. Text that a spreadsheet would read as a formula gets a leading apostrophe;
+// numbers (negative ones included) stay numbers.
+function csvCell(v){
+  let t = v==null ? "" : String(v);
+  if(/^[=+\-@\t\r]/.test(t) && !isFinite(Number(t))) t = "'" + t;
+  return /[",\n\r]/.test(t) ? `"${t.replace(/"/g,'""')}"` : t;
+}
+// A "#" comment line: left unquoted so comment-skipping readers (pandas comment="#", R
+// comment.char) skip it, so commas and quotes are replaced and user text cannot open a new cell.
+function csvComment(l){ return l.replace(/[\r\n]+/g," ").replace(/,/g,";").replace(/"/g,"'"); }
 let qcLast = null;
 function qcCsv(sw, pk){
-  const q = v => { let t = v==null ? "" : String(v);
-    if(/^[=+\-@\t\r]/.test(t) && !/^-?\d/.test(t)) t = "'" + t;   // spreadsheet formula guard; negative numbers stay numbers
-    return /[",\n\r]/.test(t) ? `"${t.replace(/"/g,'""')}"` : t; };
+  const q = csvCell;
   const head = [`# PaedScale quick calculator: ${sw.label}. Decision support, not a prescription.`,
     `# drug: ${pk.drug}; target metric: ${pk.target_metric}; route: ${pk.route}; units: ${sw.units}`,
     `# ${sw.kind}; ${sw.n_draws} draws, seed ${sw.seed}; weight-linear: ${sw.weight_linear_basis}`,
     `# PK sources: ` + Object.entries(sw.pk_sources||{}).map(([k,v])=>`${k} ${v}`).join("; "),
-    `# growth reference: ` + sw.growth_reference.join(" | ")].map(l => q(l.replace(/[\r\n]+/g," ")));
+    `# growth reference: ` + sw.growth_reference.join(" | ")].map(csvComment);
   const rows = qcRows(sw).map(r => QC_CSV_COLUMNS.map(([k]) => q(r[k])).join(","));
   return head.join("\n") + "\n" + QC_CSV_COLUMNS.map(([,h]) => q(h)).join(",") + "\n" + rows.join("\n") + "\n";
 }

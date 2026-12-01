@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import copy
 import json
+import logging
 import math
 import re
 from functools import lru_cache
@@ -146,9 +147,10 @@ def calculator_dose(pk: dict, child: dict, comedications=None) -> dict:
         try:
             out["parameter_uncertainty"] = interaction_uncertainty(
                 dose_uncertainty_interval(n_draws=INTERACTIVE_DRAWS, **kwargs), interactions)
-        except Exception as exc:
+        except Exception:
+            logging.getLogger(__name__).exception("calculator uncertainty band failed")
             out.setdefault("warnings", []).append(
-                f"The 90% parameter-uncertainty band could not be computed ({exc}); "
+                "The 90% parameter-uncertainty band could not be computed; "
                 "the dose above has no band.")
     if interactions is not None:
         out["interactions"] = interactions

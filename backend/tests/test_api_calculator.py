@@ -146,6 +146,12 @@ def test_a_failed_uncertainty_band_is_flagged_not_silent(monkeypatch):
     assert body["recommended_dose_mg_per_kg_per_day"] > 0
     assert body["parameter_uncertainty"] is None
     assert any("uncertainty band could not be computed" in w for w in body["warnings"])
+    assert not any("draws failed" in w for w in body["warnings"])   # no internals in a clinical flag
+
+
+def test_the_single_dose_band_is_reproducible():
+    a, b = dose().json(), dose().json()
+    assert a["parameter_uncertainty"] is not None and a == b
 
 
 def test_renal_drug_sweep_rises_toward_adult_allometry_under_the_linear_line_in_neonates():
