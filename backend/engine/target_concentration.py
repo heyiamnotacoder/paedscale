@@ -210,7 +210,7 @@ def add_alert(result: dict, text: str, *, first: bool = False) -> None:
 # ---------------------------------------------------------------------------
 # One-compartment intermittent infusion at steady state
 # ---------------------------------------------------------------------------
-def _exposure(dose_mg: float, tau: float, t_inf: float, cl: float, vd: float) -> dict:
+def steady_state_exposure(dose_mg: float, tau: float, t_inf: float, cl: float, vd: float) -> dict:
     """Steady-state AUC24, end-of-infusion peak and pre-dose trough for one regimen."""
     k = cl / vd
     peak = (dose_mg / t_inf) / cl * (1 - math.exp(-k * t_inf)) / (1 - math.exp(-k * tau))
@@ -234,7 +234,7 @@ def _trough_ok(target: dict, exposure: dict) -> bool:
     return cap is None or exposure["trough_mg_l"] <= cap * (1 + _EDGE)
 
 
-def _failed_levels(target: dict, exposure: dict) -> list[str]:
+def failed_levels(target: dict, exposure: dict) -> list[str]:
     """The predicted levels that miss the target, as readable text (empty when met)."""
     failed = []
     aimed = exposure[_AIM_METRIC[target["metric"]]]
@@ -246,8 +246,8 @@ def _failed_levels(target: dict, exposure: dict) -> list[str]:
     return failed
 
 
-def _attained(target: dict, exposure: dict) -> bool:
-    return not _failed_levels(target, exposure)
+def target_attained(target: dict, exposure: dict) -> bool:
+    return not failed_levels(target, exposure)
 
 
 def _choose_interval(target: dict, k: float, t_inf: float, aim: float) -> float:
@@ -270,7 +270,7 @@ def _interval_for_trough(target: dict, k: float, t_inf: float, aim: float) -> fl
     return t_inf + math.log(aim / target["trough_max"]) / k
 
 
-def _check_inputs(target: dict, *, interval_h: Optional[float], aim: Optional[float]) -> float:
+def check_regimen_inputs(target: dict, *, interval_h: Optional[float], aim: Optional[float]) -> float:
     """Validate a caller's interval and aim against the target; return the aim to use."""
     aim = target["aim"] if aim is None else float(aim)
     if not (target["low"] <= aim <= target["high"]):
@@ -293,14 +293,14 @@ def solve_regimen(*, cl_l_h: float, vd_l: float, weight_kg: float, target: dict,
     if not all(math.isfinite(x) and x > 0 for x in (cl_l_h, vd_l, weight_kg)):
         raise ValueError(f"Clearance, volume and weight must be positive "
                          f"(CL={cl_l_h}, V={vd_l}, WT={weight_kg}).")
-    aim = _check_inputs(target, interval_h=interval_h, aim=aim)
+    aim = check_regimen_inputs(target, interval_h=interval_h, aim=aim)
     k = cl_l_h / vd_l
     t_inf = target["infusion_h"]
     warnings: list[str] = []
     tau = _choose_interval(target, k, t_inf, aim) if interval_h is None else float(interval_h)
     # Exposure is linear in dose: scale a unit dose to hit the aim.
-    dose = aim / _exposure(1.0, tau, t_inf, cl_l_h, vd_l)[_AIM_METRIC[target["metric"]]]
-    exposure = _exposure(dose, tau, t_inf, cl_l_h, vd_l)
+    dose = aim / steady_state_exposure(1.0, tau, t_inf, cl_l_h, vd_l)[_AIM_METRIC[target["metric"]]]
+    exposure = steady_state_exposure(dose, tau, t_inf, cl_l_h, vd_l)
     cited = target.get("cited_intervals_h")
     if cited and not (cited[0] <= tau <= cited[1]):
         warnings.append(
@@ -336,7 +336,7 @@ def solve_regimen(*, cl_l_h: float, vd_l: float, weight_kg: float, target: dict,
             "daily_dose_mg_per_kg": daily / weight_kg,
         },
         "predicted_exposure": exposure,
-        "target_attained": _attained(target, exposure),
+        "target_attained": target_attained(target, exposure),
         "warnings": warnings,
     }
 
@@ -389,7 +389,7 @@ def _age_band(days: Optional[float], pma_weeks: float, *, max_days: float, max_p
     return band, ""
 
 
-def _patient_bands(case: dict, pma_weeks: float) -> dict[str, tuple[str, str]]:
+def patient_bands(case: dict, pma_weeks: float) -> dict[str, tuple[str, str]]:
     """Each age axis a target can use → (band, note). Gentamicin windows use neonate/child;
     vancomycin interval ranges use infant (≤3 months) / older."""
     days = _postnatal_days(case)
@@ -403,7 +403,7 @@ def _patient_bands(case: dict, pma_weeks: float) -> dict[str, tuple[str, str]]:
     }
 
 
-def _applies(target: dict, drug: str, bands: dict) -> bool:
+def target_applies(target: dict, drug: str, bands: dict) -> bool:
     return target["drug"] == drug and target["age_group"] in {b for b, _ in bands.values()}
 
 
@@ -462,7 +462,8 @@ def _exposure_band(case: dict, regimen: dict, vd: float, n_draws: int) -> Option
     if pu is None or not pu.get("cl_child_l_h"):
         return None
     q = pu["cl_child_l_h"]
-    at = {p: _exposure(regimen["dose_mg"], regimen["interval_h"], regimen["infusion_h"], q[p], vd)
+    at = {p: steady_state_exposure(regimen["dose_mg"], regimen["interval_h"],
+                                   regimen["infusion_h"], q[p], vd)
           for p in ("p05", "p50", "p95")}
     band = {m: {"p05": at["p95"][m], "p50": at["p50"][m], "p95": at["p05"][m]} for m in at["p50"]}
     return {
@@ -504,23 +505,23 @@ def target_concentration_regimen(case: dict, target_id: Optional[str] = None, *,
                              "volume cannot drive the dose.")
     drug = (case.get("drug") or "").strip().lower()
     pk = compute_pediatric_dose(**case)
-    bands = _patient_bands(case, pk.pma_weeks)
+    bands = patient_bands(case, pk.pma_weeks)
     if target_id is not None:
         target = TARGETS.get(target_id)
-        if target is None or not _applies(target, drug, bands):
+        if target is None or not target_applies(target, drug, bands):
             raise ValueError(
                 f"Target '{target_id}' does not apply to {drug or 'this drug'} "
                 f"({', '.join(sorted(b for b, _ in bands.values()))}); "
                 f"known targets: {sorted(TARGETS)}."
             )
     else:
-        target_id = next((k for k, t in TARGETS.items() if _applies(t, drug, bands)), None)
+        target_id = next((k for k, t in TARGETS.items() if target_applies(t, drug, bands)), None)
         if target_id is None:
             return _result(available=False, reason=(
                 f"No cited target-concentration window for {drug or 'this drug'}; "
                 "use the label-matched engine dose."))
         target = TARGETS[target_id]
-    _check_inputs(target, interval_h=interval_h, aim=aim)
+    check_regimen_inputs(target, interval_h=interval_h, aim=aim)
     interval_note = (f"Interval q{interval_h:g}h set by the caller." if interval_h is not None
                      else target["interval_assumption"])
     assumptions = [_aim_assumption(target, aim), *target["assumptions"], interval_note]
@@ -588,7 +589,7 @@ def target_concentration_regimen(case: dict, target_id: Optional[str] = None, *,
             f"Target regimen daily dose {reg['daily_dose_mg']:.0f} mg exceeds the adult "
             f"reference daily dose ({adult:.0f} mg) — check before ordering."))
     if not solved["target_attained"]:
-        failed = _failed_levels(target, solved["predicted_exposure"])
+        failed = failed_levels(target, solved["predicted_exposure"])
         add_alert(flags, f"TARGET NOT MET — predicted {'; '.join(failed)} at this regimen; "
                          "dose by measured levels (TDM) from the first dose.", first=True)
     return _result(

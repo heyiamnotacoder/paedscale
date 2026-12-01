@@ -36,6 +36,7 @@ from engine.renal import renal_assessment_for_case, renal_to_dict  # noqa: E402
 from engine.body_size import body_size_payload, size_kwargs, size_refusal_for_case  # noqa: E402
 from engine.calculator import calculator_dose, calculator_sweep, unsourced_fields  # noqa: E402
 from engine.critical_illness import attach_critical_illness_report, with_critical_illness  # noqa: E402
+from engine.tdm import TDMInputError, refine_dose  # noqa: E402
 
 # Chat follow-ups are a single cheap call; default to the orchestrator model so it always works,
 # override with CHAT_MODEL (e.g. claude-sonnet-5) to make them cheaper/faster.
@@ -446,4 +447,63 @@ def calculator_sweep_endpoint(req: CalculatorSweepRequest):
     try:
         return calculator_sweep(pk, req.comedications)
     except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+# ---------------------------------------------------------------------------
+# Bayesian dose refinement from measured levels (issue #18): deterministic, no API key.
+# The prior is PaedScale's prediction for this child (the result card or the calculator sends
+# it with its basis); between-child variability comes from cited popPK models (engine/tdm.py).
+# Times are hours from the first dose; concentrations mg/L. Decision support: pharmacist review.
+# ---------------------------------------------------------------------------
+class TdmDose(BaseModel):
+    time_h: float
+    dose_mg: float
+    infusion_h: float
+
+
+class TdmLevel(BaseModel):
+    time_h: float
+    conc_mg_l: float
+
+
+class TdmPrior(BaseModel):
+    cl_l_h: float
+    vd_l: float
+    basis: str = Field("", max_length=300)
+
+
+class TdmRequest(BaseModel):
+    drug: str = Field(..., min_length=1, max_length=80)
+    weight_kg: float
+    age_years: float | None = None
+    pma_weeks: float | None = None
+    gestational_age_weeks: float | None = None
+    postnatal_age_weeks: float | None = None
+    prior: TdmPrior
+    doses: list[TdmDose]
+    levels: list[TdmLevel] = []
+    target_id: str | None = None
+    interval_h: float | None = None
+    aim: float | None = None
+    toxic_dose_mg_per_kg_per_day: float | None = None
+    effective_dose_mg_per_kg_per_day: float | None = None
+    adult_dose_mg_per_day: float | None = None
+
+
+@app.post("/tdm")
+def tdm(req: TdmRequest):
+    """Individual CL/V from measured levels, the current regimen's exposure and a refined
+    regimen with its probability of target attainment. Impossible entries are a 400 listing
+    every reason; a drug or age without cited variability is refused in the body."""
+    case = req.model_dump(exclude={"prior", "doses", "levels", "target_id", "interval_h", "aim"})
+    try:   # refine_dose refuses unusable ages itself, as a TDMInputError
+        return refine_dose(case=case, prior_cl_l_h=req.prior.cl_l_h, prior_vd_l=req.prior.vd_l,
+                           prior_basis=req.prior.basis,
+                           doses=[d.model_dump() for d in req.doses],
+                           levels=[lv.model_dump() for lv in req.levels],
+                           target_id=req.target_id, interval_h=req.interval_h, aim=req.aim)
+    except TDMInputError as e:
+        raise HTTPException(400, " ".join(e.reasons))
+    except ValueError as e:  # any other entry the engine cannot use
         raise HTTPException(400, str(e))

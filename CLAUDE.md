@@ -43,6 +43,9 @@ backend/                    (run all commands from here; backend/ is the package
     critical_illness.py     ECMO / therapeutic hypothermia / ARC: cited cooled-neonate popPK models
                             (gentamicin, morphine) replace allometry×maturation inside their studied
                             range; ECMO is flag-only; else dose unchanged + TDM + grade cap
+    tdm.py                  Bayesian dose refinement from measured levels (vancomycin, gentamicin): engine
+                            CL/V as prior, cited popPK omega/sigma per age band (else refuse), MAP fit +
+                            90% grid intervals, PTA, refined regimen via target_concentration; decision support
     calculator.py           web calculator (no key): clinician-typed adult PK, each value with a PMID/DOI/
                             DailyMed source (format-checked) → engine dose + band, and an age sweep
                             (24 wk preterm to 18 y, seeded draws) vs weight-linear; always UNGRADED
@@ -53,7 +56,7 @@ backend/                    (run all commands from here; backend/ is the package
     agent.py                Opus ORCHESTRATOR: load_skill → retrieve → compute → edge_cases → grade
   api/
     main.py                 FastAPI: /, /calculate, /calculate/stream, /chat, /pk, /health,
-                            /calculator/dose, /calculator/sweep
+                            /calculator/dose, /calculator/sweep, /tdm
     mcp_server.py           MCP server for the same retrieval tools (FastMCP, stdio)
   tests/                    pytest; test_agent.py needs key + network, the rest run in CI
   benchmark/                FDA-label benchmark (harness only; product code never imports it)
@@ -159,6 +162,9 @@ Grades: **A** passes concordance vs a real guideline · **B** solid PK, no guide
   - Obesity: TBW stays the default and is never silently rewritten. The clinician may CHOOSE
     ideal / lean / adjusted weight (`size_descriptor`, copied from the case only, never from the
     model); the result names the descriptor, the dosing weight and TBW, and mg/kg stays per kg TBW.
+- **Bayesian TDM** (`engine/tdm.py`, `POST /tdm`, method in `docs/bayesian_tdm_2026-12.md`): only cited
+  omega/sigma in `VARIABILITY` (drug + age band, studied ages enforced); no entry → refuse. Result is a
+  proposal for pharmacist review, never applied; a refined regimen above the toxic bound is withheld.
 - **Validation harness** (`validation_set/`, `result*.md`, `results.csv`) is completed and
   removed from the product tree — do not re-add; product path never imports them.
 
