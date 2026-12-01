@@ -25,7 +25,7 @@ from prospective.schema import DRUGS, validate_record
 from prospective.subgroups import AGE_GROUPS, age_group, subgroups
 
 DEFAULT_N_BOOT = 2000
-GRADE_CAPS = ("uncapped", "A", "B", "C", "D")
+GRADE_CAPS = ("uncapped", "B", "C")    # the caps the engine sets (SAP 7f); others stop
 ASSUMED_TERM = "assumed TERM"          # the engine's warning text (engine/pk_engine.py)
 PENDING_18 = "Needs the Bayesian TDM feature (#18), which is not merged yet."
 
@@ -121,13 +121,18 @@ def _endpoint(rows: list[dict], *, n_boot: int, seed: int) -> dict:
 
 
 # ------------------------------------------------------------------ secondary endpoints
-def _aafe_ratio(rows: list[dict], *, n_boot: int, seed: int) -> dict:
-    """AAFE of the rows with arm "x" over AAFE of those with arm "y", with a patient-clustered
-    95% CI (both arms of a patient are resampled together, so a paired design stays paired)."""
+def _aafe_ratio(numerator: list[dict], denominator: list[dict], *, n_boot: int,
+                seed: int) -> dict:
+    """AAFE of `numerator` over AAFE of `denominator`, with a patient-clustered 95% CI (a
+    patient's rows in both are resampled together, so a paired design stays paired)."""
+    rows = ([dict(r, _ratio_arm="numerator") for r in numerator] +
+            [dict(r, _ratio_arm="denominator") for r in denominator])
+
     def stat(sample: list[dict]) -> dict:
-        x = fold_error_summary([r["fold_error"] for r in sample if r["arm"] == "x"])["aafe"]
-        y = fold_error_summary([r["fold_error"] for r in sample if r["arm"] == "y"])["aafe"]
-        return {"ratio": x / y if x is not None and y is not None else None}
+        top, bottom = (fold_error_summary([r["fold_error"] for r in sample
+                                           if r["_ratio_arm"] == arm])["aafe"]
+                       for arm in ("numerator", "denominator"))
+        return {"ratio": top / bottom if top is not None and bottom is not None else None}
     ci = cluster_bootstrap(rows, stat, n_boot=n_boot, seed=seed)["ci95"]["ratio"]
     return {"ratio": stat(rows)["ratio"], "ci95": ci}
 
@@ -158,7 +163,7 @@ def _bayesian(patients: list[tuple], refine: Optional[Refine], *, n_boot: int,
             "refined": _summary(refined, n_boot=n_boot, seed=seed),
             "a_priori_same_levels": _summary(a_priori_rows, n_boot=n_boot, seed=seed),
             "aafe_ratio_refined_vs_a_priori": _aafe_ratio(
-                [dict(r, arm="x") for r in refined] + [dict(r, arm="y") for r in a_priori_rows],
+                refined, a_priori_rows,
                 n_boot=n_boot, seed=seed)}
 
 
@@ -279,6 +284,10 @@ def analyse(records: list[dict], *, predict: Callable[[dict], dict] = a_priori,
     primary = [_eligible(rows)[0] for _, _, rows in patients if _eligible(rows)]
     context = {rec["study_id"]: (rec, pred) for rec, pred, _ in patients}
     caps = {sid: pred.get("grade_cap") or "uncapped" for sid, (_, pred) in context.items()}
+    unplanned = sorted({c for c in caps.values() if c not in GRADE_CAPS})
+    if unplanned:
+        raise ValueError(f"grade cap {unplanned} is not in the analysis plan (SAP 7f: none, B, "
+                         "C); amend the plan before analysing")
     boot = dict(n_boot=n_boot, seed=seed)
     return {
         "flow": {"records": len(records), "data_quality_failures": len(failures),
@@ -305,7 +314,8 @@ def analyse(records: list[dict], *, predict: Callable[[dict], dict] = a_priori,
             **{c: _summary([r for r in primary if caps[r["study_id"]] == c], **boot)
                for c in GRADE_CAPS},
             "aafe_ratio_c_vs_uncapped_or_b": _aafe_ratio(
-                [dict(r, arm="x" if caps[r["study_id"]] == "C" else "y") for r in primary],
+                [r for r in primary if caps[r["study_id"]] == "C"],
+                [r for r in primary if caps[r["study_id"]] in ("uncapped", "B")],
                 **boot)},
         "secondary": {
             "bayesian_refinement": _bayesian(patients, refine, **boot),

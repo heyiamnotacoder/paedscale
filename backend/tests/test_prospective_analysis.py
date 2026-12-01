@@ -261,3 +261,14 @@ def test_characteristics_describe_every_eligible_child(results):
     table = results["characteristics"]
     assert table["all"]["n"] == 5
     assert table["vancomycin"]["n"] == 5
+    assert table["all"]["unit"]["PICU"] == 5
+    assert table["all"]["levels"] == {"total": 9, "below_lloq": 0}   # P1 3, P2 2, P5-P6 1, P7 2
+
+
+def test_a_grade_cap_outside_the_plan_stops_the_analysis():
+    # SAP 7f pre-specifies caps none, B and C; any other cap is a change in the engine that
+    # needs an amendment, so it fails loudly instead of landing in an unlabelled arm.
+    rec = record("PS-0006", levels=[(3.0, 6.0, True)])
+    with pytest.raises(ValueError, match="grade cap"):
+        analyse([rec], predict=lambda r: dict(stub_predict(r), grade_cap="A"), n_boot=20,
+                seed=1)

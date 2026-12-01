@@ -114,3 +114,13 @@ def test_the_target_window_is_the_one_the_engine_chooses(child):
     engine = target_concentration_regimen(engine_kwargs(INDEX_TEST["drugs"][child["drug"]],
                                                         engine_child(child)), n_draws=20)
     assert (out["target"] or {}).get("target_id") == engine["target_id"]
+
+
+def test_the_engine_still_says_assumed_term_for_an_infant_without_gestation():
+    # analysis.ASSUMED_TERM matches the engine's warning text; if the wording changes, the
+    # report's list of assumed-term children would silently empty, so pin it here.
+    from prospective.analysis import ASSUMED_TERM
+    infant = dict(CHILD, age_years=0.1, postnatal_age_days=37, weight_kg=4.5)
+    out = a_priori(infant)
+    assert out["status"] == "predicted"
+    assert any(ASSUMED_TERM in w for w in out["warnings"])

@@ -58,3 +58,10 @@ def test_sex_is_a_subgroup_for_fairness_reporting():
     rec = dict(BASE, age_years=5.0)
     assert subgroups(rec, {})["female"] is True
     assert subgroups(dict(rec, sex="M"), {})["female"] is False
+
+
+def test_augmented_renal_clearance_counts_as_critical_illness_not_impairment():
+    arc = {"renal": {"status": "augmented", "renal_function_fraction": 1.6}}
+    out = subgroups(dict(BASE, age_years=9.0), arc)
+    assert out["critical_illness"] is True
+    assert out["renal_impairment"] is False
