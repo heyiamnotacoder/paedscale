@@ -259,7 +259,7 @@ def _hypothermia(report: dict, case: dict, scr: Optional[float]) -> dict:
     report["alerts"].append(
         f"POPULATION-SPECIFIC MODEL USED for {drug} under therapeutic hypothermia (PMID "
         f"{entry['pmid']}): CL {cl:.3g} L/h and V {v:.3g} L replace allometry × maturation. "
-        f"{entry['dosing_note']}")
+        f"The paper's dose: {entry['cited_dose']['text']}. Confirm by TDM.")
     report["variability"] = entry["variability"]
     report["grade_caps"].append(("B", "population-specific model for a cooled neonate; healthy-"
                                       "child guidelines do not apply"))
