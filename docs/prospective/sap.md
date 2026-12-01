@@ -142,7 +142,9 @@ primary-eligible levels only: the individual CL and V are the maximum a posterio
 `engine/tdm.py` `map_fit`, with the index test's CL and V as the prior and the cited
 between-child variability and residual error of `prior_variability` (#18; sources in
 `docs/bayesian_tdm_2026-12.md`). Where no variability is cited (amikacin; ages outside the cited
-bands) the child is "not fitted" and counted. Reported: AFE, AAFE and both bands for the refined
+bands) or the child lies outside the cited model's studied population (age, gestation, weight;
+`outside_studied_ages`, as the product's `refine_dose` refuses), the child is "not fitted" and
+counted. Reported: AFE, AAFE and both bands for the refined
 predictions and for the a priori predictions of the same levels, and the **paired AAFE ratio,
 refined / a priori**, with a child-clustered bootstrap CI (both arms of a child are resampled
 together).
@@ -190,17 +192,18 @@ Subgroup results are descriptive; no interaction tests.
 **(f) Engine caution.** The deterministic path is ungraded; the grade cap the engine sets
 (critical illness, co-medication interactions) stands in for the grade. Primary-endpoint metrics
 by cap (none, B, C) and the AAFE ratio of cap C to uncapped-or-B, with a child-clustered CI.
+These are the only caps the engine sets; any other cap stops the analysis until the plan is
+amended.
 
 ## 8. Sample size
 
 Precision-based. For the primary metric (a proportion), a 95% CI half-width of about ±7% at the
 least favourable proportion (50%) needs 1.96·√(0.25/n) ≤ 0.07, i.e. **n ≈ 196 children in the
-primary set**; target 200. Allowing for about 15% who are excluded, abstain or have no
-primary-eligible level (the synthetic run loses 17%), **enrol about 235 children**. Per drug the
-intervals are wider (for 80 children, ±11%). The study runs for about 12 months or until 235
-children are enrolled. **The expected monthly number of eligible children per drug must be
-confirmed against AIIMS ward and laboratory volume before submission** (open item, see
-`ethics_checklist.md`); if 12 months cannot reach 200, the duration is extended or the
+primary set**; target 200. Allowing for about 17% who are excluded, abstain or have no
+primary-eligible level (as in the synthetic run), **enrol about 245 children** (245 × 0.83 ≈ 203). Per drug the
+intervals are wider (for 80 children, ±11%). The study runs for about 12 months or until 245
+children are enrolled. **[OPEN: the expected monthly number of eligible children per drug must be
+confirmed against AIIMS ward and laboratory volume before submission]** (see `ethics_checklist.md`); if 12 months cannot reach 200, the duration is extended or the
 precision target relaxed by amendment before the first enrolment.
 
 ## 9. Software and reproducibility
@@ -233,7 +236,9 @@ prediction model, and STROBE for the cohort; item-by-item mapping in `reporting_
 
 - The gentamicin adult reference comes from one small study in five healthy men (PMID 8361865);
   it is the frozen reference of PaedScale's published external validation and is kept for
-  consistency.
+  consistency. Its doses were given per kg of lean body weight, and the abstract does not say
+  whether its per-kg clearance and volume are per kg of lean or total weight; if lean, the
+  70 kg adult reference is slightly high.
 - Routine TDM samples are taken when clinicians choose; children with levels may differ from
   those without.
 - Sample times in routine care can be imprecise; the primary set uses exact times only, and the

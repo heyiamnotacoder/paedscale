@@ -14,7 +14,7 @@ Items marked **[OPEN: …]** need the principal investigator (listed together in
 | Funding | None |
 | Competing interests | None |
 | Registration | Clinical Trials Registry – India (CTRI), before the first enrolment **[OPEN: CTRI number]** (draft: `ctri_registration_draft.md`) |
-| Duration | About 12 months of enrolment, or until about 235 children are enrolled |
+| Duration | About 12 months of enrolment, or until about 245 children are enrolled |
 
 ## 1. Background
 
@@ -43,7 +43,7 @@ pharmacokinetics, how often PaedScale's regimen and the prescribed regimen would
 cited exposure target. (c) To compare PaedScale's starting dose with the prescribed dose.
 (d) To measure how often PaedScale declines to give a prediction, and why. (e) To describe
 performance in neonates and preterm infants, children with obesity, critical illness and kidney
-impairment. (f) To test whether PaedScale's own caution flags mark larger errors.
+impairment, and by sex. (f) To test whether PaedScale's own caution flags mark larger errors.
 
 ## 3. Design
 
@@ -145,7 +145,7 @@ Ethical Guidelines for Biomedical and Health Research Involving Human Participan
 
 See `sap.md`. In brief: point estimates with child-clustered bootstrap 95% CIs; no hypothesis
 tests; about 200 children in the primary set give a 95% CI half-width near ±7% for the primary
-proportion; about 235 children are enrolled. **[OPEN: expected monthly number of eligible
+proportion; about 245 children are enrolled. **[OPEN: expected monthly number of eligible
 children per drug, to confirm that 12 months is enough]**
 
 ## 12. Ethics
@@ -172,7 +172,9 @@ Parents may withdraw their child's data at any time before the analysis begins.
 
 **Approvals before the first enrolment**: AIIMS Institute Ethics Committee approval; CTRI
 registration; permission from the hospital for data access **[OPEN]**. No regulatory (CDSCO)
-approval applies: no drug, device or intervention is studied.
+approval is expected: no drug is studied, and the software is evaluated in silent mode without
+influencing any patient's care, so this is a non-interventional study and not a clinical
+investigation of a device **[OPEN: confirm with the IEC]**.
 
 ## 13. Safety
 

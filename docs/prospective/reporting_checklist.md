@@ -15,6 +15,8 @@ are paraphrased here; use the published checklist when submitting.
 This study **evaluates** an existing model (E). PaedScale is not fitted to any data: its
 clearance and volume come from frozen adult pharmacokinetics, allometric scaling and published
 maturation curves. Items that apply only to model development (D) are marked as such.
+Methods items map to protocol and SAP sections; results items map to the section of the
+analysis report that produces them, and discussion items to the paper.
 
 | Item | Topic (paraphrased) | D/E | Where |
 |---|---|---|---|
@@ -46,7 +48,7 @@ maturation curves. Items that apply only to model development (D) are marked as 
 | 12f | Model updating | D;E | No updating in the primary analysis. Secondary (a) reports Bayesian refinement with each child's earlier levels (SAP 7a), which is the tool's intended per-patient update, not a recalibration |
 | 12g | How predictions were calculated | E | SAP 2 (`prospective.model.a_priori`, engine commit in `backend/prospective/sap_freeze.json`) |
 | 13 | Class imbalance methods | D;E | Not applicable (continuous outcome) |
-| 14 | Fairness approaches | D;E | Pre-specified subgroups by age group, sex, kidney function, obesity and critical illness (SAP 7e); Paper reports any difference |
+| 14 | Fairness approaches | D;E | Pre-specified subgroups by age group, sex, kidney function, obesity and critical illness (Prot 2e; SAP 7e); Paper reports any difference |
 | 15 | Model output and any thresholds | D;E | SAP 2 (predicted concentration in mg/L); the bands are reporting bands, not decision thresholds (SAP 6) |
 | 16 | Differences between development and evaluation data | D;E | Paper: the maturation curves were built from published populations (Rhodin 2009 GFR and others; `docs/maturation_curves_2026-11.md`); adult PK from labels and PMID 8361865 (SAP 2). Prot 1 and SAP 12 note the difference from Indian children in routine care |
 | 17 | Ethics approval and consent or waiver | D;E | Prot 12; `consent_assent.md`; IEC number **[OPEN]** |

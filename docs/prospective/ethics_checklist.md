@@ -19,7 +19,7 @@ may be collected until every item in sections 1 to 4 is done.**
 ## 2. Feasibility and data source
 
 - [ ] Expected eligible children per month for each drug (vancomycin, gentamicin, amikacin),
-      from ward and laboratory volume, to confirm that about 235 can be enrolled in 12 months
+      from ward and laboratory volume, to confirm that about 245 can be enrolled in 12 months
       (SAP section 8). If not, extend the duration or relax the precision target **before**
       the first enrolment.
 - [ ] The laboratory: assay method and limit of quantification for each drug (fills the CRF
@@ -29,7 +29,11 @@ may be collected until every item in sections 1 to 4 is done.**
       laboratory system), and whether timed-urine creatinine clearance is measured on these wards.
 - [ ] Who abstracts data, their training, and the share of records entered twice by a second
       person (protocol section 14; for example 10%).
-- [ ] Permission from the hospital for access to the records (protocol section 12).
+- [ ] Permission from the hospital for access to the records (protocol section 12), and a
+      data-use agreement if the hospital or the IEC requires one (who may access the records,
+      where the analysis runs, retention and destruction).
+- [ ] Whether CDSCO considers this silent-mode software evaluation non-interventional (protocol
+      section 12; confirm with the IEC).
 
 ## 3. Ethics
 

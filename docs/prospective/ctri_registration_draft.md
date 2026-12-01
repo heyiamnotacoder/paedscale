@@ -21,7 +21,7 @@ form as closely as possible; check them against the live form when registering.
 | Countries of recruitment | India |
 | Sites of study | AIIMS **[OPEN: campus]**: paediatric wards, PICU, NICU, Department of **[OPEN]** |
 | Ethics committee | AIIMS Institute Ethics Committee, approval **[OPEN: number, date]** |
-| Regulatory clearance (DCGI/CDSCO) | Not applicable: no drug, device or intervention is studied |
+| Regulatory clearance (DCGI/CDSCO) | Not applicable: no drug is studied; the software is evaluated in silent mode, without influencing care (non-interventional) **[OPEN: confirm with the IEC]** |
 | Health condition / problem studied | Children receiving IV vancomycin, gentamicin or amikacin with routine therapeutic drug monitoring (ICD-10 **[OPEN: e.g. A41 sepsis, P36 neonatal sepsis, as the PI prefers]**) |
 | Intervention / exposure | None in care. Index test: PaedScale deterministic engine predicting each routine drug level from de-identified covariates and the doses given (silent mode, output not shown to clinicians) |
 | Comparator | Measured routine drug levels (reference standard) |
@@ -31,8 +31,8 @@ form as closely as possible; check them against the live form when registering.
 | Method of concealment | Not applicable |
 | Blinding / masking | Treating team blinded to the index test (silent mode); data abstraction precedes running the index test |
 | Primary outcome | Fold error (predicted / observed) of the first eligible routine level per child; share within 0.67–1.5×, AFE and AAFE, pooled and by drug, with child-clustered bootstrap 95% CIs. Timepoint: the first eligible level of the course |
-| Secondary outcomes | (a) Next-level prediction error after Bayesian refinement vs a priori; (b) simulated target attainment under PaedScale vs prescribed regimens; (c) PaedScale starting dose / prescribed dose; (d) abstention rate and reasons; (e) subgroups: neonates and preterm infants, obesity, critical illness, kidney impairment; (f) error by the engine's grade cap. Timepoint: each course |
-| Target sample size | About 235 enrolled, for about 200 in the primary analysis |
+| Secondary outcomes | (a) Next-level prediction error after Bayesian refinement vs a priori; (b) simulated target attainment under PaedScale vs prescribed regimens; (c) PaedScale starting dose / prescribed dose; (d) abstention rate and reasons; (e) subgroups: neonates and preterm infants, obesity, critical illness, kidney impairment, sex; (f) error by the engine's grade cap. Timepoint: each course |
+| Target sample size | About 245 enrolled, for about 200 in the primary analysis |
 | Phase of trial | Not applicable |
 | Date of first enrolment (anticipated) | **[OPEN]** |
 | Estimated duration | About 12 months of enrolment and 3 months of analysis |
