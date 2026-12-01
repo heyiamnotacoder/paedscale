@@ -26,7 +26,7 @@ from engine.uncertainty import INTERACTIVE_DRAWS, dose_uncertainty_interval
 from engine.critical_illness import assess_critical_illness, check_against_paper
 from engine.interactions import assess_interactions, interaction_uncertainty
 from engine.pediatric_hi import cap_grade
-from engine.body_size import (ABOVE_TBW_WARNING, CITE_DESCRIPTOR_CHOICE, body_size_to_dict,
+from engine.body_size import (ABOVE_TBW_WARNING, CITE_DESCRIPTOR_CHOICE, body_size_payload,
                                size_kwargs)
 from engine.target_concentration import TARGETS, add_alert, target_concentration_regimen
 from engine.pk_engine import compute_pediatric_dose, result_to_dict, size_descriptor_comparison
@@ -474,8 +474,17 @@ def apply_final_dose_safety_flags(rec: dict, dossier: Optional[dict],
 
 
 def _dose_withheld(rec: dict) -> bool:
-    """No prescribable final dose: blocked, or no final mg/kg/day (titration, M-M drugs)."""
+    """No final mg/kg/day to put an interval around: blocked, or titration / M-M drugs.
+
+    attach_body_size uses _has_final_dose on purpose: a mg/day-only dose still names its weight.
+    """
     return bool(rec.get("blocked")) or rec.get("final_dose_mg_per_kg_per_day") is None
+
+
+def _has_final_dose(rec: dict) -> bool:
+    """A prescribable final dose in either unit (mg/kg/day or mg/day only)."""
+    return not rec.get("blocked") and (rec.get("final_dose_mg_per_kg_per_day") is not None
+                                       or rec.get("final_dose_mg_per_day") is not None)
 
 
 def attach_parameter_uncertainty(rec: dict, state: dict) -> dict:
@@ -500,7 +509,7 @@ def attach_body_size(rec: dict, state: dict, case: Optional[dict] = None) -> dic
     each method citation joins rec["citations"], and a dose above the TBW dose keeps its engine
     warning as a flag.
     """
-    from engine.edge_cases import percentile_obesity
+    from engine.edge_cases import percentile_obesity, without_dosing_weight
     flags = list(rec.get("flags") or [])
     cites = list(rec.get("citations") or [])
 
@@ -508,14 +517,19 @@ def attach_body_size(rec: dict, state: dict, case: Optional[dict] = None) -> dic
         if not any(c.get("source") == source for c in cites if isinstance(c, dict)):
             cites.append({"claim": claim, "source": source})
 
+    dose_given = _has_final_dose(rec)
+    if not dose_given:   # no dose, so no flag may say what one was built on
+        flags = [without_dosing_weight(f) if isinstance(f, str) and f.startswith("OBESITY")
+                 else f for f in flags]
     try:
-        obesity = percentile_obesity(case) if case else None
+        obesity = percentile_obesity(case, dose_given=dose_given) if case else None
     except Exception:   # optional context: never lose the recommendation over it
         obesity = None
     if obesity:
         flag, sources = obesity
-        if flag not in flags:
-            flags.append(flag)
+        # One percentile flag: the deterministic one replaces any copy the model merged in.
+        flags = [f for f in flags if not (isinstance(f, str) and f.startswith("OBESITY: BMI "))]
+        flags.append(flag)
         for c in sources:
             cite("Obesity by BMI-for-age percentile", c)
     if flags or "flags" in rec:
@@ -523,12 +537,12 @@ def attach_body_size(rec: dict, state: dict, case: Optional[dict] = None) -> dic
     if cites:
         rec["citations"] = cites
     size = state.get("last_body_size")
-    if not size or _dose_withheld(rec):
+    if not size or not dose_given:   # a mg/day-only final dose still names its weight
         return rec
     rec["body_size"] = {k: v for k, v in size.items() if k != "warnings"}
     if size["descriptor"] == "tbw":
         flags.append(f"DOSING WEIGHT: the engine dose is built on total body weight "
-                     f"{size['total_body_weight_kg']:g} kg, as chosen by the clinician.")
+                     f"{size['total_body_weight_kg']:g} kg (the default).")
     else:
         flags.append(
             f"DOSING WEIGHT: the engine dose is built on {size['label'].lower()} "
@@ -757,8 +771,8 @@ def _build_compute(case: dict, state: dict):
             if "route" not in merged and case.get("route"):
                 merged["route"] = case["route"]
             # The patient's weight and ages come from the case only: the model may not rewrite
-            # the weight (obesity is flag-only) or supply a PMA/GA the case lacks, which would
-            # displace the patient's ages or hide the "assumed TERM" flag.
+            # the weight (a dosing weight is the clinician's choice, below) or supply a PMA/GA the
+            # case lacks, which would displace the patient's ages or hide the "assumed TERM" flag.
             merged.pop("assume_term", None)  # the engine's default; the model may not hide it
             for k in ("weight_kg", "age_years", "pma_weeks", "gestational_age_weeks",
                       "postnatal_age_weeks"):
@@ -867,8 +881,8 @@ def _build_compute(case: dict, state: dict):
                 check_against_paper(critical, out)
                 out["critical_illness"] = critical
             if case.get("size_descriptor") is not None:
-                out["body_size"] = {**body_size_to_dict(r.body_size),
-                                    "comparison": size_descriptor_comparison(**merged)}
+                out["body_size"] = body_size_payload(
+                    r.body_size, lambda: size_descriptor_comparison(**merged))
             if out.get("blocked"):
                 state["blocked_reason"] = out.get("block_reason") or "not prescribable"
             else:

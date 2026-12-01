@@ -33,7 +33,7 @@ from engine.pk_engine import (compute_pediatric_dose, result_to_dict,  # noqa: E
                               size_descriptor_comparison)
 from engine.ages import age_refusal, resolve_case_ages  # noqa: E402
 from engine.renal import renal_assessment_for_case, renal_to_dict  # noqa: E402
-from engine.body_size import body_size_to_dict, size_kwargs, size_refusal_for_case  # noqa: E402
+from engine.body_size import body_size_payload, size_kwargs, size_refusal_for_case  # noqa: E402
 from engine.calculator import calculator_dose, calculator_sweep, unsourced_fields  # noqa: E402
 from engine.critical_illness import assess_critical_illness, check_against_paper  # noqa: E402
 
@@ -351,8 +351,8 @@ def pk(case: Case):
     result = compute_pediatric_dose(**kwargs)
     out = result_to_dict(result)
     if case.size_descriptor is not None:
-        out["body_size"] = {**body_size_to_dict(result.body_size),
-                            "comparison": size_descriptor_comparison(**kwargs)}
+        out["body_size"] = body_size_payload(
+            result.body_size, lambda: size_descriptor_comparison(**kwargs))
     out["renal_assessment"] = renal_to_dict(renal)
     if not out.get("blocked"):
         # Same seeded 90% parameter-uncertainty interval the agent attaches. Optional context:
@@ -401,11 +401,15 @@ class CalculatorChild(BaseModel):
     pma_weeks: float | None = None
     gestational_age_weeks: float | None = None
     postnatal_age_weeks: float | None = None
+    height_cm: float | None = Field(default=None, gt=0)
+    sex: Literal["female", "male"] | None = None
+    size_descriptor: Literal["tbw", "ibw", "lbw", "adjbw"] | None = None
 
 
 class CalculatorDoseRequest(BaseModel):
     pk: CalculatorPK
     child: CalculatorChild
+    comedications: list[str] | None = None
 
 
 def _enforce_sources(pk: CalculatorPK) -> dict:
@@ -423,13 +427,14 @@ def calculator_dose_endpoint(req: CalculatorDoseRequest):
     """One child: engine dose + 90% parameter-uncertainty band + flags. Ungraded."""
     pk = _enforce_sources(req.pk)
     try:
-        return calculator_dose(pk, req.child.model_dump())
+        return calculator_dose(pk, req.child.model_dump(), req.comedications)
     except ValueError as e:  # unusable ages, unknown pathway: the request's fault
         raise HTTPException(400, str(e))
 
 
 class CalculatorSweepRequest(BaseModel):
     pk: CalculatorPK
+    comedications: list[str] | None = None
 
 
 @app.post("/calculator/sweep")
@@ -438,6 +443,6 @@ def calculator_sweep_endpoint(req: CalculatorSweepRequest):
     90% band and the weight-linear line. Same inputs as /calculator/dose minus the child."""
     pk = _enforce_sources(req.pk)
     try:
-        return calculator_sweep(pk)
+        return calculator_sweep(pk, req.comedications)
     except ValueError as e:
         raise HTTPException(400, str(e))

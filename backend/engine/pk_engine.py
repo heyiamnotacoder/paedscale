@@ -6,8 +6,9 @@ scaling (WT^0.75 for clearance) and the Anderson–Holford maturation function
 (pathway by pathway) to turn adult PK into a pediatric clearance/volume, then solves
 for the dose that reproduces the adult exposure on the drug's effect-driving metric.
 
-Pure functions only — no I/O, no LLM. Callable both as a Claude tool and from unit
-tests with no API key.
+Pure functions only — no LLM, and no I/O beyond the bundled CDC table that body_size.py
+reads for ideal/adjusted weight. Callable both as a Claude tool and from unit tests with no
+API key.
 """
 
 from __future__ import annotations
@@ -502,24 +503,26 @@ def size_descriptor_comparison(**case) -> list[dict]:
     """The same case dosed on each size descriptor (TBW, IBW, LBW, AdjBW), in that order.
 
     `case` takes compute_pediatric_dose's keyword arguments; its own size_descriptor is ignored.
-    A descriptor that cannot be computed for this child stays in the list with its reason.
+    A descriptor that cannot be computed for this child stays in the list (available False)
+    with its reason; a safety stop on one weight is blocked True with the block reason.
     Doses are rounded as in result_to_dict, and mg/kg is per kg total body weight.
     """
     base = {k: v for k, v in case.items() if k != "size_descriptor"}
     rows = []
     for d in SIZE_DESCRIPTORS:
-        row = {"descriptor": d, "label": LABELS[d], "available": False, "reason": "",
-               "dosing_weight_kg": None, "dose_mg_per_day": None, "dose_mg_per_kg_per_day": None}
+        row = {"descriptor": d, "label": LABELS[d], "available": False, "blocked": False,
+               "reason": "", "dosing_weight_kg": None, "dose_mg_per_day": None,
+               "dose_mg_per_kg_per_day": None}
         try:
             r = compute_pediatric_dose(size_descriptor=d, **base)
-        except ValueError as e:
+        except ValueError as e:   # this weight cannot be computed for this child
             rows.append({**row, "reason": str(e)})
             continue
-        day, per_kg = r.recommended_dose_mg_per_day, r.recommended_dose_mg_per_kg_per_day
-        rows.append({**row, "available": True, "reason": r.block_reason,
+        out = result_to_dict(r)   # same rounding as the main result
+        rows.append({**row, "available": True, "blocked": r.blocked, "reason": r.block_reason,
                      "dosing_weight_kg": round(r.body_size.weight_kg, 2),
-                     "dose_mg_per_day": round(day, 2) if day is not None else None,
-                     "dose_mg_per_kg_per_day": round(per_kg, 3) if per_kg is not None else None})
+                     "dose_mg_per_day": out["recommended_dose_mg_per_day"],
+                     "dose_mg_per_kg_per_day": out["recommended_dose_mg_per_kg_per_day"]})
     return rows
 
 

@@ -88,6 +88,7 @@ def test_runs_without_an_api_key_and_never_opens_eval_data(monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.setattr(builtins, "open", guarded_open)
     assert dose().status_code == 200
+    assert sweep(dict(PK, drug="vancomycin (uncached)")).status_code == 200
 
 
 def test_calculator_code_never_imports_or_names_eval_data():
@@ -142,6 +143,18 @@ def test_renal_drug_sweep_rises_toward_adult_allometry_under_the_linear_line_in_
     assert abs(pts[-1]["p50"] / adult_allometric - 1) < 0.02, (pts[-1], adult_allometric)
 
 
+def test_renal_drug_sweep_approaches_the_size_only_dose_monotonically():
+    # Per kg, allometry gives a small child more than an adult, so the dose itself peaks in
+    # childhood. What rises monotonically to 1 is the dose relative to the size-only
+    # (allometric, fully mature) dose at that weight: the maturation the band is about.
+    pts = sweep().json()["points"]
+    linear = 2000.0 / 70.0
+    term = [p for p in pts if p["gestational_age_weeks"] == 40]
+    ratio = [p["p50"] / (linear * (p["weight_kg"] / 70.0) ** -0.25) for p in term]
+    assert all(b >= a - 1e-9 for a, b in zip(ratio, ratio[1:])), ratio
+    assert ratio[0] < 0.5 and ratio[-1] > 0.98
+
+
 def test_sweep_band_at_a_grid_age_is_the_single_dose_band_with_the_same_draws():
     from engine.calculator import SWEEP_DRAWS
     from engine.uncertainty import dose_uncertainty_interval
@@ -171,3 +184,83 @@ def test_an_engine_safety_stop_comes_back_as_a_stop_not_a_server_error():
     body = r.json()
     assert body["blocked"] and "SAFETY STOP" in body["block_reason"]
     assert body["recommended_dose_mg_per_kg_per_day"] is None and body["half_life_h"] is None
+
+
+# ---------------------------------------------------------------------------
+# Slice 4: what drives the band, obesity descriptor, co-medications, safety bounds.
+# ---------------------------------------------------------------------------
+MIDAZOLAM = {
+    "drug": "midazolam", "target_metric": "css", "route": "iv",
+    "cl_adult_l_h": {"value": 25.0, "source": "PMID 12345678"},
+    "vd_adult_l": {"value": 70.0, "source": "PMID 12345678"},
+    "adult_dose_mg_per_day": {"value": 100.0, "source": "PMID 12345678"},
+    "fm": {"cyp3a4": {"value": 0.95, "source": "PMID 12345678"}},
+}
+
+
+def test_dose_names_the_parameter_that_drives_the_band():
+    pu = dose().json()["parameter_uncertainty"]   # 42 wk PMA, near the renal TM50
+    assert pu["dominant_parameter"]["key"] == "renal_gfr.tm50_weeks", pu["dominant_parameter"]
+    assert pu["parameter_share"]["renal_gfr.tm50_weeks"] > 0.5
+
+
+def test_obesity_descriptor_builds_the_dose_on_the_chosen_weight():
+    child = {"age_years": 10, "weight_kg": 60, "height_cm": 140, "sex": "male"}
+    tbw = dose(child=child).json()
+    ibw = dose(child=dict(child, size_descriptor="ibw")).json()
+    assert ibw["body_size"]["descriptor"] == "ibw"
+    assert ibw["body_size"]["dosing_weight_kg"] < 60
+    assert ibw["recommended_dose_mg_per_day"] < tbw["recommended_dose_mg_per_day"]
+    r = dose(child={"age_years": 10, "weight_kg": 60, "size_descriptor": "ibw"})
+    assert r.status_code == 400 and "height" in r.json()["detail"].lower()
+
+
+def test_a_cited_inhibitor_lowers_the_dose_and_an_unknown_comedication_is_not_assessed():
+    child = {"age_years": 6, "weight_kg": 20}
+    plain = dose(MIDAZOLAM, child).json()
+    inhibited = dose(MIDAZOLAM, child, comedications=["clarithromycin", "mysterymab"]).json()
+    ix = inhibited["interactions"]
+    assert inhibited["recommended_dose_mg_per_day"] < 0.5 * plain["recommended_dose_mg_per_day"]
+    statuses = {c["name"]: c["status"] for c in ix["comedications"]}
+    assert statuses["mysterymab"] == "not_assessed", statuses
+    assert any("interaction." in k for k in
+               inhibited["parameter_uncertainty"]["parameters_without_uncertainty"])
+
+
+def test_the_sweep_applies_the_same_interaction_at_every_age():
+    plain = sweep(MIDAZOLAM).json()["points"]
+    inhibited = sweep(MIDAZOLAM, comedications=["clarithromycin"]).json()
+    assert inhibited["interactions"]["pathway_modifiers"]["cyp3a4"] < 1
+    assert "alerts" not in inhibited["interactions"]   # their strength is age-specific
+    for a, b in zip(plain, inhibited["points"]):
+        assert b["p50"] < a["p50"]
+
+
+def test_a_dose_above_the_toxic_bound_is_withheld_and_the_bound_is_on_the_sweep():
+    pk = copy.deepcopy(PK)
+    pk["toxic_dose_mg_per_kg_per_day"] = {"value": 20.0, "source": "PMID 12345678"}
+    body = dose(pk, child={"age_years": 1, "weight_kg": 10}).json()
+    assert body["blocked"] and "TOXIC" in body["block_reason"]
+    sw = sweep(pk).json()
+    assert sw["toxic_dose_mg_per_kg_per_day"] == 20.0
+    over = [p for p in sw["points"] if p["p50"] > 20.0]
+    assert over and all(p["share_above_toxic"] > 0.5 for p in over)
+    assert len(sw["alerts"]) == 1 and "toxic" in sw["alerts"][0]
+    assert f"at {len(over)} of {len(sw['points'])} ages" in sw["alerts"][0]
+    assert "youngest" in sw["alerts"][0] and "oldest" in sw["alerts"][0]
+
+
+def test_oral_without_bioavailability_is_a_stop_and_the_sweep_has_no_band():
+    pk = dict(copy.deepcopy(PK), route="oral")
+    assert dose(pk).json()["blocked"]
+    sw = sweep(pk).json()
+    assert all(p["p50"] is None and p["n_valid"] == 0 for p in sw["points"])
+    assert sw["blocked"] and "bioavailability" in sw["block_reason"]
+
+
+def test_the_chosen_weight_row_matches_the_dose_shown_with_an_interaction():
+    child = {"age_years": 10, "weight_kg": 60, "height_cm": 140, "sex": "male",
+             "size_descriptor": "ibw"}
+    body = dose(MIDAZOLAM, child, comedications=["clarithromycin"]).json()
+    row = next(w for w in body["body_size"]["comparison"] if w["descriptor"] == "ibw")
+    assert abs(row["dose_mg_per_day"] - body["recommended_dose_mg_per_day"]) < 0.01, (row, body)

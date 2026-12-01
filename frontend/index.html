@@ -77,7 +77,29 @@
   .qc-head .v{font-family:var(--serif);font-size:1.5rem;color:var(--ink)}
   .qc-head .r{font-size:.8rem;color:var(--ink-2)}
   .qc-err{margin-top:14px}
-  .qc-chart svg{width:100%;height:auto;display:block;overflow:visible}
+  .qc-wrap .hint{overflow-wrap:anywhere}
+  .qc-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+  .qc-actions input{flex:1 1 220px;font-family:var(--mono);font-size:.78rem;padding:9px 10px}
+  /* Dark theme, Quick calculator only (the rest of the page is light-only for now). Tokens
+     are redefined on body while the view is open, so the chart and cards follow them. */
+  @media (prefers-color-scheme: dark){
+    body.view-quick{
+      --paper:#0E161B;--paper-2:#131E24;--card:#16232A;
+      --ink:#E3ECEC;--ink-2:#B3C4C8;--ink-3:#8A9DA3;
+      --line:#2C3C43;--line-2:#22313A;
+      --teal:#34B8A3;--teal-deep:#7DD8C6;--teal-wash:#173A35;--teal-glow:rgba(52,184,163,.3);
+      --amber:#E2A84A;--amber-wash:#3A2E17;--red:#EC7C7C;--red-wash:#3E2023;
+      --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 34px rgba(0,0,0,.35);
+      --shadow-lg:0 2px 6px rgba(0,0,0,.3),0 30px 70px rgba(0,0,0,.45);
+      color-scheme:dark}
+    body.view-quick .topbar{background:rgba(14,22,27,.86)}
+    body.view-quick input,body.view-quick select,body.view-quick .seg .opt{background:var(--paper-2);color:var(--ink)}
+    body.view-quick .btn{color:#06201C}
+    body.view-quick .btn.ghost{color:var(--teal-deep)}
+    body.view-quick .qc-ungraded,body.view-quick .flag{color:var(--amber)}
+    body.view-quick .flag.stop,body.view-quick .stopbanner,body.view-quick .stopbanner .msg{color:var(--red)}
+  }
+  .qc-chart svg{width:100%;height:auto;display:block}
   .qc-chart .axis{stroke:var(--line);stroke-width:1}
   .qc-chart .grid{stroke:var(--line-2);stroke-width:1}
   .qc-chart .tick{fill:var(--ink-3);font-family:var(--mono);font-size:11px}
@@ -88,6 +110,12 @@
   .qc-chart .bound.toxic{stroke:var(--red)} .qc-chart .bound.effective{stroke:var(--ink-2)}
   .qc-chart .child{fill:var(--card);stroke:var(--ink);stroke-width:2.5}
   .qc-chart .child-lbl{fill:var(--ink);font-size:12px;font-weight:600}
+  .qc-chart .past{fill:var(--red)}
+  .qc-table summary{cursor:pointer;font-size:.86rem;font-weight:600;color:var(--ink-2);margin-top:12px}
+  .qc-table table{border-collapse:collapse;width:100%;font-size:.82rem;font-variant-numeric:tabular-nums}
+  .qc-table th,.qc-table td{padding:6px 10px;border-bottom:1px solid var(--line-2);text-align:right;white-space:nowrap}
+  .qc-table th:first-child,.qc-table td:first-child{text-align:left}
+  .qc-table tr.past td{color:var(--red);font-weight:600}
   @media(max-width:560px){
     .qc-wrap{padding:20px 16px 60px}
     .qc-row,.qc-row.pw{grid-template-columns:1fr}
@@ -1339,6 +1367,13 @@
           <label><input type="radio" name="qc-route" value="iv" checked><span class="opt">IV</span></label>
           <label><input type="radio" name="qc-route" value="oral"><span class="opt">Oral</span></label>
         </div></div>
+      <details class="field qc-table" id="qc-bounds"><summary>Safety bounds (optional, sourced)</summary>
+        <div class="qc-row" style="margin-top:10px"><div class="field"><label for="qc-toxic">Toxic dose (mg/kg/day)</label><input id="qc-toxic" type="number" step="any" min="0"></div>
+          <div class="field"><label for="qc-toxic-src">Source</label><input id="qc-toxic-src" placeholder="PMID, DOI or DailyMed set ID"></div></div>
+        <div class="qc-row"><div class="field"><label for="qc-eff">Minimum effective dose (mg/kg/day)</label><input id="qc-eff" type="number" step="any" min="0"></div>
+          <div class="field"><label for="qc-eff-src">Source</label><input id="qc-eff-src" placeholder="PMID, DOI or DailyMed set ID"></div></div>
+        <div class="hint">A dose above the toxic bound is withheld; one below the effective bound is flagged.</div>
+      </details>
       <div class="qc-row" id="qc-f-row" hidden><div class="field"><label for="qc-f">Oral bioavailability F (0–1)</label><input id="qc-f" type="number" step="any" min="0" max="1"></div>
         <div class="field"><label for="qc-f-src">Source</label><input id="qc-f-src" placeholder="PMID, DOI or DailyMed set ID"></div></div>
 
@@ -1350,6 +1385,26 @@
       <div class="grid2">
         <div class="field"><label for="qc-pma">PMA (weeks) <span style="font-weight:400;color:var(--ink-3)">(under 2 y)</span></label><input id="qc-pma" type="number" step="0.1" min="0"></div>
         <div class="field"><label for="qc-ga">Gestational age at birth (weeks)</label><input id="qc-ga" type="number" step="0.1" min="0"></div>
+      </div>
+      <div class="field">
+        <label>Dosing weight</label>
+        <div class="seg size-seg" role="group" aria-label="Weight the dose is built on">
+          <label><input type="radio" name="qc-size" value="tbw" checked><span class="opt">Total</span></label>
+          <label><input type="radio" name="qc-size" value="ibw"><span class="opt">Ideal</span></label>
+          <label><input type="radio" name="qc-size" value="lbw"><span class="opt">Lean</span></label>
+          <label><input type="radio" name="qc-size" value="adjbw"><span class="opt">Adjusted</span></label>
+        </div>
+        <div class="grid2" style="margin-top:10px">
+          <div><label for="qc-height">Height (cm) <span style="font-weight:400;color:var(--ink-3)">(optional)</span></label><input id="qc-height" type="number" step="0.5" min="0"></div>
+          <div><label for="qc-sex">Sex <span style="font-weight:400;color:var(--ink-3)">(optional)</span></label>
+            <select id="qc-sex"><option value="">Not given</option><option value="female">Female</option><option value="male">Male</option></select></div>
+        </div>
+        <div class="hint">Total body weight is the default. Ideal, lean and adjusted weight need height (ideal and adjusted also sex), from 2 to under 20 years. The age chart always uses median weight for age.</div>
+      </div>
+      <div class="field">
+        <label for="qc-comeds">Other medicines <span style="font-weight:400;color:var(--ink-3)">(optional)</span></label>
+        <input id="qc-comeds" type="text" placeholder="e.g. clarithromycin, rifampicin — comma-separated" autocomplete="off">
+        <div class="hint">Only cited CYP inhibitors and inducers adjust clearance. Anything else is listed as not assessed, which is not evidence of safety.</div>
       </div>
       <button class="btn go" type="submit" id="qc-go" style="width:100%;margin-top:10px;padding:14px">Calculate</button>
       <div id="qc-err" class="qc-err" role="alert"></div>
@@ -1511,6 +1566,7 @@ function go(view){
   $("view-"+view).classList.add("active");
   document.querySelector(".topbar").style.display = (view==="loading") ? "none" : "";
   document.body.classList.toggle("show-ask", view==="result");
+  document.body.classList.toggle("view-quick", view==="quick");   // dark theme is scoped to it
   if(view!=="loading") window.scrollTo(0,0);
 }
 function scrollToId(id){
@@ -1537,6 +1593,19 @@ function scrollToId(id){
 const age = $("age");
 function checkNeo(){ $("neo").classList.toggle("show", parseFloat(age.value) < 2); }
 age.addEventListener("input", checkNeo); checkNeo();
+// Ideal / lean / adjusted weight: offered from 2 to under 20 years only (CDC BMI-for-age range).
+const SIZE_HINT = $("size-hint").textContent;
+function checkSizeAge(){
+  const a = parseFloat(age.value), ok = Number.isFinite(a) && a >= 2 && a < 20;
+  document.querySelectorAll('input[name="size"]').forEach(r=>{
+    if(r.value === "tbw") return;
+    r.disabled = !ok;
+    if(!ok && r.checked){ r.checked = false; document.querySelector('input[name="size"][value="tbw"]').checked = true; }
+  });
+  $("size-hint").textContent = ok ? SIZE_HINT
+    : "Total body weight only: ideal, lean and adjusted weight are offered from 2 to under 20 years (the obesity scalars and the CDC BMI-for-age table do not cover this age).";
+}
+age.addEventListener("input", checkSizeAge); checkSizeAge();
 
 function calculatorMode(){
   return (document.querySelector('input[name="calculator-mode"]:checked')||{}).value || "pediatric";
@@ -1825,7 +1894,10 @@ $("form").addEventListener("submit", async (e)=>{
     hepatic_impairment: hepaticOn,
     route: document.querySelector('input[name="route"]:checked').value,
   };
-  payload.size_descriptor = sizeDesc;
+  // Named when the clinician picks a weight other than total, or gives sex (a body-size-only
+  // input) so the four-weight comparison shows on the default too. A renal case with only a
+  // height stays exactly as before.
+  if(sizeDesc !== "tbw" || sex) payload.size_descriptor = sizeDesc;
   if(Number.isFinite(sizeHt) && sizeHt > 0) payload.height_cm = sizeHt;
   if(sex) payload.sex = sex;
   const conc = parseFloat($("formulation").value);
@@ -2125,7 +2197,8 @@ function bodySizeHtml(bs){
   const short = l => String(l).replace(/ body weight$/i, "");
   let h = `<div class="sec" id="body-size"><h3>Dosing weight</h3>`;
   h += `<div class="md" style="font-size:.92rem">Engine dose built on <b>${esc(bs.label.toLowerCase())} ${fmt(bs.dosing_weight_kg,1)} kg</b>`
-     + ` (total body weight ${fmt(bs.total_body_weight_kg,1)} kg), as you chose. mg/kg figures are per kg total body weight.`
+     + (bs.descriptor==="tbw" ? " (the default)." : ` (total body weight ${fmt(bs.total_body_weight_kg,1)} kg), as you chose.`)
+     + ` mg/kg figures are per kg total body weight.`
      + (bs.formula && bs.descriptor!=="tbw" ? `<br><span style="font-size:.82rem;color:var(--ink-3)">${esc(bs.formula)}</span>` : "")
      + `</div>`;
   const rows = bs.comparison || [];
@@ -2133,7 +2206,7 @@ function bodySizeHtml(bs){
     h += `<div class="table-scroll" style="margin-top:8px"><table class="size-table"><thead><tr><th>Weight</th><th>kg</th><th>mg/day</th><th>mg/kg/day*</th></tr></thead><tbody>`;
     rows.forEach(w=>{
       const cls = w.descriptor===bs.descriptor ? "chosen" : "";
-      if(!w.available){
+      if(!w.available || w.blocked){
         h += `<tr class="${cls}"><td>${esc(short(w.label))}</td><td class="na" colspan="3">${esc(w.reason||"not available")}</td></tr>`;
       } else {
         h += `<tr class="${cls}"><td>${esc(short(w.label))}</td><td>${fmt(w.dosing_weight_kg,1)}</td><td>${fmt(w.dose_mg_per_day,0)}</td><td>${fmt(w.dose_mg_per_kg_per_day,2)}</td></tr>`;
@@ -2459,11 +2532,20 @@ function qcPayload(){
   if(!pk.drug) missing.unshift("the drug");
   if(missing.length) throw new Error(`Enter ${missing.join(", ")}.`);
   if(pk.route==="oral") pk.oral_bioavailability = qcSourced("qc-f");
+  if(qcNum("qc-toxic")!=null) pk.toxic_dose_mg_per_kg_per_day = {value:qcNum("qc-toxic"), source:$("qc-toxic-src").value.trim()};
+  if(qcNum("qc-eff")!=null) pk.effective_dose_mg_per_kg_per_day = {value:qcNum("qc-eff"), source:$("qc-eff-src").value.trim()};
   const child = {age_years:qcNum("qc-age"), weight_kg:qcNum("qc-weight")};
   if(child.age_years==null || child.weight_kg==null) throw new Error("Enter the child’s age and weight.");
   if(qcNum("qc-pma")!=null) child.pma_weeks = qcNum("qc-pma");
   if(qcNum("qc-ga")!=null) child.gestational_age_weeks = qcNum("qc-ga");
-  return {pk, child};
+  if(qcNum("qc-height")!=null) child.height_cm = qcNum("qc-height");
+  if($("qc-sex").value) child.sex = $("qc-sex").value;
+  const size = (document.querySelector('input[name="qc-size"]:checked')||{}).value || "tbw";
+  if(size !== "tbw") child.size_descriptor = size;
+  const body = {pk, child};
+  const comeds = splitList($("qc-comeds").value);
+  if(comeds.length) body.comedications = comeds;
+  return body;
 }
 function qcDetail(j){
   const d = j && j.detail;
@@ -2479,7 +2561,7 @@ async function qcPost(path, body){
 function qcBand(q, unit){ return q ? `${fmtDose(q.p05)}–${fmtDose(q.p95)} ${unit}` : ""; }
 function qcResultHtml(d){
   const pu = d.parameter_uncertainty || {};
-  let h = `<div class="calc-card" style="margin-top:20px" id="qc-dose-card"><div class="qc-ungraded" id="qc-ungraded">${esc(d.label)}</div>`;
+  let h = `<div class="calc-card" style="margin-top:20px" id="qc-dose-card"><div class="qc-ungraded" id="qc-ungraded">${esc(d.label)}<div style="font-weight:400;font-size:.84rem">Decision support, not a prescription. A starting point to check against a guideline and the child.</div></div>`;
   if(d.blocked){
     h += `<div class="stopbanner"><div class="ico">⛔</div><div><b>No dose</b><div class="msg">${esc(d.block_reason)}</div></div></div>`;
   } else {
@@ -2488,8 +2570,10 @@ function qcResultHtml(d){
        + `<div><div class="k">Clearance</div><div class="v">${fmtDose(d.cl_child_l_h)} L/h</div><div class="r">${Math.round(d.cl_fraction_of_adult*100)}% of adult · 90%: ${qcBand(pu.cl_child_l_h,"L/h")}</div></div>`
        + `<div><div class="k">Half-life</div><div class="v">${fmtDose(d.half_life_h)} h</div><div class="r">90%: ${qcBand(pu.half_life_h,"h")}</div></div>`
        + `</div><div class="hint">PMA ${fmtDose(d.pma_weeks)} weeks · ${esc(d.dose_basis||"")}</div>`;
-    h += paramUncertaintyHtml(d.parameter_uncertainty, null);
+    h += paramUncertaintyHtml(d.parameter_uncertainty, d.recommended_dose_mg_per_kg_per_day);
+    h += bodySizeHtml(d.body_size);
   }
+  h += interactionsHtml(d.interactions, d.blocked);
   if((d.warnings||[]).length) h += `<div class="sec"><h3>Flags</h3>` + d.warnings.map(w=>`<div class="flag${isStopFlag(w)?" stop":""}">${esc(w)}</div>`).join("") + `</div>`;
   h += `<div class="hint">Sources you gave: ` + Object.entries(d.pk_sources||{}).map(([k,v])=>`${esc(k)} ${esc(v)}`).join(" · ") + `</div></div>`;
   return h;
@@ -2501,51 +2585,142 @@ function qcAgeLabel(p){
   const d = p.postnatal_age_days;
   return d<31 ? `${fmtDose(d)} days` : d<730 ? `${fmtDose(d/30.4375)} months` : `${fmtDose(p.age_years)} years`;
 }
+// Runs of consecutive dosed points: a blocked age breaks the line instead of being bridged.
+function qcRuns(points){
+  const runs = [[]];
+  points.forEach(p => { if(p.p50==null){ if(runs[runs.length-1].length) runs.push([]); } else runs[runs.length-1].push(p); });
+  return runs.filter(r => r.length);
+}
+function qcPastBound(p, sw){
+  const t = sw.toxic_dose_mg_per_kg_per_day, e = sw.effective_dose_mg_per_kg_per_day;
+  return p.p50!=null && ((t!=null && p.p50 > t) || (e!=null && p.p50 < e));
+}
+function qcChildMark(sw, d){
+  if(!d || d.blocked || d.recommended_dose_mg_per_kg_per_day==null || d.pma_weeks==null) return null;
+  const last = sw.points[sw.points.length-1].pma_weeks;
+  return {x:Math.min(Math.max(d.pma_weeks,24),last), y:d.recommended_dose_mg_per_kg_per_day, clamped:d.pma_weeks>last};
+}
 function qcSweepSvg(sw, d){
-  const pts = sw.points.filter(p=>p.p50!=null);
-  if(pts.length<2) return "";
-  const W=720, H=340, L=56, R=16, T=16, B=44;
-  const x0=Math.log(24), x1=Math.log(pts[pts.length-1].pma_weeks);
-  const child = d && !d.blocked && d.recommended_dose_mg_per_kg_per_day!=null ? {x:Math.min(Math.max(d.pma_weeks,24),Math.exp(x1)), y:d.recommended_dose_mg_per_kg_per_day} : null;
+  const runs = qcRuns(sw.points), pts = runs.flat();
+  if(!pts.length) return "";
+  // A narrower drawing on phones keeps the text legible after scaling (360 px wide screens).
+  const narrow = window.innerWidth < 560;
+  const W=narrow ? 400 : 720, H=narrow ? 300 : 340, L=narrow ? 44 : 56, R=24, T=22, B=44;
+  const ticks = narrow ? QC_TICKS.filter(([,l]) => ["24 wk","term","1 y","5 y","18 y"].includes(l)) : QC_TICKS;
+  const x0=Math.log(24), x1=Math.log(sw.points[sw.points.length-1].pma_weeks);
+  const child = qcChildMark(sw, d);
   const ys = pts.map(p=>p.p95).concat(pts.map(p=>p.weight_linear||0), child?[child.y]:[], [sw.toxic_dose_mg_per_kg_per_day||0, sw.effective_dose_mg_per_kg_per_day||0]);
   const yMax = Math.max(...ys)*1.12;
   const X = v => (L + (W-L-R)*(Math.log(v)-x0)/(x1-x0)).toFixed(1);
   const Y = v => (T + (H-T-B)*(1 - v/yMax)).toFixed(1);
-  const path = (key) => pts.map((p,i)=>`${i?"L":"M"}${X(p.pma_weeks)},${Y(p[key])}`).join("");
-  const band = pts.map(p=>`${X(p.pma_weeks)},${Y(p.p95)}`).concat(pts.slice().reverse().map(p=>`${X(p.pma_weeks)},${Y(p.p05)}`)).join(" ");
+  const path = (run, key) => run.map((p,i)=>`${i?"L":"M"}${X(p.pma_weeks)},${Y(p[key])}`).join("");
+  const band = run => run.map(p=>`${X(p.pma_weeks)},${Y(p.p95)}`).concat(run.slice().reverse().map(p=>`${X(p.pma_weeks)},${Y(p.p05)}`)).join(" ");
   const step = Math.pow(10, Math.floor(Math.log10(yMax/4))), nice = [1,2,2.5,5,10].map(m=>m*step).find(v=>yMax/v<=6);
   let g = "";
   for(let v=0; v<=yMax; v+=nice) g += `<line class="grid" x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="tick" x="${L-8}" y="${(+Y(v)+4).toFixed(1)}" text-anchor="end">${nice>=1 ? v.toFixed(0) : +v.toPrecision(3)}</text>`;
-  QC_TICKS.forEach(([v,lbl])=>{ if(Math.log(v)<=x1+1e-3) g += `<line class="axis" x1="${X(v)}" x2="${X(v)}" y1="${H-B}" y2="${H-B+5}"/><text class="tick" x="${X(v)}" y="${H-B+19}" text-anchor="middle">${lbl}</text>`; });
+  ticks.forEach(([v,lbl])=>{ if(Math.log(v)<=x1+1e-3) g += `<line class="axis" x1="${X(v)}" x2="${X(v)}" y1="${H-B}" y2="${H-B+5}"/><text class="tick" x="${X(v)}" y="${H-B+19}" text-anchor="middle">${lbl}</text>`; });
   let marks = "";
   const bound = (v, cls) => v!=null ? `<line class="bound ${cls}" x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}"/>` : "";
   marks += bound(sw.toxic_dose_mg_per_kg_per_day,"toxic") + bound(sw.effective_dose_mg_per_kg_per_day,"effective");
-  if(pts[0].weight_linear!=null) marks += `<path class="linear" d="${path("weight_linear")}"/>`;
-  if(child) marks += `<circle class="child" cx="${X(child.x)}" cy="${Y(child.y)}" r="6"/><text class="child-lbl" x="${X(child.x)}" y="${(+Y(child.y)-12).toFixed(1)}" text-anchor="middle">this child</text>`;
-  const aria = `Dose per kg against age from a 24-week preterm newborn to 18 years. Median rises from ${fmtDose(pts[0].p50)} to ${fmtDose(Math.max(...pts.map(p=>p.p50)))} mg/kg/day and ends at ${fmtDose(pts[pts.length-1].p50)}`
+  if(pts[0].weight_linear!=null) marks += `<path class="linear" d="M${X(24)},${Y(pts[0].weight_linear)}L${X(Math.exp(x1))},${Y(pts[0].weight_linear)}"/>`;
+  marks += pts.filter(p=>qcPastBound(p, sw)).map(p=>`<circle class="past" cx="${X(p.pma_weeks)}" cy="${Y(p.p50)}" r="3.5"/>`).join("");
+  if(child) marks += `<circle class="child" cx="${X(child.x)}" cy="${Y(child.y)}" r="6"/><text class="child-lbl" x="${X(child.x)}" y="${(+Y(child.y)-12).toFixed(1)}" text-anchor="${child.clamped?"end":"middle"}">this child${child.clamped?" (older than 18 y)":""}</text>`;
+  const aria = `Dose per kg against age from a 24-week preterm newborn to 18 years. Median from ${fmtDose(pts[0].p50)} to a peak of ${fmtDose(Math.max(...pts.map(p=>p.p50)))} mg/kg/day, ending at ${fmtDose(pts[pts.length-1].p50)}`
     + (pts[0].weight_linear!=null ? `; weight-linear line ${fmtDose(pts[0].weight_linear)} mg/kg/day at every age` : "")
     + (child ? `; this child ${fmtDose(child.y)} mg/kg/day at ${fmtDose(d.pma_weeks)} weeks postmenstrual age` : "") + `. The data table below lists every point.`;
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}"><title>Dose per kg across age, with 90% parameter-uncertainty band</title>`
     + g + `<line class="axis" x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}"/><line class="axis" x1="${L}" x2="${L}" y1="${T}" y2="${H-B}"/>`
-    + `<polygon class="band" points="${band}"/><path class="median" d="${path("p50")}"/>` + marks
-    + `<text class="tick" x="${L}" y="${H-4}">age (log scale; preterm points are newborns by gestation)</text>`
+    + runs.map(r=>`<polygon class="band" points="${band(r)}"/><path class="median" d="${path(r,"p50")}"/>`).join("") + marks
+    + `<text class="tick" x="${L}" y="${H-4}">${narrow ? "age (log scale)" : "age (log scale; preterm points are newborns by gestation)"}</text>`
     + `<text class="tick" x="12" y="${T+4}" transform="rotate(-90 12 ${T+4})" text-anchor="end">mg/kg/day</text></svg>`;
 }
+const QC_CSV_COLUMNS = [["age","age"],["gestational_age_weeks","GA (wk)"],["postnatal_age_days","postnatal age (d)"],["pma_weeks","PMA (wk)"],["weight_kg","weight (kg)"],["p05","p05 (mg/kg/day)"],["p50","p50 (mg/kg/day)"],["p95","p95 (mg/kg/day)"],["weight_linear","weight-linear (mg/kg/day)"],["n_valid","draws"]];
+function qcRows(sw){ return sw.points.map(p => Object.assign({age:qcAgeLabel(p)}, p)); }
+function qcTableHtml(sw){
+  const cell = (k, v) => v==null ? "—" : k==="age" ? esc(v) : typeof v==="number" ? (k==="n_valid" || v===0 ? v : fmtDose(v)) : esc(String(v));
+  return `<details class="qc-table" id="qc-table"><summary>Data table (${sw.points.length} ages)</summary><div class="table-scroll" style="margin-top:8px"><table>`
+    + `<caption class="hint" style="text-align:left;padding:8px 10px">Engine dose per kg at the median weight for each age; p05–p95 is the 90% parameter-uncertainty band.</caption>`
+    + `<thead><tr>${QC_CSV_COLUMNS.map(([,h])=>`<th scope="col">${esc(h)}</th>`).join("")}</tr></thead><tbody>`
+    + qcRows(sw).map(r=>`<tr${qcPastBound(r, sw)?' class="past"':""}>${QC_CSV_COLUMNS.map(([k])=>`<td>${cell(k, r[k])}</td>`).join("")}</tr>`).join("")
+    + `</tbody></table></div></details>`;
+}
 function qcSweepHtml(sw, d){
-  const svg = qcSweepSvg(sw, d);
-  if(!svg) return "";
-  return `<div class="calc-card" style="margin-top:20px" id="qc-sweep-card"><div class="qc-ungraded">${esc(sw.label)}</div>`
-    + `<div class="sec"><h3>Dose across age</h3><div class="qc-chart" id="qc-chart">${svg}</div>`
+  let h = `<div class="calc-card" style="margin-top:20px" id="qc-sweep-card"><div class="qc-ungraded">${esc(sw.label)}</div><div class="sec"><h3>Dose across age</h3>`;
+  if(sw.blocked) return h + `<div class="stopbanner"><div class="ico">⛔</div><div><b>No dose at any age</b><div class="msg">${esc(sw.block_reason)}</div></div></div></div></div>`;
+  if((sw.alerts||[]).length) h += `<div class="pu-warn" role="alert" id="qc-sweep-alerts">⚠ ${sw.alerts.map(esc).join("<br>⚠ ")}</div>`;
+  const child = qcChildMark(sw, d);
+  h += `<div class="qc-chart" id="qc-chart">${qcSweepSvg(sw, d)}</div>`
     + `<div class="pu-legend"><span><span class="sw" style="background:var(--teal-wash);border:1px solid var(--teal)"></span>90% parameter-uncertainty band</span>`
     + `<span><span class="sw" style="background:var(--teal-deep);height:3px;width:16px"></span>Engine median</span>`
     + `<span><span class="sw" style="background:var(--amber);height:3px;width:16px"></span>Weight-linear (adult dose ÷ 70 kg)</span>`
-    + (d && !d.blocked ? `<span><span class="sw" style="border:2px solid var(--ink);border-radius:50%"></span>This child</span>` : "")
+    + (child ? `<span><span class="sw" style="border:2px solid var(--ink);border-radius:50%"></span>This child</span>` : "")
     + (sw.toxic_dose_mg_per_kg_per_day!=null ? `<span><span class="sw" style="background:var(--red);height:2px;width:16px"></span>Toxic threshold</span>` : "")
     + (sw.effective_dose_mg_per_kg_per_day!=null ? `<span><span class="sw" style="background:var(--ink-2);height:2px;width:16px"></span>Effective threshold</span>` : "")
-    + `</div><div class="hint" style="margin-top:8px">Each age uses the median weight for that age (${sw.growth_reference.length} growth references, below). `
+    + (sw.points.some(p=>qcPastBound(p, sw)) ? `<span><span class="sw" style="background:var(--red);border-radius:50%"></span>Median past a bound</span>` : "")
+    + `</div><div class="hint" style="margin-top:8px">Each age uses the median weight for that age. `
+    + (child ? `This child is plotted at their own weight${d.body_size && d.body_size.descriptor!=="tbw" ? " and chosen dosing weight" : ""}, so they can sit off the curve. ` : "")
     + `Where the dashed line sits above the band, scaling the adult dose by weight alone would over-dose: the organs that clear the drug are still maturing. `
-    + `The band covers published maturation-parameter uncertainty only (${sw.n_draws} seeded draws), not differences between children.</div>`
+    + `The band covers published maturation-parameter uncertainty only (${sw.n_draws} seeded draws), not differences between children.`
+    + (sw.points.some(p=>p.p50==null) ? ` Gaps are ages the engine refuses to dose.` : "") + `</div>`
+    + (sw.interactions && Object.keys(sw.interactions.pathway_modifiers||{}).length
+       ? `<div class="hint">Co-medication adjustment applied at every age: ` + Object.entries(sw.interactions.pathway_modifiers).map(([k,v])=>`${esc(PATHWAY_LABEL[k]||k)} clearance × ${(+v).toFixed(2)}`).join(", ") + ` (cited values, see Interactions above).</div>` : "")
+    + (sw.interactions && (sw.interactions.comedications||[]).some(c=>c.status!=="applied")
+       ? `<div class="hint">Not applied on this chart: ` + sw.interactions.comedications.filter(c=>c.status!=="applied").map(c=>esc(c.name)).join(", ") + ` (not assessed or refused; see Interactions above). That is not evidence of safety.</div>` : "")
+    + qcTableHtml(sw)
+    + `<div class="qc-actions"><button class="btn ghost" type="button" id="qc-csv">Download CSV</button>`
+    + `<button class="btn ghost" type="button" id="qc-share">Copy share link</button>`
+    + `<input id="qc-link" readonly hidden aria-label="Share link"></div>`
+    + `<div class="hint">The link carries the PK, its sources and the child’s age, weight, height and sex in the part after #, which your browser never sends to a server. No name or record number.</div>`
     + `<div class="hint">Growth references: ${sw.growth_reference.map(esc).join(" · ")}</div></div></div>`;
+  return h;
+}
+/* ---- shareable link: form state in the URL fragment (never sent to the server) ---- */
+const QC_FIELDS = ["qc-drug","qc-metric","qc-cl","qc-cl-src","qc-vd","qc-vd-src","qc-dose","qc-dose-src","qc-f","qc-f-src","qc-toxic","qc-toxic-src","qc-eff","qc-eff-src","qc-comeds","qc-age","qc-weight","qc-pma","qc-ga","qc-height","qc-sex"];
+function qcState(){
+  const st = {v:1, f:{}, route:qcRoute(), size:(document.querySelector('input[name="qc-size"]:checked')||{}).value || "tbw",
+    pw:[...$("qc-pathways").querySelectorAll(".qc-row")].map(r=>[r.querySelector(".qc-pw-key").value, r.querySelector(".qc-pw-frac").value, r.querySelector(".qc-pw-src").value])};
+  QC_FIELDS.forEach(id => { const v = $(id).value; if(v!=="") st.f[id] = v; });
+  return st;
+}
+function qcApplyState(st){
+  QC_FIELDS.forEach(id => { $(id).value = (st.f||{})[id] ?? ""; });
+  const radio = (name, v) => { const r = document.querySelector(`input[name="${name}"][value="${v}"]`); if(r) r.checked = true; };
+  radio("qc-route", st.route || "iv"); radio("qc-size", st.size || "tbw");
+  $("qc-f-row").hidden = qcRoute()!=="oral";
+  if(st.f && (st.f["qc-toxic"] || st.f["qc-eff"])) $("qc-bounds").open = true;
+  $("qc-pathways").innerHTML = "";
+  (st.pw && st.pw.length ? st.pw : [["renal_gfr","",""]]).forEach(([k,f,src]) => qcPathwayRow(k, f, src));
+}
+function qcEncode(st){ return btoa(unescape(encodeURIComponent(JSON.stringify(st)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
+function qcDecode(x){ return JSON.parse(decodeURIComponent(escape(atob(x.replace(/-/g,"+").replace(/_/g,"/"))))); }
+function qcShareLink(){ return location.origin + location.pathname + "#calc=" + qcEncode(qcState()); }
+async function qcCopyLink(){
+  const link = qcShareLink();
+  history.replaceState(null, "", link);
+  const box = $("qc-link"); box.hidden = false; box.value = link; box.select();
+  try{ await navigator.clipboard.writeText(link); $("qc-share").textContent = "Link copied"; }
+  catch(_){ $("qc-share").textContent = "Copy the link below"; }
+}
+/* ---- CSV: exactly the rows the chart and table draw ---- */
+let qcLast = null;
+function qcCsv(sw, pk){
+  const q = v => { const t = v==null ? "" : String(v); return /[",\n]/.test(t) ? `"${t.replace(/"/g,'""')}"` : t; };
+  const head = [`# PaedScale quick calculator: ${sw.label}. Decision support, not a prescription.`,
+    `# drug: ${pk.drug}; target metric: ${pk.target_metric}; route: ${pk.route}; units: ${sw.units}`,
+    `# ${sw.kind}; ${sw.n_draws} draws, seed ${sw.seed}; weight-linear: ${sw.weight_linear_basis}`,
+    `# PK sources: ` + Object.entries(sw.pk_sources||{}).map(([k,v])=>`${k} ${v}`).join("; "),
+    `# growth reference: ` + sw.growth_reference.join(" | ")].map(l => l.replace(/[\r\n]+/g," "));
+  const rows = qcRows(sw).map(r => QC_CSV_COLUMNS.map(([k]) => q(r[k])).join(","));
+  return head.join("\n") + "\n" + QC_CSV_COLUMNS.map(([,h]) => q(h)).join(",") + "\n" + rows.join("\n") + "\n";
+}
+function qcDownloadCsv(){
+  if(!qcLast) return;
+  const blob = new Blob([qcCsv(qcLast.sw, qcLast.pk)], {type:"text/csv"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `paedscale-sweep-${(qcLast.pk.drug||"drug").toLowerCase().replace(/[^a-z0-9]+/g,"-")}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 async function qcRun(e){
   if(e) e.preventDefault();
@@ -2554,8 +2729,16 @@ async function qcRun(e){
   $("qc-go").disabled = true;
   try{
     const body = qcPayload();
-    const [d, sw] = await Promise.all([qcPost("/calculator/dose", body), qcPost("/calculator/sweep", {pk: body.pk})]);
-    $("qc-result").innerHTML = qcResultHtml(d) + qcSweepHtml(sw, d);
+    const swBody = {pk: body.pk};
+    if(body.comedications) swBody.comedications = body.comedications;
+    // The dose stands on its own: a failed sweep must not hide it.
+    const [d, sw] = await Promise.allSettled([qcPost("/calculator/dose", body), qcPost("/calculator/sweep", swBody)]);
+    if(d.status === "rejected") throw d.reason;
+    $("qc-result").innerHTML = qcResultHtml(d.value)
+      + (sw.status === "fulfilled" ? qcSweepHtml(sw.value, d.value) : `<div class="flag stop">Age chart unavailable: ${esc(sw.reason.message)}</div>`);
+    qcLast = sw.status === "fulfilled" ? {sw: sw.value, pk: body.pk} : null;
+    if($("qc-csv")) $("qc-csv").onclick = qcDownloadCsv;
+    if($("qc-share")) $("qc-share").onclick = qcCopyLink;
   }catch(err){
     $("qc-err").innerHTML = `<div class="flag stop">${esc(err.message)}</div>`;
   }finally{ $("qc-go").disabled = false; }
@@ -2564,6 +2747,14 @@ qcPathwayRow("renal_gfr", "", "");
 $("qc-add-pw").onclick = () => qcPathwayRow("cyp3a4", "", "");
 $("qc-form").addEventListener("submit", qcRun);
 document.querySelectorAll('input[name="qc-route"]').forEach(r => r.addEventListener("change", () => { $("qc-f-row").hidden = qcRoute()!=="oral"; }));
+// A shared link opens the calculator with its inputs and runs it.
+(function qcFromLink(){
+  const m = location.hash.match(/^#calc=([A-Za-z0-9_-]+)$/);
+  if(!m) return;
+  try{ qcApplyState(qcDecode(m[1])); }catch(_){ return; }
+  go("quick");
+  qcRun();
+})();
 </script>
 </body>
 </html>
