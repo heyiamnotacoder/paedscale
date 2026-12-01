@@ -138,15 +138,15 @@ def test_a_failed_uncertainty_band_is_flagged_not_silent(monkeypatch):
     import engine.calculator as calc
 
     def broken(**_):
-        raise RuntimeError("draws failed")
+        raise RuntimeError("internal-xyz-boom")
     monkeypatch.setattr(calc, "dose_uncertainty_interval", broken)
     r = dose()
     assert r.status_code == 200
     body = r.json()
     assert body["recommended_dose_mg_per_kg_per_day"] > 0
     assert body["parameter_uncertainty"] is None
-    assert any("uncertainty band could not be computed" in w for w in body["warnings"])
-    assert not any("draws failed" in w for w in body["warnings"])   # no internals in a clinical flag
+    assert any("no 90% band for the dose, clearance or half-life" in w for w in body["warnings"])
+    assert not any("internal-xyz-boom" in w for w in body["warnings"])   # no internals in a clinical flag
 
 
 def test_the_single_dose_band_is_reproducible():

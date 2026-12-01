@@ -30,6 +30,8 @@ from engine.pk_engine import compute_pediatric_dose, result_to_dict, size_descri
 from engine.uncertainty import (DEFAULT_SEED, INTERACTIVE_DRAWS, SAFETY_BOUNDS, curve_draws,
                                 dose_uncertainty_interval, quantiles)
 
+log = logging.getLogger(__name__)
+
 UNGRADED_LABEL = "Ungraded — user-supplied PK, not verified by PaedScale"
 
 # PMID: 4–9 digits, no leading zero (PubMed IDs run past 40 million). DOI: the Crossref
@@ -148,10 +150,10 @@ def calculator_dose(pk: dict, child: dict, comedications=None) -> dict:
             out["parameter_uncertainty"] = interaction_uncertainty(
                 dose_uncertainty_interval(n_draws=INTERACTIVE_DRAWS, **kwargs), interactions)
         except Exception:
-            logging.getLogger(__name__).exception("calculator uncertainty band failed")
+            log.exception("calculator uncertainty band failed")
             out.setdefault("warnings", []).append(
-                "The 90% parameter-uncertainty band could not be computed; "
-                "the dose above has no band.")
+                "The parameter-uncertainty draws failed, so there is no 90% band for the dose, "
+                "clearance or half-life. The point values above stand on their own.")
     if interactions is not None:
         out["interactions"] = interactions
     return _ungraded(out, pk)
