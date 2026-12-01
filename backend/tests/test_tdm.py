@@ -9,9 +9,12 @@ Run:  python3 -m pytest -q tests/test_tdm.py
 
 import math
 
+import numpy as np
 import pytest
 
-from engine.tdm import predict_concentrations
+from engine.target_concentration import target_concentration_regimen
+from engine.tdm import (TDMInputError, map_fit, predict_concentrations, prior_variability,
+                        refine_dose, sawchuk_zaske, simulate_levels)
 
 
 def test_single_infusion_rises_during_and_decays_after():
@@ -39,7 +42,6 @@ def test_superposition_reaches_the_closed_form_steady_state():
 # ---------------------------------------------------------------------------
 # Cited prior variability (omega, sigma) per drug and age band
 # ---------------------------------------------------------------------------
-from engine.tdm import prior_variability  # noqa: E402
 
 SCHOOL_AGE = {"age_years": 6.0, "weight_kg": 20.0}
 TERM_NEONATE = {"age_years": 0.0, "weight_kg": 3.2, "gestational_age_weeks": 39.0,
@@ -49,9 +51,10 @@ TERM_NEONATE = {"age_years": 0.0, "weight_kg": 3.2, "gestational_age_weeks": 39.
 def test_vancomycin_child_uses_le_2013_omegas():
     # Le 2013 Table 4: omega^2 CL 0.125, omega^2 V 0.031, sigma^2 (proportional) 0.0857.
     v = prior_variability("vancomycin", SCHOOL_AGE)
-    assert v["omega_cl"] == pytest.approx(math.sqrt(0.125))
-    assert v["omega_v"] == pytest.approx(math.sqrt(0.031))
-    assert v["prop_cv"] == pytest.approx(math.sqrt(0.0857))
+    # sqrt(0.125) = 0.3536, sqrt(0.031) = 0.1761, sqrt(0.0857) = 0.2927 (Table 3: 35%, 18%, 29%).
+    assert v["omega_cl"] == pytest.approx(0.3536, abs=1e-4)
+    assert v["omega_v"] == pytest.approx(0.1761, abs=1e-4)
+    assert v["prop_cv"] == pytest.approx(0.2927, abs=1e-4)
     assert v["add_sd_mg_l"] == 0.0
     assert "23340565" in v["source"]
 
@@ -82,9 +85,7 @@ def test_drug_without_cited_variability_is_refused():
 # ---------------------------------------------------------------------------
 # MAP fit
 # ---------------------------------------------------------------------------
-import numpy as np  # noqa: E402
 
-from engine.tdm import map_fit, simulate_levels  # noqa: E402
 
 VANC_CHILD = prior_variability("vancomycin", SCHOOL_AGE)
 Q6H = [{"time_h": 6.0 * i, "dose_mg": 300.0, "infusion_h": 1.0} for i in range(12)]
@@ -95,9 +96,10 @@ def test_with_no_levels_the_posterior_is_the_prior():
     assert fit["cl_l_h"] == pytest.approx(2.0)
     assert fit["vd_l"] == pytest.approx(14.0)
     # 90% interval of a log-normal prior: median × exp(±1.645 omega).
+    # 2.0 × exp(±1.6449 × 0.35355) = 1.1172 and 3.5802 L/h.
     lo, hi = fit["cl_ci90"]
-    assert lo == pytest.approx(2.0 * math.exp(-1.6449 * math.sqrt(0.125)), rel=1e-3)
-    assert hi == pytest.approx(2.0 * math.exp(1.6449 * math.sqrt(0.125)), rel=1e-3)
+    assert lo == pytest.approx(1.1172, rel=1e-3)
+    assert hi == pytest.approx(3.5802, rel=1e-3)
     assert fit["shrinkage_cl"] == pytest.approx(1.0, abs=1e-3)
 
 
@@ -148,8 +150,11 @@ def _importance_quantiles(prior_cl, prior_vd, var, doses, levels, n=40000, seed=
     for lv in levels:
         pred = np.array([predict_concentrations(c, v, doses, [lv["time_h"]])[0]
                          for c, v in zip(cls, vds)])
-        s2 = (var["prop_cv"] * pred) ** 2 + var["add_sd_mg_l"] ** 2
-        logw += -0.5 * (lv["conc_mg_l"] - pred) ** 2 / s2 - 0.5 * np.log(s2)
+        if var["add_sd_mg_l"] == 0:   # proportional-only error, on the log scale
+            logw += -0.5 * (math.log(lv["conc_mg_l"]) - np.log(pred)) ** 2 / var["prop_cv"] ** 2
+        else:
+            s2 = (var["prop_cv"] * pred) ** 2 + var["add_sd_mg_l"] ** 2
+            logw += -0.5 * (lv["conc_mg_l"] - pred) ** 2 / s2 - 0.5 * np.log(s2)
     w = np.exp(logw - logw.max())
     order = np.argsort(cls)
     cdf = np.cumsum(w[order]) / w.sum()
@@ -172,3 +177,125 @@ def test_credible_interval_agrees_with_importance_sampling(levels):
 def test_fit_is_deterministic():
     levels = [{"time_h": 67.0, "conc_mg_l": 30.0}, {"time_h": 71.9, "conc_mg_l": 9.0}]
     assert map_fit(2.0, 14.0, VANC_CHILD, Q6H, levels) == map_fit(2.0, 14.0, VANC_CHILD, Q6H, levels)
+
+
+# ---------------------------------------------------------------------------
+# refine_dose: the whole refinement for one child (the /tdm seam)
+# ---------------------------------------------------------------------------
+
+# Adult PK as the target-concentration tests use it (test fixture, not a product table).
+VANCO = dict(drug="vancomycin", cl_adult_l_h=4.2, vd_adult_l=49.0, fm={"renal_gfr": 0.95},
+             target_metric="auc", adult_dose_mg_per_day=2000.0)
+CHILD = {"drug": "vancomycin", "weight_kg": 20.0, "age_years": 6.0}
+
+
+def _refine(levels, doses=Q6H, prior=(2.0, 14.0), case=CHILD, **kw):
+    return refine_dose(case=case, prior_cl_l_h=prior[0], prior_vd_l=prior[1],
+                       prior_basis="test prior", doses=doses, levels=levels, **kw)
+
+
+def test_no_levels_gives_back_the_starting_regimen():
+    start = target_concentration_regimen(dict(VANCO, weight_kg=20.0, age_years=6.0))
+    pk = start["predicted_pk"]
+    r = _refine([], prior=(pk["cl_l_h"], pk["vd_l"]))
+    assert r["available"] is True
+    assert r["individual"]["cl_l_h"] == pytest.approx(pk["cl_l_h"])
+    assert r["individual"]["vd_l"] == pytest.approx(pk["vd_l"])
+    assert r["refined"]["regimen"] == pytest.approx(start["regimen"])
+    assert "pharmacist review" in r["label"].lower()
+
+
+def test_a_drug_without_cited_variability_is_refused_with_the_reason():
+    r = _refine([{"time_h": 71.9, "conc_mg_l": 9.0}], case={**CHILD, "drug": "amikacin"})
+    assert r["available"] is False
+    assert "cited" in r["reason"].lower() and r["individual"] is None
+
+
+def test_sawchuk_zaske_matches_a_hand_worked_example():
+    # Steady state, 100 mg over 0.5 h q12h, true k 0.2/h, V 10 L (CL 2 L/h).
+    # Cmax = 100 × (1 − e^−0.1)/(1 − e^−2.4) = 10.4657 mg/L at 0.5 h.
+    # Levels 1.5 h and 7.5 h after the dose start: 10.4657 e^−0.2 = 8.5686; 10.4657 e^−1.4 = 2.5808.
+    doses = [{"time_h": 12.0 * i, "dose_mg": 100.0, "infusion_h": 0.5} for i in range(10)]
+    sz = sawchuk_zaske(doses, [{"time_h": 109.5, "conc_mg_l": 8.5686},
+                               {"time_h": 115.5, "conc_mg_l": 2.5808}])
+    assert sz["k_per_h"] == pytest.approx(0.2, abs=1e-4)
+    assert sz["peak_mg_l"] == pytest.approx(10.4657, abs=1e-3)
+    assert sz["trough_mg_l"] == pytest.approx(10.4657 * math.exp(-0.2 * 11.5), abs=1e-3)
+    assert sz["vd_l"] == pytest.approx(10.0, rel=1e-3)
+    assert sz["cl_l_h"] == pytest.approx(2.0, rel=1e-3)
+
+
+def test_sawchuk_zaske_needs_two_post_infusion_levels_in_one_interval():
+    assert sawchuk_zaske(Q6H, [{"time_h": 71.9, "conc_mg_l": 9.0}]) is None
+    assert sawchuk_zaske(Q6H, [{"time_h": 65.0, "conc_mg_l": 9.0},
+                               {"time_h": 71.9, "conc_mg_l": 5.0}]) is None   # 65 h is the previous interval
+
+
+@pytest.mark.parametrize("doses, levels, phrase", [
+    (Q6H, [{"time_h": -1.0, "conc_mg_l": 5.0}], "before the first dose"),
+    (Q6H, [{"time_h": 10.0, "conc_mg_l": 0.0}], "above zero"),
+    (Q6H, [{"time_h": 10.0, "conc_mg_l": 5.0}, {"time_h": 8.0, "conc_mg_l": 6.0}], "order"),
+    (list(reversed(Q6H)), [{"time_h": 10.0, "conc_mg_l": 5.0}], "order"),
+    ([], [{"time_h": 10.0, "conc_mg_l": 5.0}], "at least one dose"),
+    ([{"time_h": 0.0, "dose_mg": -5.0, "infusion_h": 1.0}], [], "dose"),
+])
+def test_impossible_inputs_are_refused_with_reasons(doses, levels, phrase):
+    with pytest.raises(TDMInputError) as e:
+        _refine(levels, doses=doses)
+    assert any(phrase in r for r in e.value.reasons), e.value.reasons
+
+
+def test_a_level_drawn_during_an_infusion_is_accepted_but_flagged():
+    r = _refine([{"time_h": 66.5, "conc_mg_l": 20.0}])
+    assert r["levels"][0]["during_infusion"] is True
+    assert any("during" in w.lower() and "infusion" in w.lower() for w in r["alerts"])
+
+
+def test_a_fit_far_from_the_prior_is_flagged():
+    # The prior predicts a 17.2 mg/L trough on 300 mg q6h; two troughs of 80 mg/L imply a
+    # clearance far below 2 L/h.
+    r = _refine([{"time_h": 65.9, "conc_mg_l": 80.0}, {"time_h": 71.9, "conc_mg_l": 80.0}])
+    assert r["individual"]["cl_l_h"] < 1.0
+    assert any("2-fold" in a or "2×" in a for a in r["alerts"]), r["alerts"]
+
+
+def test_sparse_data_far_from_the_prior_is_called_prior_sensitive():
+    # One trough of 40 mg/L where 17.2 was predicted: the answer leans on the prior's width.
+    sparse = _refine([{"time_h": 71.9, "conc_mg_l": 40.0}])
+    assert sparse["sensitivity"]["prior_sensitive"] is True
+    assert any("prior-sensitive" in w for w in sparse["warnings"])
+    times = [66.0 + t for t in (1.0, 1.5, 2.5, 3.5, 4.5, 5.9)]
+    obs = simulate_levels(2.0, 14.0, VANC_CHILD, Q6H, times, seed=3)
+    rich = _refine([{"time_h": t, "conc_mg_l": c} for t, c in zip(times, obs)])
+    assert rich["sensitivity"]["prior_sensitive"] is False
+
+
+def test_refined_regimen_carries_its_probability_of_target_attainment():
+    times = [66.0 + t for t in (1.0, 3.0, 5.9)]
+    obs = simulate_levels(1.2, 14.0, VANC_CHILD, Q6H, times, seed=4)
+    r = _refine([{"time_h": t, "conc_mg_l": c} for t, c in zip(times, obs)])
+    assert 0.0 <= r["current"]["pta"] <= 1.0
+    # The child clears less than predicted: the current 300 mg q6h overshoots the AUC window,
+    # and the refined regimen (aimed at the centre of 400-600) is more likely on target.
+    assert r["current"]["exposure"]["auc24_mg_h_l"] > 600
+    assert r["refined"]["pta"] > r["current"]["pta"]
+    assert r["refined"]["regimen"]["daily_dose_mg"] < 1200.0
+
+
+def test_refinement_is_deterministic():
+    levels = [{"time_h": 67.0, "conc_mg_l": 30.0}, {"time_h": 71.9, "conc_mg_l": 9.0}]
+    assert _refine(levels) == _refine(levels)
+
+
+@pytest.mark.parametrize("weeks, band", [(10.0, "infant_le_3mo"), (16.0, "over_3mo")])
+def test_vancomycin_variability_switches_at_three_months(weeks, band):
+    case = {"age_years": 0.0, "weight_kg": 5.0, "gestational_age_weeks": 40.0,
+            "postnatal_age_weeks": weeks}
+    assert prior_variability("vancomycin", case)["age_band"] == band
+
+
+def test_every_result_carries_the_source_and_its_caveats():
+    r = _refine([{"time_h": 71.9, "conc_mg_l": 12.0}])
+    assert "23340565" in r["variability"]["source"]
+    assert r["variability"]["caveats"]
+    assert any(w.startswith("Assumption:") and "covariates" in w for w in r["warnings"])
