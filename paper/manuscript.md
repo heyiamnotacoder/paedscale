@@ -2,16 +2,18 @@
 title: "Adding organ maturation to allometric scaling of adult clearance for children: two pre-registered evaluations against labels and published clearance"
 subtitle: "Original Article. Draft for submission to the British Journal of Clinical Pharmacology. Decision-support research, not prescribing guidance."
 author: "Dhruvik Pandya¹, Surjit Singh¹, Shoban Babu Varthia¹, Pradeep Trivedi¹, Mohammed Aqib Shamin¹, Ayushman Sadhu¹"
-date: "Draft of 28 November 2026"
+date: "Draft of 30 November 2026"
 ---
 
-**Affiliation:** ¹ [Department to confirm], All India Institute of Medical Sciences (AIIMS), [campus to confirm], India. ORCID iDs to be added.
+**Affiliation:** ¹ [Department to confirm], All India Institute of Medical Sciences (AIIMS), [campus to confirm], India.
 
 **Author positions:** Dhruvik Pandya, Junior Resident; Surjit Singh, Professor; Shoban Babu Varthia and Pradeep Trivedi, Additional Professors; Mohammed Aqib Shamin, Senior Resident; Ayushman Sadhu, Junior Resident.
 
 **Running head:** Maturation-adjusted scaling of adult clearance for children
 
-**Corresponding author:** Dhruvik Pandya [to confirm; postal address and email to be added]
+**Corresponding author:** Dhruvik Pandya [to confirm], [department to confirm], All India Institute of Medical Sciences, [campus and postal address to confirm], India. Email: [to be added]. ORCID: [to be added].
+
+**Author emails and ORCID iDs:** Dhruvik Pandya, [email], [ORCID]; Surjit Singh, [email], [ORCID]; Shoban Babu Varthia, [email], [ORCID]; Pradeep Trivedi, [email], [ORCID]; Mohammed Aqib Shamin, [email], [ORCID]; Ayushman Sadhu, [email], [ORCID].
 
 **Principal Investigator statement:** There is no Principal Investigator. The study used only published drug labels and published abstracts, and no patients or volunteers were involved.
 
@@ -35,7 +37,7 @@ date: "Draft of 28 November 2026"
 
 **Aim.** To test whether multiplying allometric size scaling by published organ-maturation curves brings predictions from adult data closer to paediatric data than size scaling alone.
 
-**Methods.** PaedScale is an open-source engine that scales adult clearance by (weight/70)^0.75 and by maturation curves for glomerular filtration, CYP3A4 and UGT2B7. Two protocols were committed before any prediction. In a label benchmark, five methods predicted the paediatric intravenous doses in US labels for {{n_drugs}} drugs. In a clearance validation, four methods predicted total clearance in {{ext_n_obs}} groups of children reported in PubMed abstracts ({{ext_n_drugs}} drugs), extracted by two AI-assisted passes and adjudicated. The endpoint was the ratio of typical fold errors, PaedScale to allometry, with 95% cluster-bootstrap confidence intervals over drugs.
+**Methods.** PaedScale is an open-source engine that scales adult clearance by (weight/70)^0.75^ and by maturation curves for glomerular filtration, CYP3A4 and UGT2B7. Two protocols were committed before any prediction. In a label benchmark, five methods predicted the paediatric intravenous doses in US labels for {{n_drugs}} drugs. In a clearance validation, four methods predicted total clearance in {{ext_n_obs}} groups of children reported in PubMed abstracts ({{ext_n_drugs}} drugs), extracted by two AI-assisted passes and adjudicated. The endpoint was the ratio of typical fold errors, PaedScale to allometry, with 95% cluster-bootstrap confidence intervals over drugs.
 
 **Results.** Against labels, the ratio (comparator: allometry with a drug-class rule) was {{H1_ratio}} in newborns and {{H2_ratio}} under 2 years, but {{H3_ratio}} across all ages. Against published clearance (comparator: allometry), it was {{ext_he1_ratio}} under 2 years ({{ext_he1_drugs}} drugs) and {{ext_he2_ratio}} at all ages. Weight-linear scaling had a lower point estimate of error than PaedScale against neonatal labels (not formally compared) and similar error against published clearance ({{ext_sec_weight_linear}}). A pre-registered extension scored only {{xt_xe2_drugs}} new drugs and was inconclusive. The parameter-uncertainty interval contained {{ext_coverage}} of observed clearances.
 
@@ -199,9 +201,11 @@ Published maturation curves corrected most of the large overprediction that allo
 
 **Competing interests.** The authors declare no competing interests.
 
+**Author contributions.** [To be completed by the authors, using the CRediT roles entered in the submission system.]
+
 **Ethics.** The study used only public drug labels, published abstracts and published growth references. No human participants or patient data were involved.
 
-**Nomenclature.** Terms to be linked to the IUPHAR/BPS Guide to Pharmacology at first mention before submission: CYP3A4, UGT2B7, and the drugs aciclovir, amikacin, ampicillin, aztreonam, benzylpenicillin, cefepime, cefoxitin, ceftazidime, cefuroxime, clindamycin, daptomycin, famotidine, fluconazole, gentamicin, levetiracetam, meropenem, midazolam, morphine, piperacillin, tazobactam, tobramycin, vancomycin and zidovudine, and in the extension cefazolin, cefotaxime, ceftriaxone, digoxin, fentanyl, ganciclovir, levofloxacin, metronidazole, milrinone and sufentanil.
+{{nomenclature}}
 
 # References
 

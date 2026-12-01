@@ -7,6 +7,7 @@ Hints (e.g. dosing_weight_kg) are suggestions for the agent — never silent rew
 
 from __future__ import annotations
 
+import re
 from typing import Any, Optional
 from engine.body_size import LABELS, normalise_descriptor, size_age_years, weight_status
 from engine.renal import renal_reduction_applied
@@ -66,6 +67,16 @@ def _percentile_status(case: dict) -> tuple[Optional[dict], Optional[str]]:
     return status, size_label
 
 
+# The clause an obesity flag uses to name the dosing weight; a withheld dose drops it.
+_DOSE_BUILT_ON = re.compile(
+    r" Dose built on (?:" + "|".join(re.escape(v.lower()) for v in LABELS.values()) + r")\.")
+
+
+def without_dosing_weight(flag: str) -> str:
+    """The obesity flag without its "Dose built on <weight>." clause (for a withheld dose)."""
+    return _DOSE_BUILT_ON.sub("", flag)
+
+
 def _percentile_obesity_flag(status: dict, size_label: Optional[str]) -> str:
     return (
         f"OBESITY: BMI {status['bmi']:.1f} kg/m² is at the {status['percentile']:.1f}th "
@@ -76,12 +87,16 @@ def _percentile_obesity_flag(status: dict, size_label: Optional[str]) -> str:
     )
 
 
-def percentile_obesity(case: dict) -> Optional[tuple[str, list[str]]]:
-    """(flag, citations) when the child is obese by BMI-for-age percentile, else None."""
+def percentile_obesity(case: dict, dose_given: bool) -> Optional[tuple[str, list[str]]]:
+    """(flag, citations) when the child is obese by BMI-for-age percentile, else None.
+
+    With dose_given False (a withheld dose) the flag does not say what a dose was built on.
+    """
     status, size_label = _percentile_status(case)
     if status is None or not status["obese"]:
         return None
-    return _percentile_obesity_flag(status, size_label), list(status["citations"])
+    label = size_label if dose_given else None
+    return _percentile_obesity_flag(status, label), list(status["citations"])
 
 
 def assess_edge_cases(

@@ -22,7 +22,7 @@ import re
 from functools import lru_cache
 from typing import Iterator, Optional
 
-from engine.body_size import body_size_to_dict, size_kwargs, size_refusal_for_case
+from engine.body_size import body_size_payload, size_kwargs, size_refusal_for_case
 from engine.growth import CITATIONS as GROWTH_CITATIONS, median_weight_kg
 from engine.interactions import assess_interactions, interaction_uncertainty
 from engine.pk_engine import compute_pediatric_dose, result_to_dict, size_descriptor_comparison
@@ -138,8 +138,8 @@ def calculator_dose(pk: dict, child: dict, comedications=None) -> dict:
     out = result_to_dict(result)
     if child.get("size_descriptor") is not None:
         plain = {k: v for k, v in kwargs.items() if k != "pathway_modifiers"}
-        out["body_size"] = {**body_size_to_dict(result.body_size),
-                            "comparison": size_descriptor_comparison(**plain)}
+        out["body_size"] = body_size_payload(result.body_size,
+                                             lambda: size_descriptor_comparison(**plain))
     out["parameter_uncertainty"] = (None if out.get("blocked") else interaction_uncertainty(
         dose_uncertainty_interval(n_draws=INTERACTIVE_DRAWS, **kwargs), interactions))
     if interactions is not None:
