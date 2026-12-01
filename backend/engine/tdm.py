@@ -447,16 +447,16 @@ def check_inputs(doses: Sequence[dict], levels: Sequence[dict]) -> list[str]:
         if c is None or c <= 0:
             reasons.append(f"Level {n}: concentration must be above zero mg/L (below-limit "
                            "results cannot be fitted yet).")
-    if reasons:
-        return reasons
-    dose_t = [float(d["time_h"]) for d in doses]
+    # Order checks use every time that is a number, so one bad entry hides no other problem.
+    dose_t = [t for t in (_num(d.get("time_h")) for d in doses) if t is not None]
     if any(b <= a for a, b in zip(dose_t, dose_t[1:])):
         reasons.append("Doses must be listed in time order, each after the one before.")
-    level_t = [float(lv["time_h"]) for lv in levels]
-    if any(b < a for a, b in zip(level_t, level_t[1:])):
+    level_t = [_num(lv.get("time_h")) for lv in levels]
+    known = [t for t in level_t if t is not None]
+    if any(b < a for a, b in zip(known, known[1:])):
         reasons.append("Levels must be listed in time order.")
     for n, t in enumerate(level_t, 1):
-        if t <= min(dose_t):
+        if t is not None and dose_t and t <= min(dose_t):
             reasons.append(f"Level {n} at {t:g} h is at or before the first dose: a level "
                            "before the first dose cannot be fitted.")
     return reasons
