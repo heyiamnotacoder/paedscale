@@ -1,6 +1,7 @@
 """AIIMS prospective validation (issue #19): the harness stays a harness and holds no patients.
 
-Product code never imports `prospective`; real records live only in prospective/data/, which
+Product code never imports `prospective`, and the harness never imports the agent, the API or
+a network client; real records live only in prospective/data/, which
 git ignores, and nothing in that folder but its README is ever committed.
 """
 
@@ -17,6 +18,15 @@ def test_product_code_never_imports_the_prospective_harness():
         for path in (BACKEND / pkg).rglob("*.py"):
             src = path.read_text()
             assert not re.search(r"^\s*(from|import)\s+prospective\b", src, re.M), path
+
+
+def test_the_harness_never_reaches_the_agent_or_the_network():
+    # No patient data to external AI services (issue #19, story 11): the harness may use the
+    # deterministic engine, never the agent, the retrieval subagent, the API or an HTTP client.
+    banned = r"(agents|retrieval|api|anthropic|httpx|requests|urllib|socket|http)"
+    for path in (BACKEND / "prospective").rglob("*.py"):
+        src = path.read_text()
+        assert not re.search(rf"^\s*(from|import)\s+{banned}\b", src, re.M), path
 
 
 def _git(*args) -> str:

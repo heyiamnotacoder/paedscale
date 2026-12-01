@@ -15,18 +15,30 @@ import math
 from dataclasses import dataclass
 from typing import Any, Optional
 
+from engine.interactions import PERPETRATORS
 from prospective.deid import identifier_problems
 
 DRUGS = ("vancomycin", "gentamicin", "amikacin")
+# Co-medications are coded, never free text (so no name can be typed in). The list is every
+# CYP perpetrator PaedScale has a cited value for (engine/interactions.py) plus drugs that
+# change kidney function or are given with the study drugs; anything else is "other".
+COMEDICATIONS = tuple(sorted(set(PERPETRATORS) | {
+    "acyclovir", "amikacin", "amphotericin b", "cefotaxime", "ceftriaxone", "colistin",
+    "furosemide", "gentamicin", "ibuprofen", "indomethacin", "iodinated contrast", "meropenem",
+    "paracetamol", "piperacillin-tazobactam", "tacrolimus", "vancomycin",
+    "vasopressor or inotrope",
+})) + ("other",)
 ASSAY_METHODS = ("CMIA", "PETINIA", "KIMS", "EMIT", "FPIA", "HPLC", "LC-MS/MS", "other")
 DAYS_PER_YEAR = 365.25
-AGE_AGREEMENT_DAYS = 2.0          # age_years and postnatal_age_days may differ by rounding only
+# age_years has two decimals (± 1.83 days) and postnatal_age_days counts completed days (up to
+# 1 day less), so the two may honestly differ by up to about 2.8 days.
+AGE_AGREEMENT_DAYS = 3.0
 
 
 @dataclass(frozen=True)
 class Field:
     name: str
-    kind: str                       # str | number | integer | boolean | text list | rows | object
+    kind: str                       # str | number | integer | boolean | coded list | rows | object
     required: bool
     description: str
     unit: str = ""
@@ -35,12 +47,13 @@ class Field:
     low_open: bool = False          # low itself is not allowed
     high_open: bool = False         # high itself is not allowed
     choices: tuple = ()
-    nullable: bool = False
-    rows: tuple = ()                # the row fields of a rows / object field
+    nullable: bool = False          # a required field that may hold null (blank)
+    subfields: tuple = ()           # the fields of each row (rows) or of the object (object)
 
     def range_text(self) -> str:
         if self.choices:
-            return " / ".join(str(c) for c in self.choices)
+            return "see the coded list" if self.kind == "coded list" else \
+                " / ".join(str(c) for c in self.choices)
         if self.low is None and self.high is None:
             return ""
         lo = f"{'>' if self.low_open else '≥'} {self.low:g}" if self.low is not None else ""
@@ -54,6 +67,8 @@ DOSE_FIELDS = (
     Field("dose_mg", "number", True, "Amount actually given (not prescribed).", "mg", 0, 10000,
           low_open=True),
     Field("infusion_h", "number", True, "Infusion duration; 0 for a bolus.", "h", 0, 24),
+    Field("time_exact", "boolean", True, "True when the start time was recorded to the minute "
+          "(drug chart or pump record); false when estimated."),
 )
 LEVEL_FIELDS = (
     Field("time_h", "number", True, "Sample time, hours from the start of the first dose.", "h",
@@ -97,16 +112,20 @@ FIELDS = (
     Field("ecmo", "boolean", True, "On ECMO at the first dose."),
     Field("therapeutic_hypothermia", "boolean", True, "Receiving therapeutic hypothermia at the "
           "first dose."),
+    Field("critical_illness_change_h", "number", False, "Hours from the first dose at which "
+          "ECMO or therapeutic hypothermia first started or stopped during the course; blank "
+          "if neither changed.", "h", 0, 2000),
     Field("dialysis_or_crrt", "boolean", True, "On dialysis or CRRT at any time during the "
           "course (an exclusion)."),
-    Field("comedications", "text list", True, "Other drugs given during the course, as "
-          "lower-case generic names (empty list if none)."),
+    Field("comedications", "coded list", True, "Other drugs given during the course, from "
+          "the coded list below (empty list if none; anything not listed is \"other\").",
+          choices=COMEDICATIONS),
     Field("doses", "rows", True, "Every IV dose of the study drug in the course, in order.",
-          rows=DOSE_FIELDS),
+          subfields=DOSE_FIELDS),
     Field("levels", "rows", True, "Every routine level of the study drug in the course.",
-          rows=LEVEL_FIELDS),
+          subfields=LEVEL_FIELDS),
     Field("assay", "object", True, "The laboratory assay used for the levels.",
-          rows=ASSAY_FIELDS),
+          subfields=ASSAY_FIELDS),
 )
 
 
@@ -131,19 +150,20 @@ def _check_value(f: Field, v: Any, path: str) -> list[str]:
             return [f"{path}: must be text"]
         return [f"{path}: '{v}' is not one of {f.range_text()}"] \
             if f.choices and v not in f.choices else []
-    if f.kind == "text list":
-        if not (isinstance(v, list) and all(isinstance(x, str) for x in v)):
-            return [f"{path}: must be a list of text"]
-        return []
+    if f.kind == "coded list":
+        if not isinstance(v, list):
+            return [f"{path}: must be a list"]
+        return [f"{path}[{i}]: '{x}' is not in the coded list (use \"other\")"
+                for i, x in enumerate(v) if x not in f.choices]
     if f.kind == "rows":
         if not (isinstance(v, list) and v):
             return [f"{path}: needs at least one row"]
         out = []
         for i, row in enumerate(v):
-            out += _check_object(f.rows, row, f"{path}[{i}]")
+            out += _check_object(f.subfields, row, f"{path}[{i}]")
         return out
     if f.kind == "object":
-        return _check_object(f.rows, v, path)
+        return _check_object(f.subfields, v, path)
     raise AssertionError(f"unknown kind {f.kind}")
 
 
@@ -154,7 +174,7 @@ def _check_object(fields: tuple, obj: Any, path: str) -> list[str]:
     known = {f.name for f in fields}
     out = [f"{prefix}{k}: not in the data dictionary" for k in obj if k not in known]
     for f in fields:
-        if f.name not in obj:
+        if f.name not in obj or (obj[f.name] is None and not f.required):
             if f.required:
                 out.append(f"{prefix}{f.name}: required")
             continue
@@ -165,16 +185,18 @@ def _check_object(fields: tuple, obj: Any, path: str) -> list[str]:
 def _cross_checks(r: dict) -> list[str]:
     out = []
     age, days = r.get("age_years"), r.get("postnatal_age_days")
-    if _is_number(age) and age < 2:
-        if days is None:
-            out.append("postnatal_age_days: required under 2 years")
-        elif _is_number(days) and abs(days - age * DAYS_PER_YEAR) > AGE_AGREEMENT_DAYS:
-            out.append(f"postnatal_age_days: {days} days and age_years {age} disagree")
+    if _is_number(age) and age < 2 and days is None:
+        out.append("postnatal_age_days: required under 2 years")
+    if _is_number(age) and _is_number(days) and \
+            abs(days - age * DAYS_PER_YEAR) > AGE_AGREEMENT_DAYS:
+        out.append(f"postnatal_age_days: {days} days and age_years {age} disagree")
     doses = r.get("doses") if isinstance(r.get("doses"), list) else []
     times = [d.get("time_h") for d in doses if isinstance(d, dict) and _is_number(d.get("time_h"))]
     if times and min(times) != 0:
         out.append("doses: the first dose must be at time_h 0 (times are hours from it)")
-    lloq = (r.get("assay") or {}).get("lloq_mg_l") if isinstance(r.get("assay"), dict) else None
+    if any(b <= a for a, b in zip(times, times[1:])):
+        out.append("doses: rows must be in time order with no two at the same time")
+    lloq = r["assay"].get("lloq_mg_l") if isinstance(r.get("assay"), dict) else None
     for i, lv in enumerate(r.get("levels") if isinstance(r.get("levels"), list) else []):
         if not isinstance(lv, dict):
             continue
@@ -184,6 +206,9 @@ def _cross_checks(r: dict) -> list[str]:
                        f"above the limit {lloq} mg/L")
         if lv.get("blq") is False and conc is None:
             out.append(f"levels[{i}].conc_mg_l: required when the level is quantifiable")
+        if lv.get("blq") is False and _is_number(conc) and _is_number(lloq) and conc < lloq:
+            out.append(f"levels[{i}].conc_mg_l: {conc} mg/L is below the assay limit {lloq} "
+                       "mg/L; record it as blq")
     return out
 
 
@@ -223,16 +248,31 @@ def data_dictionary_markdown() -> str:
         *_rows_markdown(FIELDS),
     ]
     for f in FIELDS:
-        if f.rows:
+        if f.subfields:
             parts += ["", f"## `{f.name}` {'rows' if f.kind == 'rows' else 'fields'}", "",
-                      *_rows_markdown(f.rows)]
+                      *_rows_markdown(f.subfields)]
+    parts += ["", "## Coded list: `comedications`", "",
+              ", ".join(f"`{c}`" for c in COMEDICATIONS), ""]
     parts += ["", "## Cross-checks", "",
-              "- Under 2 years, `postnatal_age_days` is required and must agree with `age_years` "
-              f"within {AGE_AGREEMENT_DAYS:g} days.",
-              "- The first dose is at `time_h` 0.",
+              "- Under 2 years, `postnatal_age_days` is required. When given, it must agree "
+              f"with `age_years` within {AGE_AGREEMENT_DAYS:g} days.",
+              "- The first dose is at `time_h` 0, and doses are in time order with no two at "
+              "the same time.",
               "- A level marked `blq` has no concentration at or above the assay's `lloq_mg_l`; "
-              "a quantifiable level has a concentration.",
-              "- Fields not listed here are refused.", ""]
+              "a quantifiable level has a concentration at or above it.",
+              "- A blank optional field may be left out or sent as null.",
+              "- Fields not listed here are refused.",
+              "",
+              "## Open items (to settle with AIIMS before the first enrolment)",
+              "",
+              "- The laboratory's assay method and limit of quantification for each drug "
+              "(fills `assay`).",
+              "- The source of each field: which hospital system (HIS/EMR, drug chart, pump "
+              "record, laboratory system) the data collector reads it from.",
+              "- Whether timed-urine creatinine clearance is measured on the study wards (else "
+              "`measured_crcl_ml_min_1_73m2` stays blank).",
+              "- The Hindi (or local-language) CRF, if data collectors need one.",
+              ""]
     return "\n".join(parts)
 
 

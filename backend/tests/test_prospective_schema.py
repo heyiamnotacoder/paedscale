@@ -14,7 +14,9 @@ from prospective.schema import FIELDS, data_dictionary_markdown, validate_record
 from tests.test_prospective_deid import CLEAN
 
 RECORD = dict(copy.deepcopy(CLEAN), creatinine_method="enzymatic", ecmo=False,
-              therapeutic_hypothermia=False, dialysis_or_crrt=False)
+              therapeutic_hypothermia=False, dialysis_or_crrt=False,
+              doses=[{"time_h": 0.0, "dose_mg": 210.0, "infusion_h": 1.0, "time_exact": True},
+                     {"time_h": 6.0, "dose_mg": 210.0, "infusion_h": 1.0, "time_exact": True}])
 NEONATE = dict(copy.deepcopy(RECORD), study_id="PS-0002", unit="NICU", age_years=0.03,
                gestational_age_weeks=31.0, postnatal_age_days=11, weight_kg=1.4, height_cm=40.0)
 
@@ -69,7 +71,7 @@ def test_postnatal_days_must_agree_with_age_in_years():
 
 
 def test_dose_and_level_rows_are_checked_row_by_row():
-    bad = changed(doses=[{"time_h": 0.0, "dose_mg": 0.0, "infusion_h": 1.0}],
+    bad = changed(doses=[{"time_h": 0.0, "dose_mg": 0.0, "infusion_h": 1.0, "time_exact": True}],
                   levels=[{"time_h": 2.0, "conc_mg_l": 5.0, "blq": False, "time_exact": True,
                            "note": "x"}])
     problems = validate_record(bad)
@@ -93,5 +95,49 @@ def test_the_committed_data_dictionary_is_generated_from_the_schema():
     doc = Path(__file__).resolve().parents[2] / "docs" / "prospective" / "data_dictionary.md"
     assert doc.read_text() == data_dictionary_markdown(), (
         "Regenerate with: python -m prospective.schema > ../docs/prospective/data_dictionary.md")
+
+
+def test_the_data_dictionary_lists_every_field_and_marks_the_open_items():
+    doc = data_dictionary_markdown()
     for f in FIELDS:
-        assert f"`{f.name}`" in doc.read_text()
+        assert f"`{f.name}`" in doc
+    assert "## Open items" in doc and "limit of quantification" in doc
+
+
+def test_co_medications_come_from_the_coded_list_only():
+    assert any(p.startswith("comedications[0]:")
+               for p in validate_record(changed(comedications=["something else"])))
+    assert any(p.startswith("comedications[0]:") for p in validate_record(changed(comedications=[""])))
+    assert validate_record(changed(comedications=["ibuprofen", "rifampicin", "other"])) == []
+
+
+def test_an_optional_field_left_blank_as_null_is_accepted_and_a_required_one_is_not():
+    assert validate_record(changed(serum_creatinine_mg_dl=None)) == []
+    blank = copy.deepcopy(RECORD)
+    blank["weight_kg"] = None
+    assert any(p == "weight_kg: required" for p in validate_record(blank))
+
+
+def test_doses_must_be_in_time_order_without_duplicates():
+    d0 = {"time_h": 0.0, "dose_mg": 210.0, "infusion_h": 1.0, "time_exact": True}
+    for doses in ([d0, dict(d0, time_h=12.0), dict(d0, time_h=6.0)], [d0, d0]):
+        assert any(p.startswith("doses:") and "order" in p
+                   for p in validate_record(changed(doses=doses)))
+
+
+def test_a_quantified_level_below_the_assay_limit_is_refused():
+    low = changed(levels=[{"time_h": 5.0, "conc_mg_l": 0.5, "blq": False, "time_exact": True}])
+    assert any("lloq" in p or "limit" in p for p in validate_record(low))
+
+
+def test_postnatal_days_are_checked_against_age_at_any_age():
+    assert any("disagree" in p for p in validate_record(changed(postnatal_age_days=10)))
+    # A neonate recorded in completed days with age rounded to two decimals is consistent.
+    ok = dict(copy.deepcopy(NEONATE), age_years=0.04, postnatal_age_days=12)
+    assert validate_record(ok) == []
+
+
+def test_a_change_in_ecmo_or_cooling_during_the_course_is_recorded_in_hours():
+    assert validate_record(changed(critical_illness_change_h=30.0)) == []
+    assert any(p.startswith("critical_illness_change_h:")
+               for p in validate_record(changed(critical_illness_change_h=-2)))
