@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import copy
 import json
+import logging
 import math
 import re
 from functools import lru_cache
@@ -30,6 +31,8 @@ from engine.pk_engine import compute_pediatric_dose, result_to_dict, size_descri
 from engine.renal import renal_assessment_for_case, renal_to_dict
 from engine.uncertainty import (DEFAULT_SEED, INTERACTIVE_DRAWS, SAFETY_BOUNDS, curve_draws,
                                 dose_uncertainty_interval, quantiles)
+
+log = logging.getLogger(__name__)
 
 UNGRADED_LABEL = "Ungraded — user-supplied PK, not verified by PaedScale"
 
@@ -158,7 +161,7 @@ def calculator_dose(pk: dict, child: dict, comedications=None) -> dict:
     result = compute_pediatric_dose(**kwargs)
     out = result_to_dict(result)
     if child.get("size_descriptor") is not None:
-            # The full case, interactions included, so the chosen row matches the dose shown.
+        # The full case, interactions included, so the chosen row matches the dose shown.
         out["body_size"] = body_size_payload(result.body_size,
                                              lambda: size_descriptor_comparison(**kwargs))
     out["parameter_uncertainty"] = None
@@ -168,7 +171,11 @@ def calculator_dose(pk: dict, child: dict, comedications=None) -> dict:
             out["parameter_uncertainty"] = interaction_uncertainty(
                 dose_uncertainty_interval(n_draws=INTERACTIVE_DRAWS, **kwargs), interactions)
         except Exception:
-            pass
+            log.exception("calculator uncertainty band failed")
+            out.setdefault("warnings", []).append(
+                "The parameter-uncertainty draws failed, so there is no 90% band for the dose, "
+                "clearance or half-life, no dominant parameter, and no share of plausible doses "
+                "past a toxic or effective bound. The point values above stand without them.")
     if interactions is not None:
         out["interactions"] = interactions
     if renal is not None:

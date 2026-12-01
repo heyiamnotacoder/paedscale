@@ -129,7 +129,30 @@ def test_sweep_spans_preterm_to_18_years_with_ordered_bands():
 
 
 def test_sweep_is_reproducible():
-    assert sweep().json() == sweep().json()
+    # Uncached on both sides: the endpoint's LRU would make a repeat call trivially equal.
+    from engine.calculator import calculator_sweep_uncached
+    assert calculator_sweep_uncached(copy.deepcopy(PK)) == calculator_sweep_uncached(copy.deepcopy(PK))
+
+
+def test_a_failed_uncertainty_band_is_flagged_not_silent(monkeypatch):
+    import engine.calculator as calc
+
+    def broken(**_):
+        raise RuntimeError("internal-xyz-boom")
+    monkeypatch.setattr(calc, "dose_uncertainty_interval", broken)
+    r = dose()
+    assert r.status_code == 200
+    body = r.json()
+    assert body["recommended_dose_mg_per_kg_per_day"] > 0
+    assert body["parameter_uncertainty"] is None
+    flag = next(w for w in body["warnings"] if "no 90% band for the dose, clearance or half-life" in w)
+    assert "dominant parameter" in flag and "toxic or effective" in flag   # everything the band carried
+    assert not any("internal-xyz-boom" in w for w in body["warnings"])   # no internals in a clinical flag
+
+
+def test_the_single_dose_band_is_reproducible():
+    a, b = dose().json(), dose().json()
+    assert a["parameter_uncertainty"] is not None and a == b
 
 
 def test_renal_drug_sweep_rises_toward_adult_allometry_under_the_linear_line_in_neonates():
