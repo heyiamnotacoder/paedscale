@@ -40,6 +40,9 @@ backend/                    (run all commands from here; backend/ is the package
                             regimen from engine CL/V (one-compartment infusion); decision support, TDM
     interactions.py         cited CYP inhibitor/inducer table (IR/IC) → per-pathway multipliers on the
                             child's matured clearance (Ohno model), AUC ratio, alerts; unknown = not assessed
+    critical_illness.py     ECMO / therapeutic hypothermia / ARC: cited cooled-neonate popPK models
+                            (gentamicin, morphine) replace allometry×maturation inside their studied
+                            range; ECMO is flag-only; else dose unchanged + TDM + grade cap
     calculator.py           web calculator (no key): clinician-typed adult PK, each value with a PMID/DOI/
                             DailyMed source (format-checked) → engine dose + band, and an age sweep
                             (24 wk preterm to 18 y, seeded draws) vs weight-linear; always UNGRADED
@@ -138,6 +141,14 @@ Grades: **A** passes concordance vs a real guideline · **B** solid PK, no guide
   IR/IC values in `PERPETRATORS` adjust clearance, via `pathway_modifiers` (never in the agent
   tool schema). Unknown co-medications and enzymes without a curve are "not assessed", never
   silent; an inhibitor plus an inducer on one pathway is refused; any adjustment caps grade B.
+- **Critical illness** (`Case.ecmo`, `therapeutic_hypothermia`, `measured_crcl_ml_min_1_73m2`;
+  `engine/critical_illness.py`, sources in `docs/critical_illness_2026-11.md`): case-only, never
+  in the agent tool schema; the engine's `population_model` is set only by
+  `assess_critical_illness`. A population model is used only for a seeded drug inside its
+  enforced studied range (grade cap B, no maturation band, BSV as text, checked against the
+  paper's dose); anything else leaves the dose unchanged with the reason, TDM and cap C. ECMO
+  never changes the dose. ARC raises renal OF only from a MEASURED clearance ≥ 130 at 1 month to
+  21 y (cap B, TDM); bedside eGFR never raises it. Defaults leave every output unchanged.
 - **Known engine limits** (engine kept as-is):
   - allometry×Cmax **underdoses concentration-dependent aminoglycosides** — agent must
     guideline-anchor + flag exposure-target mismatch + TDM (verified gentamicin/amikacin).

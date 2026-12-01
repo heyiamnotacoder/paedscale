@@ -52,6 +52,9 @@ DOSSIER_TOOL = {
             "transporters": {"type": "array", "items": {"type": "string"}},
             "active_metabolites": {"type": "array", "items": {"type": "string"}},
             "protein_binding_percent": {"type": ["number", "null"]},
+            "logp": {"type": ["number", "null"],
+                     "description": "octanol-water partition coefficient (logP), cited; null if "
+                                    "not found. Used only for the ECMO circuit-loss note."},
             "toxic_dose_mg_per_kg_per_day": {"type": ["number", "null"]},
             "effective_dose_mg_per_kg_per_day": {"type": ["number", "null"]},
             "citations": {
@@ -92,7 +95,7 @@ def _abstention(reason: str) -> dict:
         "cl_adult_l_h": None, "vd_adult_l": None, "fm": {}, "target_metric": "css",
         "typical_adult_dose_mg_per_day": None, "oral_bioavailability": None,
         "elimination": "mixed", "enzymes": [], "transporters": [], "active_metabolites": [],
-        "protein_binding_percent": None, "toxic_dose_mg_per_kg_per_day": None,
+        "protein_binding_percent": None, "logp": None, "toxic_dose_mg_per_kg_per_day": None,
         "effective_dose_mg_per_kg_per_day": None, "citations": [],
         "hi_table": None,
         "confidence": f"RETRIEVAL UNAVAILABLE ({reason}) — no values retrieved; abstain, do not dose.",

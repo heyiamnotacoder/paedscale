@@ -141,10 +141,13 @@ def dose_uncertainty_interval(
 
     `case` takes the same keyword arguments as compute_pediatric_dose, except `maturation`
     (the published curves are not caller-overridable here). Returns None when the point
-    estimate is blocked: there is no interval around a withheld dose.
+    estimate is blocked: there is no interval around a withheld dose, and when a population model
+    (engine/critical_illness.py) replaced allometry x maturation: report its variability instead.
     """
     if "maturation" in case:
         raise TypeError("dose_uncertainty_interval samples the published MATURATION curves only")
+    if case.get("population_model"):
+        return None  # a cited population model replaced maturation: this band does not apply
     point = compute_pediatric_dose(**case)
     if point.blocked:
         return None

@@ -9,7 +9,10 @@ what is normal for that child, never with a fixed adult value (that counted imma
   the engine already assumes for this weight and PMA (Rhodin 2009 size x maturation).
 - From 2 to 16 years: eGFR / 90 mL/min/1.73 m^2 (KDIGO lower limit of normal), capped at 1.
   Continuous, and it does not penalise the known under-reading of bedside Schwartz against
-  Rhodin's measured-GFR scale.
+  Rhodin's measured-GFR scale. Creatinine can only LOWER renal clearance.
+- Augmented renal clearance (#17): a MEASURED (timed urine) creatinine clearance >= 130
+  mL/min/1.73 m^2, at 1 month-21 years, sets OF = measured / Rhodin-expected (> 1), unless
+  creatinine shows impairment (then the lower estimate stays and the disagreement is noted).
 - Anything a cited equation does not cover abstains: OF stays 1.0 and the notes say why.
 
 Pure functions only — no I/O, no LLM.
@@ -18,7 +21,7 @@ Pure functions only — no I/O, no LLM.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import Optional
 
 from engine.ages import resolve_ages
@@ -44,9 +47,20 @@ ADULT_GFR_ML_MIN_PER_70KG = 121.2
 # normal; the GFR categories do not apply under 2 years.
 KDIGO_NORMAL_EGFR = 90.0
 KDIGO_MIN_AGE_YEARS = 2.0
-# Augmented renal clearance: eGFR >= 130 mL/min/1.73 m^2 is the adult critical-care definition,
-# also used in pediatric ARC studies (some use higher). Words a warning only; never a dose.
+# Augmented renal clearance: >= 130 mL/min/1.73 m^2. This is the adult critical-care definition,
+# used here as the fallback because no pediatric CREATININE-clearance threshold is cited;
+# Avedissian SN et al., Pediatr Crit Care Med 2017;18:e388-e394 (PMID 28640009) applied the same
+# 130 to vancomycin clearance in critically ill children aged 1-21 y. Van der Heggen T et al.,
+# Pediatr Nephrol 2019;34:1099-1106 (PMID 30778827) measured 24-h creatinine clearance in
+# critically ill children aged 1 month-15 y (ARC median 142). From bedside eGFR the threshold
+# words a warning only; from a MEASURED clearance at or above it, within those ages (#17), renal
+# clearance may rise above normal.
 ARC_EGFR = 130.0
+ARC_MIN_AGE_WEEKS = 52.0 / 12.0    # 1 month (Van der Heggen 2019)
+ARC_MAX_AGE_YEARS = 21.0           # Avedissian 2017
+EGFR_ARC_NOTE = "Possible AUGMENTED renal clearance from bedside eGFR"
+# Input sanity limit (not a PK value): a measured clearance above it is almost certainly an error.
+MAX_MEASURED_CRCL = 400.0
 OF_FLOOR = 0.1
 # Input sanity limits (not PK values): outside these the entry is almost certainly an error.
 MIN_SCR_MG_DL = 0.1
@@ -55,7 +69,8 @@ SAFETY_STOP_SCR_MG_DL = 10.0       # a µmol/L value typed as mg/dL, or kidney f
 
 @dataclass
 class RenalAssessment:
-    status: str                            # "estimated" (OF applied) | "abstained" (OF = 1.0)
+    # "estimated" (OF <= 1 applied) | "abstained" (OF = 1.0) | "augmented" (measured ARC, OF > 1)
+    status: str
     equation: str
     schwartz_k: Optional[float]
     egfr_ml_min_1_73m2: Optional[float]
@@ -66,6 +81,18 @@ class RenalAssessment:
     renal_function_fraction: float         # OF actually applied (1.0 when abstained)
     notes: list[str] = field(default_factory=list)
     safety_stop: bool = False              # the dose must be held until the labs are checked
+    # Only with a measured (timed urine) creatinine clearance; dropped from renal_to_dict otherwise.
+    measured_crcl_ml_min_1_73m2: Optional[float] = None
+
+
+def renal_to_dict(r: Optional["RenalAssessment"]) -> Optional[dict]:
+    """JSON form; the measured-clearance fields appear only when one was given."""
+    if r is None:
+        return None
+    d = asdict(r)
+    if r.measured_crcl_ml_min_1_73m2 is None:
+        d.pop("measured_crcl_ml_min_1_73m2")
+    return d
 
 
 def renal_reduction_applied(fraction) -> bool:
@@ -100,6 +127,111 @@ def _positive(x) -> Optional[float]:
 
 
 def assess_renal_function(
+    *,
+    weight_kg: float,
+    height_cm: Optional[float],
+    serum_creatinine_mg_dl: Optional[float],
+    age_years: Optional[float] = None,
+    pma_weeks: Optional[float] = None,
+    gestational_age_weeks: Optional[float] = None,
+    postnatal_age_weeks: Optional[float] = None,
+    measured_crcl_ml_min_1_73m2: Optional[float] = None,
+) -> Optional[RenalAssessment]:
+    """Kidney function -> renal OF, relative to what is normal for this child.
+
+    Creatinine (bedside Schwartz) can only lower renal clearance. A MEASURED creatinine clearance
+    above ARC_EGFR raises it to measured / expected for weight and age (status "augmented"); at
+    or below the threshold it changes nothing. A creatinine safety stop always wins. Returns None
+    when there is nothing to assess.
+    """
+    ages = dict(age_years=age_years, pma_weeks=pma_weeks,
+                gestational_age_weeks=gestational_age_weeks, postnatal_age_weeks=postnatal_age_weeks)
+    base = _assess_creatinine(weight_kg=weight_kg, height_cm=height_cm,
+                              serum_creatinine_mg_dl=serum_creatinine_mg_dl, **ages)
+    measured = _positive(measured_crcl_ml_min_1_73m2)
+    if measured is None or (base is not None and base.safety_stop):
+        return base
+    return _apply_measured_crcl(base, measured, weight_kg=weight_kg, height_cm=height_cm, **ages)
+
+
+def _apply_measured_crcl(base: Optional[RenalAssessment], measured: float, *, weight_kg,
+                         height_cm, **ages) -> RenalAssessment:
+    """ARC from a measured clearance on top of the creatinine assessment (which may be None).
+
+    Raises renal OF only when every check passes; otherwise the creatinine result stands (or OF
+    1.0 when there is none) and a note says why.
+    """
+    def unchanged(note: str) -> RenalAssessment:
+        if base is None:
+            return RenalAssessment(
+                status="abstained", equation="none (abstained)", schwartz_k=None,
+                egfr_ml_min_1_73m2=None, bsa_m2=None, gfr_ml_min=None, expected_gfr_ml_min=None,
+                gfr_ratio=None, renal_function_fraction=1.0, notes=[note],
+                measured_crcl_ml_min_1_73m2=measured)
+        return replace(base, notes=base.notes + [note], measured_crcl_ml_min_1_73m2=measured)
+
+    label = f"Measured creatinine clearance {measured:g} mL/min/1.73m^2"
+    if measured > MAX_MEASURED_CRCL:
+        return unchanged(f"{label} is implausible (> {MAX_MEASURED_CRCL:.0f}); check the entry. "
+                         "It was not used.")
+    if measured < ARC_EGFR:
+        return unchanged(
+            f"{label} is below the ARC threshold ({ARC_EGFR:.0f}). A measured clearance is used "
+            "only to detect ARC; if it is low, kidney function may be impaired, which PaedScale "
+            "estimates from creatinine and height only. Use TDM for renally cleared drugs.")
+    h, wt = _positive(height_cm), _positive(weight_kg)
+    if h is None or wt is None:
+        return unchanged(f"{label} is above the ARC threshold, but height is needed to compare it "
+                         "with the GFR expected for this child; renal clearance was NOT raised. "
+                         "Use TDM.")
+    if not (MIN_BMI <= wt / (h / 100.0) ** 2 <= MAX_BMI):
+        return unchanged(f"Height {h:g} cm is implausible for weight {wt:g} kg; check the entry. "
+                         "The measured clearance was not used.")
+    a = resolve_ages(ages["age_years"], ages["pma_weeks"], ages["gestational_age_weeks"],
+                     ages["postnatal_age_weeks"])
+    if a.problem or a.postnatal_age_weeks is None:
+        return unchanged(f"Ages are unusable ({a.problem or 'postnatal age unknown'}); the "
+                         "measured clearance was not used.")
+    age_y = a.postnatal_age_weeks / 52.0
+    if not (ARC_MIN_AGE_WEEKS <= a.postnatal_age_weeks and age_y <= ARC_MAX_AGE_YEARS):
+        return unchanged(f"{label} is above the ARC threshold, but age {age_y:.2f} y is outside "
+                         "the ages in which pediatric ARC was studied (1 month-15 y, Van der Heggen "
+                         "2019; 1-21 y, Avedissian 2017); renal clearance was NOT raised. Use TDM.")
+    bsa = mosteller_bsa_m2(h, wt)
+    gfr_abs = measured * bsa / 1.73
+    expected = expected_gfr_ml_min(wt, a.pma_weeks)
+    ratio = gfr_abs / expected
+    if ratio <= 1.0:
+        return unchanged(f"{label} (~{gfr_abs:.1f} mL/min) is not above the ~{expected:.1f} mL/min "
+                         "expected for this weight and age (Rhodin 2009); renal clearance was not "
+                         "raised.")
+    if base is not None and base.status == "estimated" and base.renal_function_fraction < 1.0:
+        return unchanged(
+            f"Kidney measures DISAGREE: {label} suggests augmented clearance ({ratio:.2f}x "
+            f"expected), but creatinine suggests impairment ({base.renal_function_fraction:.2f}x). "
+            "The lower (creatinine) estimate was kept and the dose was NOT raised. Recheck both "
+            "and use TDM.")
+    kept = base.notes if base is not None and base.status == "estimated" else []
+    kept = [n for n in kept if not n.startswith(EGFR_ARC_NOTE)]
+    if base is not None and base.status != "estimated":
+        kept = ["The creatinine-based estimate was not available (it abstained); the measured "
+                "clearance was used."]
+    return RenalAssessment(
+        status="augmented",
+        equation=("measured (timed urine) creatinine clearance; fraction = measured / expected "
+                  "for weight and age (Rhodin 2009)"),
+        schwartz_k=base.schwartz_k if base else None,
+        egfr_ml_min_1_73m2=base.egfr_ml_min_1_73m2 if base else None,
+        bsa_m2=bsa, gfr_ml_min=gfr_abs, expected_gfr_ml_min=expected, gfr_ratio=ratio,
+        renal_function_fraction=ratio, measured_crcl_ml_min_1_73m2=measured, notes=kept + [
+            f"AUGMENTED RENAL CLEARANCE: {label} (>= {ARC_EGFR:.0f}) = ~{gfr_abs:.1f} mL/min, "
+            f"{ratio:.2f}x the ~{expected:.1f} mL/min expected for this weight and age (Rhodin "
+            "2009). Renal clearance raised by that factor; no upper cap is cited. The factor "
+            "steps up at the threshold rather than rising smoothly. Creatinine is also secreted, "
+            "so a creatinine clearance can read above the true GFR. TDM required."])
+
+
+def _assess_creatinine(
     *,
     weight_kg: float,
     height_cm: Optional[float],
@@ -228,8 +360,9 @@ def assess_renal_function(
     frac = max(OF_FLOOR, min(1.0, raw))
     if age_y >= KDIGO_MIN_AGE_YEARS and egfr >= ARC_EGFR:
         notes.append(
-            f"eGFR ~{egfr:.0f} mL/min/1.73m^2 (>= {ARC_EGFR:.0f}): possible AUGMENTED renal "
-            "clearance. The starting dose was NOT increased; use TDM to titrate."
+            f"{EGFR_ARC_NOTE}: eGFR ~{egfr:.0f} mL/min/1.73m^2 (>= {ARC_EGFR:.0f}). The starting "
+            "dose was NOT increased (bedside eGFR never raises it); use TDM to titrate, or enter "
+            "a measured creatinine clearance."
         )
     elif raw < OF_FLOOR:
         notes.append(
@@ -254,4 +387,5 @@ def renal_assessment_for_case(case: dict) -> Optional[RenalAssessment]:
         pma_weeks=case.get("pma_weeks"),
         gestational_age_weeks=case.get("gestational_age_weeks"),
         postnatal_age_weeks=case.get("postnatal_age_weeks"),
+        measured_crcl_ml_min_1_73m2=case.get("measured_crcl_ml_min_1_73m2"),
     )

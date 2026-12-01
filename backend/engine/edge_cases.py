@@ -218,6 +218,9 @@ def assess_edge_cases(
         estimate = case.get("renal_assessment") or {}
         if estimate.get("safety_stop"):
             why = "creatinine SAFETY STOP, so no dose was calculated"
+        elif estimate.get("status") == "augmented":
+            why = ("a MEASURED creatinine clearance shows augmented clearance, so renal clearance "
+                   "was RAISED (TDM required)")
         elif renal_reduction_applied(case.get("renal_function_fraction")):
             why = "organ-function modifier applied to renal pathways"
         elif case.get("renal_function_fraction_supplied"):

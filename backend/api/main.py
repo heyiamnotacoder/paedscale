@@ -32,9 +32,10 @@ from engine.interactions import assess_interactions, interaction_uncertainty  # 
 from engine.pk_engine import (compute_pediatric_dose, result_to_dict,  # noqa: E402
                               size_descriptor_comparison)
 from engine.ages import age_refusal, resolve_case_ages  # noqa: E402
-from engine.renal import renal_assessment_for_case  # noqa: E402
+from engine.renal import renal_assessment_for_case, renal_to_dict  # noqa: E402
 from engine.body_size import body_size_payload, size_kwargs, size_refusal_for_case  # noqa: E402
 from engine.calculator import calculator_dose, calculator_sweep, unsourced_fields  # noqa: E402
+from engine.critical_illness import attach_critical_illness_report, with_critical_illness  # noqa: E402
 
 # Chat follow-ups are a single cheap call; default to the orchestrator model so it always works,
 # override with CHAT_MODEL (e.g. claude-sonnet-5) to make them cheaper/faster.
@@ -121,6 +122,14 @@ class Case(BaseModel):
     # Other medicines the child takes. Cited CYP inhibitors/inducers adjust clearance
     # (engine/interactions.py); unknown ones are reported as "interaction not assessed".
     comedications: list[str] | None = None
+    # Critical illness (engine/critical_illness.py, issue #17). Defaults leave every output as
+    # before. ECMO and hypothermia use a cited population model when one covers the child, else
+    # the dose is unchanged and flagged; a MEASURED (timed urine) creatinine clearance above the
+    # ARC threshold may raise renal clearance (engine/renal.py). Bedside eGFR never does.
+    ecmo: bool = False
+    therapeutic_hypothermia: bool = False
+    measured_crcl_ml_min_1_73m2: float | None = Field(
+        default=None, gt=0, description="Measured 8-24 h urine creatinine clearance, mL/min/1.73 m^2")
 
 
 @app.get("/")
@@ -331,12 +340,17 @@ def pk(case: Case):
     interactions = assess_interactions(case.comedications, **kwargs)
     if interactions and interactions["pathway_modifiers"]:
         kwargs["pathway_modifiers"] = interactions["pathway_modifiers"]
+    kwargs, interactions, critical = with_critical_illness(
+        kwargs, interactions, case.comedications, ecmo=case.ecmo,
+        therapeutic_hypothermia=case.therapeutic_hypothermia,
+        serum_creatinine_mg_dl=case.serum_creatinine_mg_dl,
+        renal=renal_to_dict(renal), dossier=seed)
     result = compute_pediatric_dose(**kwargs)
     out = result_to_dict(result)
     if case.size_descriptor is not None:
         out["body_size"] = body_size_payload(
             result.body_size, lambda: size_descriptor_comparison(**kwargs))
-    out["renal_assessment"] = asdict(renal) if renal else None
+    out["renal_assessment"] = renal_to_dict(renal)
     if not out.get("blocked"):
         # Same seeded 90% parameter-uncertainty interval the agent attaches. Optional context:
         # a failure here must never discard the engine dose.
@@ -347,6 +361,7 @@ def pk(case: Case):
             out["parameter_uncertainty"] = None
     if interactions is not None:
         out["interactions"] = interactions
+    attach_critical_illness_report(out, critical)
     return out
 
 
@@ -384,6 +399,12 @@ class CalculatorChild(BaseModel):
     height_cm: float | None = Field(default=None, gt=0)
     sex: Literal["female", "male"] | None = None
     size_descriptor: Literal["tbw", "ibw", "lbw", "adjbw"] | None = None
+    # Kidney function and critical illness (issue #17), read as /pk reads them; defaults change
+    # nothing. One child's dose only: the age sweep has no child, so it takes none of these.
+    serum_creatinine_mg_dl: float | None = Field(default=None, gt=0)
+    measured_crcl_ml_min_1_73m2: float | None = Field(default=None, gt=0)
+    ecmo: bool = False
+    therapeutic_hypothermia: bool = False
 
 
 class CalculatorDoseRequest(BaseModel):
