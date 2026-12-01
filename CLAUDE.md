@@ -28,8 +28,10 @@ backend/                    (run all commands from here; backend/ is the package
                             abstains outside cited ranges; creatinine > 10 mg/dL = safety stop
     edge_cases.py           deterministic flags: prodrug / obesity / protein-binding / illness
     body_size.py            clinician-chosen dosing weight: TBW (default) / IBW / LBW / AdjBW, cited
-                            formulas; BMI-for-age from data/cdc_2000_bmi_for_age_lms.csv (the one
-                            bundled public-domain table the engine reads)
+                            formulas; BMI-for-age from data/cdc_2000_bmi_for_age_lms.csv (CDC,
+                            public domain)
+    growth.py               median weight-for-age (WHO 2006 / CDC 2000, Fenton 2013 preterm) from
+                            data/weight_median.csv; the calculator's age sweep and the benchmark use it
     pk_cache.py             bounded in-process LRU for live dossiers (Render single-dyno shared pool)
     mechanism_score.py      mechanistic-reasoning scorer (6 PRD dimensions)
     pathway_map.py          drug / enzyme -> published maturation curve lookup (agent hint only)
@@ -38,13 +40,17 @@ backend/                    (run all commands from here; backend/ is the package
                             regimen from engine CL/V (one-compartment infusion); decision support, TDM
     interactions.py         cited CYP inhibitor/inducer table (IR/IC) → per-pathway multipliers on the
                             child's matured clearance (Ohno model), AUC ratio, alerts; unknown = not assessed
+    calculator.py           web calculator (no key): clinician-typed adult PK, each value with a PMID/DOI/
+                            DailyMed source (format-checked) → engine dose + band, and an age sweep
+                            (24 wk preterm to 18 y, seeded draws) vs weight-linear; always UNGRADED
   retrieval/                retrieval subagent + tools (package; `import retrieval` → __init__.py)
     __init__.py             RETRIEVAL SUBAGENT → live | cache | abstain
     retrieval_tools.py      httpx: PubMed E-utilities + openFDA + web_fetch
   agents/
     agent.py                Opus ORCHESTRATOR: load_skill → retrieve → compute → edge_cases → grade
   api/
-    main.py                 FastAPI: /, /calculate, /calculate/stream, /chat, /pk, /health
+    main.py                 FastAPI: /, /calculate, /calculate/stream, /chat, /pk, /health,
+                            /calculator/dose, /calculator/sweep
     mcp_server.py           MCP server for the same retrieval tools (FastMCP, stdio)
   tests/                    pytest; test_agent.py needs key + network, the rest run in CI
   benchmark/                FDA-label benchmark (harness only; product code never imports it)
