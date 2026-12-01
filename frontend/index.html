@@ -2682,24 +2682,33 @@ function csvCell(v){
 // become spaces, so the whole line stays one cell starting with "#" and user text never opens
 // a new cell a spreadsheet could read as a formula.
 function csvComment(l){ return l.replace(/[\r\n,;\t"]+\s*/g," "); }
+// User text inside a comment line (drug name, cited sources): separators, quotes and % are
+// percent-encoded, as in a DOI URL, so the text is exact and reversible (decodeURIComponent)
+// yet can never open a new cell.
+function csvText(t){ return String(t??"").replace(/[%,;\t"\r\n]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase().padStart(2,"0")); }
 let qcLast = null;
-function qcCsv(sw, pk){
-  const v = f => f ? `${f.value} (${f.source})` : "none";
+function qcCsv(sw, pk, d){
+  const v = f => f ? `${f.value} (${csvText(f.source)})` : "none";
   const mods = Object.entries((sw.interactions||{}).pathway_modifiers||{});
+  const notApplied = ((sw.interactions||{}).comedications||[]).filter(c=>c.status!=="applied").map(c=>csvText(c.name));
+  const mark = qcChildMark(sw, d);
   const head = [`# PaedScale quick calculator: ${sw.label}. Decision support, not a prescription.`,
-    `# drug: ${pk.drug} | target metric: ${pk.target_metric} | route: ${pk.route} | units: ${sw.units}`,
+    `# drug: ${csvText(pk.drug)} | target metric: ${pk.target_metric} | route: ${pk.route} | units: ${sw.units}`,
     `# ${sw.kind} | ${sw.n_draws} draws | seed ${sw.seed} | weight-linear: ${sw.weight_linear_basis}`,
-    `# PK sources: ` + Object.entries(sw.pk_sources||{}).map(([k,s])=>`${k} ${s}`).join(" | "),
+    `# PK sources (percent-encoded where needed): ` + Object.entries(sw.pk_sources||{}).map(([k,s])=>`${k} ${csvText(s)}`).join(" | "),
     `# pathway fractions: ` + Object.entries(pk.fm||{}).map(([k,f])=>`${k} ${f.value}`).join(" | "),
     `# safety bounds (mg/kg/day): toxic ${v(pk.toxic_dose_mg_per_kg_per_day)} | effective ${v(pk.effective_dose_mg_per_kg_per_day)}`,
-    `# co-medication clearance multipliers: ` + (mods.length ? mods.map(([k,m])=>`${k} x${+(+m).toPrecision(4)}`).join(" | ") : "none"),
+    `# co-medication clearance multipliers: ` + (mods.length ? mods.map(([k,m])=>`${k} x${+(+m).toPrecision(4)}`).join(" | ") : "none")
+      + (notApplied.length ? ` | not applied: ${notApplied.join(" | ")}` : ""),
+    `# this child: ` + (mark ? `PMA ${+mark.x.toFixed(2)} wk${mark.clamped ? " (plotted at the last age)" : ""} | dose ${mark.y} mg/kg/day` : "not plotted"),
+    ...(sw.alerts||[]).map(a => `# alert: ${a}`),
     `# growth reference: ` + sw.growth_reference.join(" | ")].map(csvComment);
   const rows = qcRows(sw).map(r => QC_CSV_COLUMNS.map(([k]) => csvCell(r[k])).join(","));
   return head.join("\n") + "\n" + QC_CSV_COLUMNS.map(([,h]) => csvCell(h)).join(",") + "\n" + rows.join("\n") + "\n";
 }
 function qcDownloadCsv(){
   if(!qcLast) return;
-  const blob = new Blob([qcCsv(qcLast.sw, qcLast.pk)], {type:"text/csv"});
+  const blob = new Blob([qcCsv(qcLast.sw, qcLast.pk, qcLast.d)], {type:"text/csv"});
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = `paedscale-sweep-${(qcLast.pk.drug||"drug").toLowerCase().replace(/[^a-z0-9]+/g,"-")}.csv`;
@@ -2720,7 +2729,7 @@ async function qcRun(e){
     if(d.status === "rejected") throw d.reason;
     $("qc-result").innerHTML = qcResultHtml(d.value)
       + (sw.status === "fulfilled" ? qcSweepHtml(sw.value, d.value) : `<div class="flag stop">Age chart unavailable: ${esc(sw.reason.message)}</div>`);
-    qcLast = sw.status === "fulfilled" ? {sw: sw.value, pk: body.pk} : null;
+    qcLast = sw.status === "fulfilled" ? {sw: sw.value, pk: body.pk, d: d.value} : null;
     if($("qc-csv")) $("qc-csv").onclick = qcDownloadCsv;
     if($("qc-share")) $("qc-share").onclick = qcCopyLink;
   }catch(err){

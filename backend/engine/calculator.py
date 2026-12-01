@@ -153,7 +153,8 @@ def calculator_dose(pk: dict, child: dict, comedications=None) -> dict:
             log.exception("calculator uncertainty band failed")
             out.setdefault("warnings", []).append(
                 "The parameter-uncertainty draws failed, so there is no 90% band for the dose, "
-                "clearance or half-life. The point values above stand on their own.")
+                "clearance or half-life, no dominant parameter, and no share of plausible doses "
+                "past a toxic or effective bound. The point values above stand without them.")
     if interactions is not None:
         out["interactions"] = interactions
     return _ungraded(out, pk)

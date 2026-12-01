@@ -145,7 +145,8 @@ def test_a_failed_uncertainty_band_is_flagged_not_silent(monkeypatch):
     body = r.json()
     assert body["recommended_dose_mg_per_kg_per_day"] > 0
     assert body["parameter_uncertainty"] is None
-    assert any("no 90% band for the dose, clearance or half-life" in w for w in body["warnings"])
+    flag = next(w for w in body["warnings"] if "no 90% band for the dose, clearance or half-life" in w)
+    assert "dominant parameter" in flag and "toxic or effective" in flag   # everything the band carried
     assert not any("internal-xyz-boom" in w for w in body["warnings"])   # no internals in a clinical flag
 
 
