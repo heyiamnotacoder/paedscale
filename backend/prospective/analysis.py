@@ -15,6 +15,7 @@ from __future__ import annotations
 import statistics
 from typing import Callable, Optional
 
+from prospective.characteristics import characteristics
 from prospective.metrics import (BANDS, DEFAULT_SEED, cluster_bootstrap, fold_error_summary,
                                  within)
 from engine.target_concentration import TARGETS, target_attained
@@ -243,6 +244,7 @@ def analyse(records: list[dict], *, predict: Callable[[dict], dict] = a_priori,
             seed: int = DEFAULT_SEED) -> dict:
     """Every pre-specified result for a list of study records (see docs/prospective/sap.md)."""
     failures, excluded, abstained, eligible, no_primary = [], [], [], [], []
+    eligible_records = []
     patients = []                     # (record, prediction, level rows) for analysed patients
     ids = _count(r.get("study_id") for r in records if isinstance(r, dict))
     for rec in records:
@@ -262,6 +264,7 @@ def analyse(records: list[dict], *, predict: Callable[[dict], dict] = a_priori,
                                                         "limit of quantification)"})
             continue
         eligible.append(sid)
+        eligible_records.append(rec)
         pred = predict(rec)
         if pred["status"] != "predicted":
             abstained.append({"study_id": sid, "reason": pred["reason"]})
@@ -284,6 +287,7 @@ def analyse(records: list[dict], *, predict: Callable[[dict], dict] = a_priori,
                  "no_primary_level": len(no_primary), "primary": len(primary),
                  "excluded_by_reason": _count(e["reason"] for e in excluded),
                  "levels": _level_flow([x for _, _, rows in patients for x in rows])},
+        "characteristics": characteristics(eligible_records),
         "data_quality_failures": failures,
         "excluded": excluded,
         "no_primary_level": no_primary,

@@ -22,6 +22,9 @@ def test_synthetic_pipeline_writes_the_report_fast_and_reproducibly(tmp_path):
     assert "SYNTHETIC" in report and "Primary endpoint" in report
     results = json.loads(first)
     assert results["source"] == "synthetic" and results["flow"]["primary"] > 0
+    n_all = results["characteristics"]["all"]["n"]
+    assert "## Participant characteristics" in report
+    assert f"| Children | {n_all} |" in report
     for fig in ("fig_predicted_vs_observed.png", "fig_fold_error_by_age_group.png"):
         assert (tmp_path / "a" / fig).stat().st_size > 1000
 

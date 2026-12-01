@@ -254,3 +254,10 @@ def test_the_flow_counts_exclusions_by_reason_and_what_happened_to_each_level(re
                               "during_infusion": 1,
                               "estimated_time": 1, "after_ecmo_or_cooling_change": 1,
                               "primary_eligible": 5}
+
+
+def test_characteristics_describe_every_eligible_child(results):
+    # Eligible = predicted or abstained (P1, P2, P5, P6, P7): the children the index test met.
+    table = results["characteristics"]
+    assert table["all"]["n"] == 5
+    assert table["vancomycin"]["n"] == 5

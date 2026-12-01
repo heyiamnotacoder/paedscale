@@ -46,6 +46,37 @@ def _endpoint_table(ep: dict) -> list[str]:
     return _table([("All drugs", ep["pooled"])] + list(ep["by_drug"].items()))
 
 
+def _iqr(q) -> str:
+    return "–" if q is None else f"{q['median']:.2f} ({q['q1']:.2f}–{q['q3']:.2f})"
+
+
+def _characteristics_table(table: dict) -> list[str]:
+    """TRIPOD+AI 20b / STROBE 14: eligible children, overall and by drug."""
+    cols = ["all", *(k for k in table if k != "all")]
+    rows = [("Children", lambda t: str(t["n"]))]
+    rows += [(f"Unit: {u}", lambda t, u=u: str(t["unit"][u])) for u in table["all"]["unit"]]
+    rows += [("Female", lambda t: str(t["sex"]["F"]))]
+    rows += [(f"Age group: {g}", lambda t, g=g: str(t["age_group"][g]))
+             for g in table["all"]["age_group"]]
+    rows += [("Age, years, median (IQR)", lambda t: _iqr(t["age_years"])),
+             ("Weight, kg, median (IQR)", lambda t: _iqr(t["weight_kg"])),
+             ("ECMO at the first dose", lambda t: str(t["ecmo"])),
+             ("Therapeutic hypothermia at the first dose",
+              lambda t: str(t["therapeutic_hypothermia"])),
+             ("Any coded co-medication", lambda t: str(t["any_comedication"])),
+             ("Levels per child, median (IQR)", lambda t: _iqr(t["levels_per_child"])),
+             ("Levels, total (below LLOQ)",
+              lambda t: f"{t['levels']['total']} ({t['levels']['below_lloq']})"),
+             ("Missing height", lambda t: str(t["missing"]["height_cm"])),
+             ("Missing creatinine", lambda t: str(t["missing"]["serum_creatinine_mg_dl"])),
+             ("Missing gestational age (under 2 years)",
+              lambda t: str(t["missing"]["gestational_age_weeks_under_2y"]))]
+    head = "| | " + " | ".join("All drugs" if c == "all" else c for c in cols) + " |"
+    return [head, "|---" * (len(cols) + 1) + "|",
+            *(f"| {name} | " + " | ".join(f(table[c]) for c in cols) + " |"
+              for name, f in rows)]
+
+
 def build_report(results: dict) -> str:
     """Markdown report of one analysis run."""
     flow, sec = results["flow"], results["secondary"]
@@ -79,6 +110,8 @@ def build_report(results: dict) -> str:
             f"- Levels below the limit of quantification (no fold error): "
             f"{results['blq_levels']['n']}, of which PaedScale also predicted below the limit: "
             f"{results['blq_levels']['predicted_below_lloq']}", "",
+            "## Participant characteristics (eligible children)", "",
+            *_characteristics_table(results["characteristics"]), "",
             "## Primary endpoint: a priori prediction of the first eligible level", "",
             *_endpoint_table(results["primary"]), "",
             "![Predicted against observed](fig_predicted_vs_observed.png)", "",
