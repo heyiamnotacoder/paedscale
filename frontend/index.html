@@ -586,6 +586,22 @@
   .tr-dose b{font-family:var(--mono)}
   .tr-levels{font-size:.9rem;color:var(--ink-2);line-height:1.6}
   .tr-flags{margin:8px 0 0;padding-left:18px;font-size:.86rem;color:var(--ink-2);line-height:1.55}
+  .tdm-fill{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0;font-size:.88rem;color:var(--ink-2)}
+  .tdm-fill input{width:72px}
+  .tdm-tables{display:grid;grid-template-columns:3fr 2fr;gap:16px}
+  @media (max-width:640px){.tdm-tables{grid-template-columns:1fr}}
+  .tdm-cap{font-family:var(--mono);font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin-top:6px}
+  .tdm-tables td{padding:4px 4px}
+  .tdm-tables input{width:100%;min-width:0;box-sizing:border-box}
+  .tdm-del{background:none;border:0;color:var(--ink-3);font-size:1.1rem;cursor:pointer;padding:2px 6px}
+  .tdm-head{margin-top:12px}
+  .tdm-plot{margin:12px 0 4px}
+  .tdm-plot svg{width:100%;height:auto;display:block}
+  .tdm-plot text{font-family:var(--mono);font-size:11px;fill:var(--ink-3)}
+  .tdm-plot .grid{stroke:var(--line-2);stroke-width:1}
+  .tdm-plot .prior{fill:none;stroke:var(--ink-3);stroke-width:1.5;stroke-dasharray:5 4}
+  .tdm-plot .fit{fill:none;stroke:var(--teal-deep);stroke-width:2.2}
+  .tdm-plot .obs{fill:var(--amber);stroke:var(--card);stroke-width:1.5}
   .pu-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.82rem;color:var(--ink-2);margin-top:6px}
   .pu-legend .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
   .conc.fail{background:var(--red-wash);color:#7a2a2a}
@@ -2203,6 +2219,164 @@ function criticalIllnessHtml(ci, blocked){
   return h + `</div>`;
 }
 
+/* ---- Refine with measured levels: Bayesian TDM (POST /tdm, issue #18) ----
+   One section for the result page and the quick calculator. The prior is the engine's CL and V
+   for this child; the page only collects the dosing history and levels and draws the answer. */
+const TDM_DRUGS = ["vancomycin", "gentamicin"];
+const tdmCtx = {};   // section id -> {drug, child, prior, bounds}
+const TDM_CHILD_KEYS = ["weight_kg", "age_years", "pma_weeks", "gestational_age_weeks", "postnatal_age_weeks"];
+// Only the size and age fields /tdm reads; blank ones are left out so the server resolves ages itself.
+function tdmChild(c){ return Object.fromEntries(TDM_CHILD_KEYS.filter(k => c && c[k] != null && Number.isFinite(+c[k])).map(k => [k, +c[k]])); }
+function tdmPrior(pk){ return pk ? {cl_l_h: pk.cl_l_h, vd_l: pk.vd_l} : null; }
+// The calculator's sourced safety bounds, as the plain numbers /tdm checks the refined regimen against.
+// The result page has the retrieved toxic bound on its uncertainty card.
+function tdmResultBounds(pu){
+  const t = pu && pu.toxic_dose_mg_per_kg_per_day;
+  return Number.isFinite(+t) && t != null ? {toxic_dose_mg_per_kg_per_day: +t} : {};
+}
+function tdmBounds(pk){
+  const out = {};
+  for(const k of ["toxic_dose_mg_per_kg_per_day", "effective_dose_mg_per_kg_per_day", "adult_dose_mg_per_day"])
+    if(pk && pk[k] && Number.isFinite(+pk[k].value)) out[k] = +pk[k].value;
+  return out;
+}
+function tdmSectionHtml(id, drug, child, prior, bounds){
+  drug = String(drug||"").trim().toLowerCase();
+  if(!TDM_DRUGS.includes(drug) || !prior || !(prior.cl_l_h > 0) || !(prior.vd_l > 0)) return "";
+  tdmCtx[id] = {drug, child, prior, bounds: bounds || {}};
+  const n = v => `<input type="number" step="any" min="0" inputmode="decimal" value="${v ?? ""}">`;
+  return `<div class="sec tdm" id="${id}"><h3>Refine with measured levels</h3>`
+    + `<div class="tr-banner" role="note">Decision support only. Pharmacist review required; the refined regimen is never applied automatically.</div>`
+    + `<div class="hint">Prior: PaedScale’s prediction for this child, CL <b>${fmtDose(prior.cl_l_h)} L/h</b>, V <b>${fmtDose(prior.vd_l)} L</b>. `
+    + `Enter what was given and measured, in hours from the first dose (mg, mg/L).</div>`
+    + `<div class="tdm-fill"><span>Fill doses:</span><label>${n("")} mg</label><label>every ${n("")} h</label><label>over ${n("1")} h</label><label>× ${n("4")}</label>`
+    + `<button class="btn ghost" type="button" data-tdm="fill" data-id="${id}">Fill</button></div>`
+    + `<div class="tdm-tables"><div><div class="tdm-cap">Doses</div><table class="size-table tdm-doses"><thead><tr><th>Start (h)</th><th>Dose (mg)</th><th>Over (h)</th><th></th></tr></thead><tbody>${tdmDoseRow(0,"",1)}</tbody></table>`
+    + `<button class="btn ghost" type="button" data-tdm="add-dose" data-id="${id}">＋ Dose</button></div>`
+    + `<div><div class="tdm-cap">Levels</div><table class="size-table tdm-levels"><thead><tr><th>Time (h)</th><th>mg/L</th><th></th></tr></thead><tbody>${tdmLevelRow("","")}</tbody></table>`
+    + `<button class="btn ghost" type="button" data-tdm="add-level" data-id="${id}">＋ Level</button></div></div>`
+    + `<button class="btn go" type="button" data-tdm="fit" data-id="${id}" style="margin-top:10px">Fit levels</button>`
+    + `<div class="tdm-err" role="alert"></div><div class="tdm-out" aria-live="polite"></div></div>`;
+}
+function tdmDoseRow(t, mg, inf){
+  return `<tr><td><input type="number" step="any" min="0" class="t" value="${t}"></td><td><input type="number" step="any" min="0" class="mg" value="${mg}"></td>`
+    + `<td><input type="number" step="any" min="0" class="inf" value="${inf}"></td><td><button type="button" class="tdm-del" data-tdm="del" aria-label="Remove row">×</button></td></tr>`;
+}
+function tdmLevelRow(t, c){
+  return `<tr><td><input type="number" step="any" min="0" class="t" value="${t}"></td><td><input type="number" step="any" min="0" class="c" value="${c}"></td>`
+    + `<td><button type="button" class="tdm-del" data-tdm="del" aria-label="Remove row">×</button></td></tr>`;
+}
+function tdmRows(sec, sel, keys){
+  return [...sec.querySelectorAll(`${sel} tbody tr`)].map(tr => {
+    const v = keys.map(([cls]) => tr.querySelector("."+cls).value.trim());
+    if(v.every(x => x === "")) return null;
+    return Object.fromEntries(keys.map(([cls, key], i) => [key, v[i] === "" ? NaN : Number(v[i])]));
+  }).filter(Boolean);
+}
+async function tdmFit(id){
+  const sec = $(id), ctx = tdmCtx[id];
+  const err = sec.querySelector(".tdm-err"), out = sec.querySelector(".tdm-out");
+  err.innerHTML = ""; out.innerHTML = "";
+  const doses = tdmRows(sec, ".tdm-doses", [["t","time_h"],["mg","dose_mg"],["inf","infusion_h"]]);
+  const levels = tdmRows(sec, ".tdm-levels", [["t","time_h"],["c","conc_mg_l"]]);
+  if([...doses, ...levels].some(r => Object.values(r).some(x => !Number.isFinite(x)))){
+    err.innerHTML = `<div class="flag stop">Every row needs all its numbers (or clear the row).</div>`; return;
+  }
+  // Rows may be typed in any order; the API wants each list in time order.
+  doses.sort((a, b) => a.time_h - b.time_h); levels.sort((a, b) => a.time_h - b.time_h);
+  const body = {drug: ctx.drug, ...ctx.child, ...ctx.bounds, prior: ctx.prior, doses, levels};
+  const btn = sec.querySelector('[data-tdm="fit"]'); btn.disabled = true;
+  try{ out.innerHTML = tdmResultHtml(await qcPost("/tdm", body)); }
+  catch(e){ err.innerHTML = `<div class="flag stop">${esc(e.message)}</div>`; }
+  finally{ btn.disabled = false; }
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-tdm]");
+  if(!b) return;
+  const act = b.dataset.tdm;
+  if(act === "del"){ b.closest("tr").remove(); return; }
+  const sec = $(b.dataset.id);
+  if(act === "add-dose") sec.querySelector(".tdm-doses tbody").insertAdjacentHTML("beforeend", tdmDoseRow("","",1));
+  if(act === "add-level") sec.querySelector(".tdm-levels tbody").insertAdjacentHTML("beforeend", tdmLevelRow("",""));
+  if(act === "fill"){
+    const [mg, every, over, count] = [...sec.querySelectorAll(".tdm-fill input")].map(i => Number(i.value));
+    if(!(mg > 0 && every > 0 && over > 0 && count >= 1 && count <= 200)){
+      sec.querySelector(".tdm-err").innerHTML = `<div class="flag stop">Fill needs a dose, an interval, an infusion length and a count (1–200).</div>`; return;
+    }
+    sec.querySelector(".tdm-err").innerHTML = "";
+    sec.querySelector(".tdm-doses tbody").innerHTML = Array.from({length: Math.round(count)}, (_, i) => tdmDoseRow(+(i*every).toFixed(3), mg, over)).join("");
+  }
+  if(act === "fit") tdmFit(b.dataset.id);
+});
+const tdmPct = p => p == null ? "—" : `${Math.round(100*p)}%`;
+const tdmCi = q => q ? `90% ${fmtDose(q[0])}–${fmtDose(q[1])}` : "";
+function tdmExposure(ex, t){
+  if(!ex) return "";
+  return t && t.metric === "peak"
+    ? `peak ${fmtDose(ex.peak_mg_l)} · trough ${fmtDose(ex.trough_mg_l)} mg/L`
+    : `AUC24 ${fmtDose(ex.auc24_mg_h_l)} mg·h/L · trough ${fmtDose(ex.trough_mg_l)} mg/L`;
+}
+function tdmRegimen(g){
+  return `${fmtDose(g.dose_mg)} mg${g.dose_mg_per_kg != null ? ` (${fmtDose(g.dose_mg_per_kg)} mg/kg)` : ""} over ${+(+g.infusion_h).toFixed(2)} h every ${+(+g.interval_h).toFixed(1)} h`;
+}
+function tdmResultHtml(r){
+  if(!r.available) return `<div class="pu-warn" role="alert">${esc(r.reason)}</div>`;
+  const i = r.individual, t = r.target;
+  let h = "";
+  if((r.alerts||[]).length) h += `<div class="pu-warn" role="alert">${r.alerts.map(esc).join("<br>")}</div>`;
+  h += `<div class="qc-head tdm-head">`
+     + `<div><div class="k">Clearance</div><div class="v">${fmtDose(i.cl_l_h)} L/h</div><div class="r">${tdmCi(i.cl_ci90)} · prior ${fmtDose(r.prior.cl_l_h)}</div></div>`
+     + `<div><div class="k">Volume</div><div class="v">${fmtDose(i.vd_l)} L</div><div class="r">${tdmCi(i.vd_ci90)} · prior ${fmtDose(r.prior.vd_l)}</div></div>`
+     + `<div><div class="k">Half-life</div><div class="v">${fmtDose(i.half_life_h)} h</div><div class="r">${tdmCi(i.half_life_ci90)}</div></div></div>`
+     + `<div class="hint">Posterior ÷ prior variance (1 = the levels told us nothing): CL ${(+i.shrinkage_cl).toFixed(2)}, V ${(+i.shrinkage_v).toFixed(2)}.</div>`;
+  h += tdmPlotHtml(r);
+  h += `<div class="table-scroll"><table class="size-table"><thead><tr><th>Time (h)</th><th>Measured</th><th>Fitted</th><th>Prior</th></tr></thead><tbody>`
+     + r.levels.map(l => `<tr><td>${fmtDose(l.time_h)}${l.during_infusion ? " ⚠ during infusion" : ""}</td><td>${fmtDose(l.observed_mg_l)}</td><td>${fmtDose(l.individual_predicted_mg_l)}</td><td>${fmtDose(l.prior_predicted_mg_l)}</td></tr>`).join("")
+     + `</tbody></table></div>`;
+  if(r.current) h += `<div class="tr-levels"><b>Current regimen</b> (${tdmRegimen(r.current.regimen)}): ${tdmExposure(r.current.exposure, t)}`
+     + (r.current.pta != null ? ` · probability on target <b>${tdmPct(r.current.pta)}</b>` : "") + `</div>`;
+  const f = r.refined;
+  if(f && f.blocked) h += `<div class="pu-warn" role="alert">${esc(f.block_reason)}</div>`;
+  else if(f) h += `<div class="tr-dose">Proposed: <b>${tdmRegimen(f.regimen)}</b> · ${fmtDose(f.regimen.daily_dose_mg_per_kg)} mg/kg/day</div>`
+     + `<div class="tr-levels">Predicted ${tdmExposure(f.exposure, t)} · probability on target <b>${tdmPct(f.pta)}</b>`
+     + (t ? ` (window ${t.metric === "auc24" ? "AUC24" : "peak"} ${t.low}–${t.high} ${esc(t.units)}${t.trough_max != null ? `, trough ≤${t.trough_max} mg/L` : ""})` : "") + `</div>`;
+  if(r.sawchuk_zaske){
+    const z = r.sawchuk_zaske;
+    h += `<div class="tr-levels">Two-level cross-check (Sawchuk–Zaske, no prior): CL ${fmtDose(z.cl_l_h)} L/h, V ${fmtDose(z.vd_l)} L, half-life ${fmtDose(z.half_life_h)} h.</div>`;
+  }
+  if(r.sensitivity){
+    const d = r.sensitivity.daily_dose_mg;
+    h += `<div class="tr-levels">Prior check: daily dose ${fmtDose(d["x0.5"])} / ${fmtDose(d.x1)} / ${fmtDose(d.x2)} mg with between-child variability ×0.5 / ×1 / ×2`
+       + (r.sensitivity.prior_sensitive ? ` · <b>prior-sensitive</b>` : ``) + `.</div>`;
+  }
+  const rest = (r.warnings||[]).filter(w => !(r.alerts||[]).includes(w));
+  if(rest.length) h += `<ul class="tr-flags">${rest.map(w => `<li>${esc(w)}</li>`).join("")}</ul>`;
+  h += `<div class="hint" style="margin-top:8px">${esc(r.label)} Variability: ${esc(r.variability.source)} Population: ${esc(r.variability.population)}. ${esc(r.method)}</div>`;
+  return h;
+}
+/* concentration–time plot: inline SVG, prior dashed, individual solid, measured levels as dots */
+function tdmPlotHtml(r){
+  const c = r.curve; if(!c || !c.times_h.length) return "";
+  const W = 640, H = 240, L = 46, R = 12, T = 12, B = 34;
+  const tmax = c.times_h[c.times_h.length-1] || 1;
+  const ymax = Math.max(...c.individual_mg_l, ...c.prior_mg_l, ...r.levels.map(l => l.observed_mg_l), 1) * 1.08;
+  const x = t => L + (W-L-R) * t / tmax, y = v => T + (H-T-B) * (1 - v / ymax);
+  const path = ys => "M" + c.times_h.map((t, k) => `${x(t).toFixed(1)},${y(ys[k]).toFixed(1)}`).join("L");
+  const step = v => { const p = Math.pow(10, Math.floor(Math.log10(v))); return [1,2,5,10].map(m => m*p).find(s => v/s <= 6); };
+  const yt = step(ymax), xt = step(tmax);
+  let g = "";
+  for(let v = 0; v <= ymax; v += yt) g += `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${+v.toFixed(2)}</text>`;
+  for(let t = 0; t <= tmax; t += xt) g += `<text x="${x(t)}" y="${H-B+16}" text-anchor="middle">${+t.toFixed(1)}</text>`;
+  const dots = r.levels.map(l => `<circle cx="${x(l.time_h).toFixed(1)}" cy="${y(l.observed_mg_l).toFixed(1)}" r="4.5" class="obs"><title>${fmtDose(l.observed_mg_l)} mg/L at ${fmtDose(l.time_h)} h</title></circle>`).join("");
+  return `<figure class="tdm-plot"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Concentration over time: prior prediction, fitted curve and measured levels">`
+    + g + `<text x="${(L+W-R)/2}" y="${H-4}" text-anchor="middle">hours from first dose</text>`
+    + `<text x="12" y="${(T+H-B)/2}" text-anchor="middle" transform="rotate(-90 12 ${(T+H-B)/2})">mg/L</text>`
+    + `<path d="${path(c.prior_mg_l)}" class="prior"/><path d="${path(c.individual_mg_l)}" class="fit"/>${dots}</svg>`
+    + `<figcaption class="pu-legend"><span><span class="sw" style="background:var(--ink-3);height:2px;width:16px"></span>Prior prediction</span>`
+    + `<span><span class="sw" style="background:var(--teal-deep);height:3px;width:16px"></span>Fitted to this child</span>`
+    + `<span><span class="sw" style="background:var(--amber);border-radius:50%"></span>Measured</span></figcaption></figure>`;
+}
+
 function bodySizeHtml(bs){
   if(!bs) return "";
   const fmt = (x,d)=> x==null ? "—" : Number(x).toFixed(d);
@@ -2325,6 +2499,11 @@ function renderResult(data){
   // parameter uncertainty (engine dose; prescribable cases only)
   if(!blocked && !adultHi) h += paramUncertaintyHtml(r.parameter_uncertainty, dpk);
   if(!blocked && !adultHi) h += targetRegimenHtml(r.target_regimen);
+  // Refining needs the starting regimen's predicted CL and V (its prior) and the child's ages.
+  if(!blocked && !adultHi && g !== "D" && r.target_regimen && r.target_regimen.available)
+    h += tdmSectionHtml("tdm-result", c.drug, tdmChild(c), {...tdmPrior(r.target_regimen.predicted_pk),
+      basis: "PaedScale target-concentration card (engine CL and V for this child)"},
+      tdmResultBounds(r.parameter_uncertainty));
   // Same rule as the backend: a blocked or grade-D recommendation gets no dose advice.
   if(!adultHi) h += interactionsHtml(r.interactions, blocked || g === "D");
   if(!adultHi) h += criticalIllnessHtml(r.critical_illness, blocked || g === "D");
@@ -2582,7 +2761,7 @@ function qcRenalHtml(r){
   return `<div class="sec" id="qc-renal"><h3>Kidney function</h3><div class="md" style="font-size:.92rem">Renal clearance × <b>${f==null ? "—" : (+f).toFixed(2)}</b> (${esc(r.status)})</div>`
     + ((r.notes||[]).length ? `<ul class="tr-flags">${r.notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul>` : "") + `</div>`;
 }
-function qcResultHtml(d){
+function qcResultHtml(d, req){
   const pu = d.parameter_uncertainty || {};
   let h = `<div class="calc-card" style="margin-top:20px" id="qc-dose-card"><div class="qc-ungraded" id="qc-ungraded">${esc(d.label)}<div style="font-weight:400;font-size:.84rem">Decision support, not a prescription. A starting point to check against a guideline and the child.</div></div>`;
   if(d.blocked){
@@ -2595,6 +2774,9 @@ function qcResultHtml(d){
        + `</div><div class="hint">PMA ${fmtDose(d.pma_weeks)} weeks · ${esc(d.dose_basis||"")}</div>`;
     h += paramUncertaintyHtml(d.parameter_uncertainty, d.recommended_dose_mg_per_kg_per_day);
     h += bodySizeHtml(d.body_size);
+    if(req) h += tdmSectionHtml("tdm-calc", req.pk.drug, tdmChild(req.child),
+      {cl_l_h: d.cl_child_l_h, vd_l: d.vd_child_l, basis: "PaedScale quick calculator (engine CL and V from the adult PK you entered)"},
+      tdmBounds(req.pk));
   }
   h += interactionsHtml(d.interactions, d.blocked);
   h += qcRenalHtml(d.renal_assessment);
@@ -2797,7 +2979,7 @@ async function qcRun(e){
     // The dose stands on its own: a failed sweep must not hide it.
     const [d, sw] = await Promise.allSettled([qcPost("/calculator/dose", body), qcPost("/calculator/sweep", swBody)]);
     if(d.status === "rejected") throw d.reason;
-    $("qc-result").innerHTML = qcResultHtml(d.value)
+    $("qc-result").innerHTML = qcResultHtml(d.value, body)
       + (sw.status === "fulfilled" ? qcSweepHtml(sw.value, d.value) : `<div class="flag stop">Age chart unavailable: ${esc(sw.reason.message)}</div>`);
     qcLast = sw.status === "fulfilled" ? {sw: sw.value, pk: body.pk, d: d.value} : null;
     if($("qc-csv")) $("qc-csv").onclick = qcDownloadCsv;
