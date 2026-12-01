@@ -63,10 +63,26 @@ def results():
 
 def test_exclusions_are_counted_with_their_reasons(results):
     reasons = {e["study_id"]: e["reason"] for e in results["excluded"]}
-    assert set(reasons) == {"PS-0003", "PS-0004", "PS-0008"}
+    assert set(reasons) == {"PS-0003", "PS-0004"}
     assert "dialysis" in reasons["PS-0003"]
     assert "quantifiable" in reasons["PS-0004"]
-    assert "invalid" in reasons["PS-0008"]
+
+
+def test_an_invalid_record_is_a_data_quality_failure_not_an_exclusion(results):
+    failures = results["data_quality_failures"]
+    assert [f["study_id"] for f in failures] == ["PS-0008"]
+    assert any("weight_kg" in p for p in failures[0]["problems"])
+
+
+def test_every_record_is_accounted_for_in_the_patient_flow(results):
+    flow = results["flow"]
+    assert flow == {"records": 8, "data_quality_failures": 1, "excluded": 2, "eligible": 5,
+                    "abstained": 1, "predicted": 4, "no_primary_level": 0, "primary": 4}
+
+
+def test_a_rerun_gives_identical_results():
+    again = analyse(COHORT, predict=stub_predict, n_boot=200, seed=3)
+    assert again == analyse(COHORT, predict=stub_predict, n_boot=200, seed=3)
 
 
 def test_the_primary_set_is_the_first_eligible_level_per_patient(results):
@@ -94,8 +110,100 @@ def test_abstention_is_an_outcome_over_the_eligible_patients(results):
     assert ab["reasons"] == [{"study_id": "PS-0005", "reason": "SAFETY STOP — test"}]
 
 
+def test_a_trough_charted_at_the_next_dose_start_is_not_during_the_infusion():
+    doses = [{"time_h": t, "dose_mg": 100.0, "infusion_h": 1.0, "time_exact": True}
+             for t in (0.0, 12.0)]
+    rec = record("PS-0010", doses=doses, levels=[(12.0, 3.0, True), (12.5, 9.0, True)])
+    out = analyse([rec], predict=lambda r: dict(stub_predict(dict(r, study_id="PS-0006")),
+                                                predicted_mg_l=[3.0, 9.0]), n_boot=20, seed=1)
+    rows = out["sensitivity_all_levels"]["rows"]
+    assert [r["time_h"] for r in rows] == [12.0]          # 12.5 h is inside the second infusion
+    assert out["primary"]["rows"][0]["time_h"] == 12.0
+
+
+def test_below_quantification_levels_are_counted_with_agreement(results):
+    # P4 (BLQ only) is excluded before prediction, so no BLQ level remains in this cohort.
+    assert results["blq_levels"] == {"n": 0, "predicted_below_lloq": 0}
+
+
 def test_the_sensitivity_set_keeps_every_quantified_level_outside_an_infusion(results):
     sens = results["sensitivity_all_levels"]["pooled"]
     # FE: P1 2, 1; P2 1, 0.5; P6 1; P7 1.25, 3 -> 4 of 7 within 0.67-1.5
     assert sens["n"] == 7
     assert sens["within_0_67_1_5"] == pytest.approx(4 / 7)
+
+
+# ----------------------------------------------------------------- secondary endpoints
+P9_DOSES = [{"time_h": t, "dose_mg": 100.0, "infusion_h": 1.0, "time_exact": True}
+            for t in (0.0, 12.0, 24.0)]
+P9 = record("PS-0009", doses=P9_DOSES, levels=[(3.0, 8.0, True), (11.75, 3.0, True)])
+VANCO_TARGET = {"metric": "auc24", "low": 400.0, "high": 600.0, "trough_max": None}
+
+
+def stub_predict_9(rec):
+    if rec["study_id"] != "PS-0009":
+        return stub_predict(rec)
+    return dict(stub_predict(dict(rec, study_id="PS-0006")), predicted_mg_l=[8.0, 4.0],
+                regimen={"dose_mg": 400.0, "interval_h": 24.0, "infusion_h": 1.0},
+                target=VANCO_TARGET)
+
+
+class StubRefine:
+    """Fits nothing: returns CL 1 L/h and V 10 L, and records what it was given."""
+
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, rec, prediction, levels):
+        self.calls.append((rec["study_id"], [lv["time_h"] for lv in levels]))
+        return {"cl_l_h": 1.0, "vd_l": 10.0}
+
+
+@pytest.fixture(scope="module")
+def secondary():
+    refine = StubRefine()
+    out = analyse(COHORT + [P9], predict=stub_predict_9, refine=refine, n_boot=200, seed=3)
+    return out, refine
+
+
+def test_bayesian_refinement_predicts_each_next_level_from_the_earlier_ones(secondary):
+    out, refine = secondary
+    b = out["secondary"]["bayesian_refinement"]
+    assert b["status"] == "run"
+    # Fitted on earlier eligible levels only: P1's level at 3 h (its 0.5 h level was during the
+    # infusion) to predict 7 h; P9's level at 3 h to predict 11.75 h.
+    assert ("PS-0001", [3.0]) in refine.calls and ("PS-0009", [3.0]) in refine.calls
+    # Refined: 100 mg over 1 h, CL 1, V 10 -> 9.51626·e^(-0.1(t-1)); FE 1.30566 and 1.08263.
+    assert b["refined"]["n"] == 2
+    assert b["refined"]["aafe"] == pytest.approx(1.18892, abs=1e-5)
+    assert b["a_priori_same_levels"]["aafe"] == pytest.approx(1.15470, abs=1e-5)   # FE 1, 4/3
+
+
+def test_without_the_bayesian_feature_the_endpoint_is_reported_pending():
+    out = analyse(COHORT, predict=stub_predict, n_boot=50, seed=3)
+    assert out["secondary"]["bayesian_refinement"]["status"] == "pending"
+    assert out["secondary"]["target_attainment"]["status"] == "pending"
+
+
+def test_target_attainment_under_paedscale_and_prescribed_regimens(secondary):
+    t = secondary[0]["secondary"]["target_attainment"]
+    # Individual CL 1 L/h: PaedScale 400 mg q24h -> AUC24 400 (on target, edge counts);
+    # prescribed 100 mg q12h -> AUC24 200 (below).
+    assert t["n"] == 1
+    assert t["paedscale_on_target"] == 1.0 and t["prescribed_on_target"] == 0.0
+
+
+def test_starting_dose_concordance_with_the_prescribed_dose(secondary):
+    c = secondary[0]["secondary"]["dose_concordance"]
+    # P9: PaedScale 10 mg/kg/day vs prescribed 100 mg q12h / 10 kg = 20 mg/kg/day -> 0.5x.
+    # Single-dose courses have no interval, so they are not evaluable.
+    assert c["n"] == 1 and c["ratios"][0]["ratio"] == pytest.approx(0.5)
+    assert c["within_0_67_1_5"] == 0.0
+
+
+def test_primary_endpoint_by_pre_specified_subgroup_and_grade_cap(secondary):
+    out = secondary[0]
+    assert out["subgroups"]["critical_illness"]["yes"]["n"] == 1          # P7
+    assert out["subgroups"]["critical_illness"]["no"]["n"] == 4
+    assert out["subgroups"]["age_group"]["child"]["n"] == 5
+    assert out["by_grade_cap"]["C"]["n"] == 1 and out["by_grade_cap"]["uncapped"]["n"] == 4

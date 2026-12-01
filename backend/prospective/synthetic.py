@@ -23,7 +23,9 @@ import math
 import numpy as np
 
 from engine.growth import median_weight_kg
+from prospective.analysis import DEFAULT_SEED
 from prospective.model import a_priori, concentrations
+from prospective.schema import DAYS_PER_YEAR
 
 OMEGA_CL = 0.186          # PMID 16869817
 OMEGA_V = 0.194           # PMID 16869817
@@ -50,10 +52,10 @@ def _ages(rng, group: str) -> dict:
         days = int(rng.integers(28, 365))
     else:
         lo, hi = (1.0, 12.0) if group == "child" else (12.0, 18.0)
-        days = int(rng.integers(int(lo * 365.25) + 1, int(hi * 365.25)))
-        out = {"age_years": round(days / 365.25, 2)}
+        days = int(rng.integers(int(lo * DAYS_PER_YEAR) + 1, int(hi * DAYS_PER_YEAR)))
+        out = {"age_years": round(days / DAYS_PER_YEAR, 2)}
         return dict(out, postnatal_age_days=days) if days < 730 else out
-    out = {"age_years": round(days / 365.25, 2), "postnatal_age_days": days}
+    out = {"age_years": round(days / DAYS_PER_YEAR, 2), "postnatal_age_days": days}
     if ga is not None:
         out["gestational_age_weeks"] = ga
     return out
@@ -71,7 +73,7 @@ def _regimen(drug: str, weight: float, days: float) -> tuple[float, float, float
 def _child(rng, i: int) -> dict:
     drug, group = _pick(rng, _DRUG_P), _pick(rng, _AGE_P)
     ages = _ages(rng, group)
-    days = ages.get("postnatal_age_days", ages["age_years"] * 365.25)
+    days = ages.get("postnatal_age_days", ages["age_years"] * DAYS_PER_YEAR)
     weight = median_weight_kg(days, ages.get("gestational_age_weeks", 40.0)) * \
         math.exp(rng.normal(0, 0.1))
     rec = {"study_id": f"PS-{i:04d}", "drug": drug, "sex": str(rng.choice(["M", "F"])),
@@ -112,13 +114,13 @@ def _sample_times(rng, drug: str, doses: list[dict]) -> list[float]:
     return [trough, peak]
 
 
-def synthetic_cohort(n: int = 200, seed: int = 20261201) -> list[dict]:
+def synthetic_cohort(n: int = 200, seed: int = DEFAULT_SEED) -> list[dict]:
     """`n` valid, de-identified synthetic study records (same seed, same cohort)."""
     rng = np.random.default_rng(seed)
     cohort = []
     for i in range(1, n + 1):
         rec = _child(rng, i)
-        days = rec.get("postnatal_age_days", rec["age_years"] * 365.25)
+        days = rec.get("postnatal_age_days", rec["age_years"] * DAYS_PER_YEAR)
         rec["doses"] = _doses(rng, rec["drug"], rec["weight_kg"], days)
         prior = a_priori(dict(rec, levels=[]))
         if prior["status"] == "predicted":

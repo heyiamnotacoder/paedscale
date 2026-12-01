@@ -14,7 +14,7 @@ one child are never treated as independent. Seeded, so a rerun gives the same nu
 from __future__ import annotations
 
 import math
-from typing import Callable, Optional
+from typing import Callable
 
 import numpy as np
 
@@ -40,21 +40,26 @@ def fold_error_summary(fold_errors: list[float]) -> dict:
     }
 
 
-def cluster_bootstrap(rows: list[dict], statistic: Callable[[list[dict]], Optional[float]], *,
+def cluster_bootstrap(rows: list[dict], statistic: Callable[[list[dict]], dict], *,
                       n_boot: int, seed: int) -> dict:
-    """Percentile 95% CI of `statistic` over rows, resampling rows' `cluster` (the patient)."""
+    """Percentile 95% CIs of each value `statistic` returns, resampling rows' `cluster`.
+
+    `statistic` maps a list of rows to {name: number or None}; each name gets its own CI from
+    the same resamples (a None in a resample is skipped for that name).
+    """
     clusters: dict = {}
     for r in rows:
         clusters.setdefault(r["cluster"], []).append(r)
     keys = list(clusters)
-    if not keys:
-        return {"replicates": [], "ci95": (None, None)}
     rng = np.random.default_rng(seed)
-    reps = []
-    for _ in range(n_boot):
+    reps: list[dict] = []
+    for _ in range(n_boot if keys else 0):
         drawn = rng.integers(0, len(keys), size=len(keys))
-        value = statistic([row for i in drawn for row in clusters[keys[i]]])
-        if value is not None:
-            reps.append(float(value))
-    lo, hi = np.percentile(reps, [2.5, 97.5]) if reps else (None, None)
-    return {"replicates": reps, "ci95": (float(lo), float(hi)) if reps else (None, None)}
+        reps.append(statistic([row for i in drawn for row in clusters[keys[i]]]))
+    names = list(reps[0]) if reps else list(statistic([]))
+    ci95 = {}
+    for name in names:
+        values = [r[name] for r in reps if r[name] is not None]
+        ci95[name] = tuple(float(x) for x in np.percentile(values, [2.5, 97.5])) \
+            if values else (None, None)
+    return {"replicates": reps, "ci95": ci95}

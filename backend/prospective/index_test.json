@@ -6,40 +6,90 @@
       "drug": "vancomycin",
       "target_metric": "auc",
       "route": "iv",
-      "cl_adult_l_h": {"value": 4.06, "source": "setid 1bda7fa4-fdee-410a-a216-02cfbf91632f",
-                       "quote": "Mean plasma clearance is about 0.058 L/kg/h", "derivation": "0.058 L/kg/h × 70 kg"},
-      "vd_adult_l": {"value": 25.55, "source": "setid 1bda7fa4-fdee-410a-a216-02cfbf91632f",
-                     "quote": "The distribution coefficient is from 0.3 to 0.43 L/kg.", "derivation": "midpoint 0.365 L/kg × 70 kg (pre-specified choice)"},
-      "adult_dose_mg_per_day": {"value": 2000, "source": "setid 1bda7fa4-fdee-410a-a216-02cfbf91632f",
-                                "quote": "The usual daily intravenous dose is 2 g divided either as 500 mg every 6 hours or 1 g every 12 hours."},
-      "fm": {"renal_gfr": {"value": 0.75, "source": "setid 1bda7fa4-fdee-410a-a216-02cfbf91632f",
-                           "quote": "In the first 24 hours, about 75% of an administered dose of vancomycin is excreted in urine by glomerular filtration."}}
+      "cl_adult_l_h": {
+        "value": 4.06,
+        "source": "setid 1bda7fa4-fdee-410a-a216-02cfbf91632f",
+        "quote": "Mean plasma clearance is about 0.058 L/kg/h",
+        "derivation": "0.058 L/kg/h × 70 kg"
+      },
+      "vd_adult_l": {
+        "value": 25.55,
+        "source": "setid 1bda7fa4-fdee-410a-a216-02cfbf91632f",
+        "quote": "The distribution coefficient is from 0.3 to 0.43 L/kg.",
+        "derivation": "midpoint 0.365 L/kg × 70 kg (pre-specified choice)"
+      },
+      "adult_dose_mg_per_day": {
+        "value": 2000,
+        "source": "setid 1bda7fa4-fdee-410a-a216-02cfbf91632f",
+        "quote": "The usual daily intravenous dose is 2 g divided either as 500 mg every 6 hours or 1 g every 12 hours."
+      },
+      "fm": {
+        "renal_gfr": {
+          "value": 0.75,
+          "source": "setid 1bda7fa4-fdee-410a-a216-02cfbf91632f",
+          "quote": "In the first 24 hours, about 75% of an administered dose of vancomycin is excreted in urine by glomerular filtration."
+        }
+      }
     },
     "gentamicin": {
       "drug": "gentamicin",
       "target_metric": "cmax",
       "route": "iv",
-      "cl_adult_l_h": {"value": 4.732, "source": "PMID 8361865",
-                       "quote": "clearance (0.0754, 0.0676 L/kg/hr)", "derivation": "normobaric arm 0.0676 L/kg/h × 70 kg (the external validation's adult reference)"},
-      "vd_adult_l": {"value": 12.88, "source": "PMID 8361865",
-                     "quote": "volume of distribution (0.201, 0.184 L/kg)", "derivation": "normobaric arm 0.184 L/kg × 70 kg"},
-      "adult_dose_mg_per_day": {"value": 280, "source": "setid 84f6eb1c-a287-489a-8c3e-aa5954cf1992",
-                                "quote": "The recommended dosage of gentamicin injection for patients with serious infections and normal renal function is 3 mg/kg/day", "derivation": "benchmark reference: midpoint of 3–5 mg/kg/day × 70 kg"},
-      "fm": {"renal_gfr": {"value": 0.7, "source": "setid 84f6eb1c-a287-489a-8c3e-aa5954cf1992",
-                           "quote": "generally 70% or more of the gentamicin dose is recoverable in the urine in 24 hours"}}
+      "cl_adult_l_h": {
+        "value": 4.732,
+        "source": "PMID 8361865",
+        "quote": "clearance (0.0754, 0.0676 L/kg/hr)",
+        "derivation": "normobaric arm 0.0676 L/kg/h × 70 kg (the external validation's adult reference)"
+      },
+      "vd_adult_l": {
+        "value": 12.88,
+        "source": "PMID 8361865",
+        "quote": "volume of distribution (0.201, 0.184 L/kg)",
+        "derivation": "normobaric arm 0.184 L/kg × 70 kg"
+      },
+      "adult_dose_mg_per_day": {
+        "value": 280,
+        "source": "setid 84f6eb1c-a287-489a-8c3e-aa5954cf1992",
+        "quote": "The recommended dosage of gentamicin injection for patients with serious infections and normal renal function is 3 mg/kg/day, administered in three equal doses every eight hours ( Table 3 ). For patients with life-threatening infections, dosages up to 5 mg/kg/day may be administered",
+        "derivation": "label benchmark reference (backend/benchmark/reference_set.json): midpoint of 3–5 mg/kg/day × 70 kg"
+      },
+      "fm": {
+        "renal_gfr": {
+          "value": 0.7,
+          "source": "setid 84f6eb1c-a287-489a-8c3e-aa5954cf1992",
+          "quote": "generally 70% or more of the gentamicin dose is recoverable in the urine in 24 hours"
+        }
+      }
     },
     "amikacin": {
       "drug": "amikacin",
       "target_metric": "cmax",
       "route": "iv",
-      "cl_adult_l_h": {"value": 6.0, "source": "setid f260ff2a-76a0-4672-9516-91c344b67890",
-                       "quote": "The mean serum clearance rate is about 100 mL/min", "derivation": "100 mL/min × 60 / 1000"},
-      "vd_adult_l": {"value": 24.0, "source": "setid f260ff2a-76a0-4672-9516-91c344b67890",
-                     "quote": "a mean total apparent volume of distribution of 24 liters"},
-      "adult_dose_mg_per_day": {"value": 1050, "source": "setid f260ff2a-76a0-4672-9516-91c344b67890",
-                                "quote": "The recommended dosage for adults, children and older infants (see WARNINGS box) with normal renal function is 15 mg/kg/day", "derivation": "15 mg/kg/day × 70 kg"},
-      "fm": {"renal_gfr": {"value": 0.94, "source": "setid f260ff2a-76a0-4672-9516-91c344b67890",
-                           "quote": "about 94% within 24 hours"}}
+      "cl_adult_l_h": {
+        "value": 5.15,
+        "source": "setid f260ff2a-76a0-4672-9516-91c344b67890",
+        "quote": "The mean serum clearance rate is about 100 mL/min",
+        "derivation": "6.0 L/h in subjects of about 85.7 kg (24 L is 28% of body weight) × (70/85.7)^0.75, the external validation's rule for an absolute adult value"
+      },
+      "vd_adult_l": {
+        "value": 19.6,
+        "source": "setid f260ff2a-76a0-4672-9516-91c344b67890",
+        "quote": "a mean total apparent volume of distribution of 24 liters (28% of the body weight)",
+        "derivation": "0.28 L/kg × 70 kg"
+      },
+      "adult_dose_mg_per_day": {
+        "value": 1050,
+        "source": "setid f260ff2a-76a0-4672-9516-91c344b67890",
+        "quote": "The recommended dosage for adults, children and older infants (see WARNINGS box) with normal renal function is 15 mg/kg/day",
+        "derivation": "15 mg/kg/day × 70 kg"
+      },
+      "fm": {
+        "renal_gfr": {
+          "value": 0.94,
+          "source": "setid f260ff2a-76a0-4672-9516-91c344b67890",
+          "quote": "about 94% within 24 hours"
+        }
+      }
     }
   }
 }

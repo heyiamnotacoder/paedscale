@@ -30,6 +30,7 @@ COMEDICATIONS = tuple(sorted(set(PERPETRATORS) | {
 })) + ("other",)
 ASSAY_METHODS = ("CMIA", "PETINIA", "KIMS", "EMIT", "FPIA", "HPLC", "LC-MS/MS", "other")
 DAYS_PER_YEAR = 365.25
+ENGINE_SEX = {"M": "male", "F": "female"}     # the CRF's codes in the engine's words
 # age_years has two decimals (± 1.83 days) and postnatal_age_days counts completed days (up to
 # 1 day less), so the two may honestly differ by up to about 2.8 days.
 AGE_AGREEMENT_DAYS = 3.0

@@ -32,7 +32,9 @@ def test_the_same_seed_gives_the_same_cohort():
     assert synthetic_cohort(n=15, seed=4) != synthetic_cohort(n=15, seed=5)
 
 
-def test_the_pipeline_recovers_an_unbiased_prediction(cohort):
+def test_the_pipeline_plumbing_gives_back_the_unbiased_truth_it_was_built_from(cohort):
+    # A plumbing check, not evidence: the synthetic truth IS the prediction plus noise, so a
+    # wiring error (wrong level, wrong dose, swapped CL/V) is what would move AFE away from 1.
     pooled = analyse(cohort, n_boot=100)["primary"]["pooled"]
     assert pooled["n"] >= 150
     assert 0.85 <= pooled["afe"] <= 1.18

@@ -31,7 +31,7 @@ def test_an_empty_set_has_no_numbers():
 
 
 def share_within(rows):
-    return fold_error_summary([r["fold_error"] for r in rows])["within_0_67_1_5"]
+    return {"share": fold_error_summary([r["fold_error"] for r in rows])["within_0_67_1_5"]}
 
 
 def test_the_bootstrap_resamples_patients_not_levels():
@@ -40,8 +40,8 @@ def test_the_bootstrap_resamples_patients_not_levels():
     boot = cluster_bootstrap(rows, share_within, n_boot=300, seed=7)
     # Two patients drawn with replacement: AA -> 0, AB -> 1/4, BB -> 1. A level-wise
     # bootstrap would also give 1/2 or 3/4.
-    assert set(boot["replicates"]) <= {0.0, 0.25, 1.0}
-    assert boot["ci95"][0] == 0.0 and boot["ci95"][1] == 1.0
+    assert {r["share"] for r in boot["replicates"]} <= {0.0, 0.25, 1.0}
+    assert boot["ci95"]["share"] == (0.0, 1.0)
 
 
 def test_the_bootstrap_is_reproducible_with_its_seed():
@@ -49,4 +49,5 @@ def test_the_bootstrap_is_reproducible_with_its_seed():
     a = cluster_bootstrap(rows, share_within, n_boot=200, seed=1)
     b = cluster_bootstrap(rows, share_within, n_boot=200, seed=1)
     assert a == b
-    assert a["ci95"][0] <= share_within(rows) <= a["ci95"][1]
+    lo, hi = a["ci95"]["share"]
+    assert lo <= share_within(rows)["share"] <= hi
