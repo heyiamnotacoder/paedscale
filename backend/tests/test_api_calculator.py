@@ -140,14 +140,19 @@ def test_a_failed_uncertainty_band_is_flagged_not_silent(monkeypatch):
     def broken(**_):
         raise RuntimeError("internal-xyz-boom")
     monkeypatch.setattr(calc, "dose_uncertainty_interval", broken)
-    r = dose()
-    assert r.status_code == 200
-    body = r.json()
+    def flag_of(body):
+        return next(w for w in body["warnings"] if "no 90% band for the dose, clearance or half-life" in w)
+
+    body = dose().json()
     assert body["recommended_dose_mg_per_kg_per_day"] > 0
     assert body["parameter_uncertainty"] is None
-    flag = next(w for w in body["warnings"] if "no 90% band for the dose, clearance or half-life" in w)
-    assert "dominant parameter" in flag and "toxic or effective" in flag   # everything the band carried
+    assert "dominant parameter" in flag_of(body)
+    assert "bound" not in flag_of(body)          # no bound was given, so no share went missing
     assert not any("internal-xyz-boom" in w for w in body["warnings"])   # no internals in a clinical flag
+
+    bounded = copy.deepcopy(PK)
+    bounded["toxic_dose_mg_per_kg_per_day"] = {"value": 60.0, "source": "PMID 12345678"}   # above this dose
+    assert "past the toxic or effective bound" in flag_of(dose(pk=bounded).json())
 
 
 def test_the_single_dose_band_is_reproducible():

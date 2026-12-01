@@ -2556,7 +2556,9 @@ function qcPastBound(p, sw){
 function qcChildMark(sw, d){
   if(!d || d.blocked || d.recommended_dose_mg_per_kg_per_day==null || d.pma_weeks==null) return null;
   const last = sw.points[sw.points.length-1].pma_weeks;
-  return {x:Math.min(Math.max(d.pma_weeks,24),last), y:d.recommended_dose_mg_per_kg_per_day, clamped:d.pma_weeks>last};
+  const first = sw.points[0].pma_weeks;
+  return {x:Math.min(Math.max(d.pma_weeks,first),last), y:d.recommended_dose_mg_per_kg_per_day,
+          pma:d.pma_weeks, clamped:d.pma_weeks>last || d.pma_weeks<first};
 }
 function qcSweepSvg(sw, d){
   const runs = qcRuns(sw.points), pts = runs.flat();
@@ -2582,7 +2584,7 @@ function qcSweepSvg(sw, d){
   marks += bound(sw.toxic_dose_mg_per_kg_per_day,"toxic") + bound(sw.effective_dose_mg_per_kg_per_day,"effective");
   if(pts[0].weight_linear!=null) marks += `<path class="linear" d="M${X(24)},${Y(pts[0].weight_linear)}L${X(Math.exp(x1))},${Y(pts[0].weight_linear)}"/>`;
   marks += pts.filter(p=>qcPastBound(p, sw)).map(p=>`<circle class="past" cx="${X(p.pma_weeks)}" cy="${Y(p.p50)}" r="3.5"/>`).join("");
-  if(child) marks += `<circle class="child" cx="${X(child.x)}" cy="${Y(child.y)}" r="6"/><text class="child-lbl" x="${X(child.x)}" y="${(+Y(child.y)-12).toFixed(1)}" text-anchor="${child.clamped?"end":"middle"}">this child${child.clamped?" (older than 18 y)":""}</text>`;
+  if(child) marks += `<circle class="child" cx="${X(child.x)}" cy="${Y(child.y)}" r="6"/><text class="child-lbl" x="${X(child.x)}" y="${(+Y(child.y)-12).toFixed(1)}" text-anchor="${!child.clamped?"middle":child.pma>child.x?"end":"start"}">this child${!child.clamped?"":child.pma>child.x?" (older than 18 y)":" (younger than the chart)"}</text>`;
   const aria = `Dose per kg against age from a 24-week preterm newborn to 18 years. Median from ${fmtDose(pts[0].p50)} to a peak of ${fmtDose(Math.max(...pts.map(p=>p.p50)))} mg/kg/day, ending at ${fmtDose(pts[pts.length-1].p50)}`
     + (pts[0].weight_linear!=null ? `; weight-linear line ${fmtDose(pts[0].weight_linear)} mg/kg/day at every age` : "")
     + (child ? `; this child ${fmtDose(child.y)} mg/kg/day at ${fmtDose(d.pma_weeks)} weeks postmenstrual age` : "") + `. The data table below lists every point.`;
@@ -2682,27 +2684,29 @@ function csvCell(v){
 // become spaces, so the whole line stays one cell starting with "#" and user text never opens
 // a new cell a spreadsheet could read as a formula.
 function csvComment(l){ return l.replace(/[\r\n,;\t"]+\s*/g," "); }
-// User text inside a comment line (drug name, cited sources): separators, quotes and % are
+// Text inside a comment line (drug name, sources, alerts, references): separators, quotes, | and % are
 // percent-encoded, as in a DOI URL, so the text is exact and reversible (decodeURIComponent)
 // yet can never open a new cell.
-function csvText(t){ return String(t??"").replace(/[%,;\t"\r\n]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase().padStart(2,"0")); }
+function csvText(t){ return String(t??"").replace(/[%,;\t"\r\n|]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase().padStart(2,"0")); }
 let qcLast = null;
 function qcCsv(sw, pk, d){
-  const v = f => f ? `${f.value} (${csvText(f.source)})` : "none";
-  const mods = Object.entries((sw.interactions||{}).pathway_modifiers||{});
-  const notApplied = ((sw.interactions||{}).comedications||[]).filter(c=>c.status!=="applied").map(c=>csvText(c.name));
+  const t = csvText;
+  const v = f => f ? `${f.value} (${t(f.source)})` : "none";
+  const ix = sw.interactions || {};
+  const mods = Object.entries(ix.pathway_modifiers||{});
+  const notApplied = (ix.comedications||[]).filter(c=>c.status!=="applied").map(c=>`${t(c.name)} (${t(c.status)})`);
   const mark = qcChildMark(sw, d);
-  const head = [`# PaedScale quick calculator: ${sw.label}. Decision support, not a prescription.`,
-    `# drug: ${csvText(pk.drug)} | target metric: ${pk.target_metric} | route: ${pk.route} | units: ${sw.units}`,
-    `# ${sw.kind} | ${sw.n_draws} draws | seed ${sw.seed} | weight-linear: ${sw.weight_linear_basis}`,
-    `# PK sources (percent-encoded where needed): ` + Object.entries(sw.pk_sources||{}).map(([k,s])=>`${k} ${csvText(s)}`).join(" | "),
+  const head = [`# PaedScale quick calculator: ${t(sw.label)}. Text after each label is percent-encoded where it holds a separator / quote / | or % (decode with decodeURIComponent).`,
+    `# drug: ${t(pk.drug)} | target metric: ${pk.target_metric} | route: ${pk.route} | units: ${sw.units}`,
+    `# ${t(sw.kind)} | ${sw.n_draws} draws | seed ${sw.seed} | weight-linear: ${t(sw.weight_linear_basis)}`,
+    `# PK sources: ` + Object.entries(sw.pk_sources||{}).map(([k,s])=>`${k} ${t(s)}`).join(" | "),
     `# pathway fractions: ` + Object.entries(pk.fm||{}).map(([k,f])=>`${k} ${f.value}`).join(" | "),
     `# safety bounds (mg/kg/day): toxic ${v(pk.toxic_dose_mg_per_kg_per_day)} | effective ${v(pk.effective_dose_mg_per_kg_per_day)}`,
     `# co-medication clearance multipliers: ` + (mods.length ? mods.map(([k,m])=>`${k} x${+(+m).toPrecision(4)}`).join(" | ") : "none")
       + (notApplied.length ? ` | not applied: ${notApplied.join(" | ")}` : ""),
-    `# this child: ` + (mark ? `PMA ${+mark.x.toFixed(2)} wk${mark.clamped ? " (plotted at the last age)" : ""} | dose ${mark.y} mg/kg/day` : "not plotted"),
-    ...(sw.alerts||[]).map(a => `# alert: ${a}`),
-    `# growth reference: ` + sw.growth_reference.join(" | ")].map(csvComment);
+    `# this child: ` + (mark ? `PMA ${+mark.pma.toFixed(2)} wk${mark.clamped ? ` (outside the chart - plotted at the nearest edge ${+mark.x.toFixed(2)} wk)` : ""} | dose ${mark.y} mg/kg/day` : "not plotted"),
+    ...(sw.alerts||[]).map(a => `# alert: ${t(a)}`),
+    `# growth reference: ` + sw.growth_reference.map(t).join(" | ")].map(csvComment);
   const rows = qcRows(sw).map(r => QC_CSV_COLUMNS.map(([k]) => csvCell(r[k])).join(","));
   return head.join("\n") + "\n" + QC_CSV_COLUMNS.map(([,h]) => csvCell(h)).join(",") + "\n" + rows.join("\n") + "\n";
 }

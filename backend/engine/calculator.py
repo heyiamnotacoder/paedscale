@@ -151,10 +151,13 @@ def calculator_dose(pk: dict, child: dict, comedications=None) -> dict:
                 dose_uncertainty_interval(n_draws=INTERACTIVE_DRAWS, **kwargs), interactions)
         except Exception:
             log.exception("calculator uncertainty band failed")
+            bounded = any(pk.get(f) for f in ("toxic_dose_mg_per_kg_per_day",
+                                               "effective_dose_mg_per_kg_per_day"))
             out.setdefault("warnings", []).append(
                 "The parameter-uncertainty draws failed, so there is no 90% band for the dose, "
-                "clearance or half-life, no dominant parameter, and no share of plausible doses "
-                "past a toxic or effective bound. The point values above stand without them.")
+                "clearance or half-life and no dominant parameter"
+                + (", and no share of plausible doses past the toxic or effective bound" if bounded else "")
+                + ". The point values above stand without them.")
     if interactions is not None:
         out["interactions"] = interactions
     return _ungraded(out, pk)
