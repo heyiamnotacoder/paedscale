@@ -40,13 +40,17 @@ backend/                    (run all commands from here; backend/ is the package
                             regimen from engine CL/V (one-compartment infusion); decision support, TDM
     interactions.py         cited CYP inhibitor/inducer table (IR/IC) → per-pathway multipliers on the
                             child's matured clearance (Ohno model), AUC ratio, alerts; unknown = not assessed
+    calculator.py           web calculator (no key): clinician-typed adult PK, each value with a PMID/DOI/
+                            DailyMed source (format-checked) → engine dose + band, and an age sweep
+                            (24 wk preterm to 18 y, seeded draws) vs weight-linear; always UNGRADED
   retrieval/                retrieval subagent + tools (package; `import retrieval` → __init__.py)
     __init__.py             RETRIEVAL SUBAGENT → live | cache | abstain
     retrieval_tools.py      httpx: PubMed E-utilities + openFDA + web_fetch
   agents/
     agent.py                Opus ORCHESTRATOR: load_skill → retrieve → compute → edge_cases → grade
   api/
-    main.py                 FastAPI: /, /calculate, /calculate/stream, /chat, /pk, /health
+    main.py                 FastAPI: /, /calculate, /calculate/stream, /chat, /pk, /health,
+                            /calculator/dose, /calculator/sweep
     mcp_server.py           MCP server for the same retrieval tools (FastMCP, stdio)
   tests/                    pytest; test_agent.py needs key + network, the rest run in CI
   benchmark/                FDA-label benchmark (harness only; product code never imports it)

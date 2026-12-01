@@ -48,7 +48,7 @@ def test_dose_is_the_engine_dose_with_a_band_and_is_ungraded():
 
 def test_a_value_without_a_valid_looking_source_is_refused_naming_the_field():
     for field, bad in (("cl_adult_l_h", ""), ("vd_adult_l", "Goodman & Gilman"),
-                       ("adult_dose_mg_per_day", "PMID 123456789")):
+                       ("adult_dose_mg_per_day", "PMID 12")):
         pk = copy.deepcopy(PK)
         pk[field]["source"] = bad
         r = dose(pk)
@@ -90,7 +90,84 @@ def test_runs_without_an_api_key_and_never_opens_eval_data(monkeypatch):
     assert dose().status_code == 200
 
 
-def test_calculator_module_does_not_mention_eval_data():
+def test_calculator_code_never_imports_or_names_eval_data():
     import inspect
+    import pathlib
+    import re
+    import api.main
     import engine.calculator
-    assert "eval_data" not in inspect.getsource(engine.calculator)
+    import engine.growth
+    root = pathlib.Path(__file__).resolve().parents[1]
+    for pkg in ("engine", "api", "agents", "retrieval"):
+        for f in (root / pkg).rglob("*.py"):
+            assert not re.search(r"^\s*(from|import)\s+eval_data\b", f.read_text(), re.M), f
+    for code in (engine.calculator, engine.growth, api.main.calculator_dose_endpoint,
+                 api.main.calculator_sweep_endpoint, api.main._enforce_sources):
+        assert "eval_data" not in inspect.getsource(code), code
+
+
+# ---------------------------------------------------------------------------
+# Age sweep: dose per kg across age, 90% band, weight-linear line for contrast.
+# ---------------------------------------------------------------------------
+def sweep(pk=PK, **extra):
+    return client.post("/calculator/sweep", json={"pk": pk, **extra})
+
+
+def test_sweep_spans_preterm_to_18_years_with_ordered_bands():
+    r = sweep()
+    assert r.status_code == 200, r.text
+    body = r.json()
+    pts = body["points"]
+    assert 35 <= len(pts) <= 45
+    assert pts[0]["pma_weeks"] == 24 and abs(pts[-1]["age_years"] - 18) < 1e-6
+    assert all(b["pma_weeks"] > a["pma_weeks"] for a, b in zip(pts, pts[1:]))
+    for p in pts:
+        assert p["p05"] <= p["p50"] <= p["p95"], p
+    assert body["graded"] is False and body["pk_source"] == "user"
+    assert body["growth_reference"], "weights must cite their growth reference"
+
+
+def test_sweep_is_reproducible():
+    assert sweep().json() == sweep().json()
+
+
+def test_renal_drug_sweep_rises_toward_adult_allometry_under_the_linear_line_in_neonates():
+    pts = sweep().json()["points"]
+    linear = 2000.0 / 70.0
+    neonates = [p for p in pts if p["pma_weeks"] <= 44]
+    assert neonates and all(p["weight_linear"] == linear and p["p50"] < linear for p in neonates)
+    two_y = min(pts, key=lambda p: abs(p["age_years"] - 2))
+    assert two_y["p50"] > 2 * neonates[0]["p50"]
+    adult_allometric = linear * (pts[-1]["weight_kg"] / 70.0) ** -0.25
+    assert abs(pts[-1]["p50"] / adult_allometric - 1) < 0.02, (pts[-1], adult_allometric)
+
+
+def test_sweep_band_at_a_grid_age_is_the_single_dose_band_with_the_same_draws():
+    from engine.calculator import SWEEP_DRAWS
+    from engine.uncertainty import dose_uncertainty_interval
+    p = sweep().json()["points"][10]
+    band = dose_uncertainty_interval(
+        n_draws=SWEEP_DRAWS, drug="vancomycin", weight_kg=p["weight_kg"], cl_adult_l_h=4.6,
+        vd_adult_l=49.0, fm={"renal_gfr": 0.9}, target_metric="auc",
+        adult_dose_mg_per_day=2000.0, age_years=p["age_years"],
+        gestational_age_weeks=p["gestational_age_weeks"],
+        postnatal_age_weeks=p["postnatal_age_weeks"])["dose_mg_per_kg_per_day"]
+    for k in ("p05", "p50", "p95"):
+        assert abs(p[k] - band[k]) < 1e-9, (k, p[k], band[k])
+
+
+def test_sweep_refuses_unsourced_pk_like_the_dose():
+    pk = copy.deepcopy(PK)
+    pk["vd_adult_l"]["source"] = "textbook"
+    r = sweep(pk)
+    assert r.status_code == 400 and "vd_adult_l" in r.json()["detail"]
+
+
+def test_an_engine_safety_stop_comes_back_as_a_stop_not_a_server_error():
+    pk = copy.deepcopy(PK)
+    pk["fm"]["cyp3a4"] = {"value": 0.5, "source": "PMID 12345678"}   # fm sums to 1.4
+    r = dose(pk, child={"age_years": 6, "weight_kg": 20})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["blocked"] and "SAFETY STOP" in body["block_reason"]
+    assert body["recommended_dose_mg_per_kg_per_day"] is None and body["half_life_h"] is None
