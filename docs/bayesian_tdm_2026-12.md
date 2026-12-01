@@ -27,10 +27,13 @@ and is never applied automatically.
    comes from the existing target-concentration solver (`solve_regimen`, PR #11) on the
    individual CL and V, with the same cited target windows. The probability of target
    attainment (PTA) for each regimen is the posterior mass of the grid where the regimen meets
-   the window (and the trough limit for gentamicin).
+   the window (and the trough limit for gentamicin). The issue asked for posterior draws; the
+   grid is the same posterior integrated deterministically, to about 1 percentage point.
 6. **Cross-check.** With two post-infusion levels in one interval, a Sawchuk–Zaske result
-   (k from the two levels, V from the back-extrapolated peak, steady state assumed) is shown
-   alongside. It does not use the prior.
+   (k from the two levels, V from the back-extrapolated peak) is shown alongside. It does not use
+   the prior. In the first interval it assumes no drug before the dose; in a later interval it
+   assumes steady state, so early in a course (before about 4 half-lives) it is approximate. The
+   levels must be after the infusion; the user is responsible for them being after distribution.
 7. **Sensitivity.** The fit is repeated with every omega halved and doubled; if the refined daily
    dose moves more than 20%, the result is called prior-sensitive.
 
@@ -65,6 +68,12 @@ How the numbers were read:
 - **Llanos-Paez 2020** also reports 20.7% between-occasion variability in CL. It is not modelled:
   levels from different courses count as one occasion (listed on the result).
 
+**Studied ranges are enforced.** A child outside the source population is refused with the
+reason: Le 2013 up to 21 years; Frymoyer 2014 PMA 24–53 weeks and 0.5–6.3 kg; Fuchs 2014 GA 24–42
+weeks and postnatal age 0–94 days (a range the case does not give, such as an unknown gestation,
+is not checked). Llanos-Paez 2020 states no upper age; PaedScale stops at 18 years and says so
+in the refusal.
+
 Not covered yet (refused with the reason): amikacin and tobramycin, and vancomycin or gentamicin
 outside the bands above. Candidates for a follow-up: De Cock et al. 2012 (amikacin, neonates,
 PMID 22229883; full text not open) and De Cock et al. 2014 (gentamicin, tobramycin, vancomycin,
@@ -77,7 +86,13 @@ PMID 22229883; full text not open) and De Cock et al. 2014 (gentamicin, tobramyc
   skewed); the grid agrees within 3% (`tests/test_tdm.py`).
 - Flags: fitted CL or V more than 2-fold from the prediction; a level drawn during an infusion
   (fitted as entered, flagged); the search limit reached; shrinkage above 1 or a curvature that
-  is not positive definite.
+  is not positive definite; the Sawchuk–Zaske CL more than 1.5-fold from the Bayesian CL (the
+  width PaedScale uses for guideline concordance).
+- The 18-year upper age for Llanos-Paez 2020 (above).
+- Safety bounds: the refined regimen is checked against the toxic and effective mg/kg/day bounds
+  and the adult daily dose when the caller passes them. Above the toxic bound the regimen,
+  exposure, PTA and the solver's notes are withheld (`refined.blocked`, `refined.block_reason`)
+  and the reason is the first alert.
 - The single-trough acceptance test is stated for the children TDM is for: among simulated
   children whose true CL is more than one omega from the prediction, more than 90% move closer
   with one trough, and the median CL error falls by at least a quarter. Over all children only
@@ -101,11 +116,12 @@ PMID 22229883; full text not open) and De Cock et al. 2014 (gentamicin, tobramyc
 
 Optional: `pma_weeks`, `gestational_age_weeks`, `postnatal_age_weeks`, `target_id`,
 `interval_h`, `aim`, and the safety bounds `toxic_dose_mg_per_kg_per_day`,
-`effective_dose_mg_per_kg_per_day`, `adult_dose_mg_per_day`. Impossible entries return 400 with
-every reason. The response keys are stable for the prospective validation (#19):
+`effective_dose_mg_per_kg_per_day`, `adult_dose_mg_per_day`. Impossible entries (non-positive amounts, times out of order, a
+level before the first dose, unusable ages) return 400 with every reason; a malformed body (a
+missing or non-numeric field) gets FastAPI's standard 422. The response keys are stable for the prospective validation (#19):
 `available`, `reason`, `prior`, `variability`, `individual` (CL, V, t½ with 90% intervals,
 shrinkage), `levels` (observed vs individual and prior predictions), `curve`, `current`,
-`refined` (regimen, exposure, PTA), `sawchuk_zaske`, `sensitivity`, `warnings`, `alerts`,
+`refined` (regimen, exposure, PTA, `blocked`, `block_reason`), `sawchuk_zaske`, `sensitivity`, `warnings`, `alerts`,
 `assumptions`.
 
 Engine functions for other code: `predict_concentrations`, `prior_variability`, `map_fit`,

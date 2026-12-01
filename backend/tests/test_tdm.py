@@ -299,3 +299,92 @@ def test_every_result_carries_the_source_and_its_caveats():
     assert "23340565" in r["variability"]["source"]
     assert r["variability"]["caveats"]
     assert any(w.startswith("Assumption:") and "covariates" in w for w in r["warnings"])
+
+
+def test_sawchuk_zaske_in_the_first_interval_has_no_drug_before_the_dose():
+    # First dose of a q12h course: 100 mg over 0.5 h, true k 0.2/h, V 10 L.
+    # Cmax = 100 × (1 − e^−0.1) = 9.5163 mg/L; levels 1.5 h and 7.5 h: 7.7913 and 2.3467.
+    doses = [{"time_h": 0.0, "dose_mg": 100.0, "infusion_h": 0.5},
+             {"time_h": 12.0, "dose_mg": 100.0, "infusion_h": 0.5}]
+    sz = sawchuk_zaske(doses, [{"time_h": 1.5, "conc_mg_l": 7.7913},
+                               {"time_h": 7.5, "conc_mg_l": 2.3467}])
+    assert sz["vd_l"] == pytest.approx(10.0, rel=1e-3)
+    assert sz["cl_l_h"] == pytest.approx(2.0, rel=1e-3)
+
+
+@pytest.mark.parametrize("case", [
+    {"drug": "vancomycin", "weight_kg": 70.0, "age_years": 40.0},   # Le 2013 studied to 21 y
+    {"drug": "gentamicin", "weight_kg": 70.0, "age_years": 30.0},
+])
+def test_an_adult_outside_the_studied_population_is_refused(case):
+    r = _refine([{"time_h": 71.9, "conc_mg_l": 9.0}], case=case)
+    assert r["available"] is False and "studied" in r["reason"]
+
+
+def test_an_age_limit_the_source_does_not_state_is_called_paedscales_choice():
+    # Llanos-Paez 2020 reports no upper age; the 18-year limit is PaedScale's, and says so.
+    r = _refine([{"time_h": 71.9, "conc_mg_l": 9.0}],
+                case={"drug": "gentamicin", "weight_kg": 70.0, "age_years": 30.0})
+    assert "PaedScale" in r["reason"] and "no upper age" in r["reason"]
+
+
+@pytest.mark.parametrize("extra, phrase", [
+    ({"interval_h": -6.0}, "Interval"),
+    ({"aim": 900.0}, "window"),
+])
+def test_a_bad_interval_or_aim_is_an_input_error(extra, phrase):
+    with pytest.raises(TDMInputError) as e:
+        _refine([{"time_h": 71.9, "conc_mg_l": 9.0}], **extra)
+    assert any(phrase in r for r in e.value.reasons), e.value.reasons
+
+
+def test_entries_that_are_not_records_are_input_errors():
+    with pytest.raises(TDMInputError):
+        _refine([5.0])
+
+
+def test_a_refined_regimen_above_the_toxic_bound_is_withheld():
+    # Low clearance → the refined daily dose stays far above 1 mg/kg/day.
+    r = _refine([{"time_h": 71.9, "conc_mg_l": 12.0}],
+                case={**CHILD, "toxic_dose_mg_per_kg_per_day": 1.0})
+    assert r["refined"]["blocked"] is True
+    assert r["refined"]["regimen"] is None and r["refined"]["pta"] is None
+    assert r["alerts"][0].startswith("SAFETY STOP")
+    # The solver's notes describe the withheld dose, so they are dropped with it.
+    assert r["refined"]["warnings"] == []
+    assert not any("swing" in w for w in r["warnings"])
+
+
+@pytest.mark.parametrize("drug, case, phrase", [
+    # Frymoyer 2014: 0.5-6.3 kg; a 9 kg infant under 3 months is outside it.
+    ("vancomycin", {"age_years": 0.2, "weight_kg": 9.0}, "weight"),
+    # Fuchs 2014: GA 24-42 weeks.
+    ("gentamicin", {"age_years": 0.0, "weight_kg": 0.6, "gestational_age_weeks": 23.0,
+                    "postnatal_age_weeks": 1.0}, "gestational age"),
+    # Fuchs 2014: postnatal age 0-94 days.
+    ("gentamicin", {"age_years": 0.0, "weight_kg": 1.5, "gestational_age_weeks": 25.0,
+                    "postnatal_age_weeks": 15.0}, "postnatal age"),
+])
+def test_a_neonate_outside_the_studied_range_is_refused(drug, case, phrase):
+    assert prior_variability(drug, case) is not None   # the band exists; the range does not fit
+    r = _refine([{"time_h": 71.9, "conc_mg_l": 9.0}], case={**case, "drug": drug})
+    assert r["available"] is False and phrase in r["reason"] and "studied" in r["reason"]
+
+
+def test_refined_regimen_below_effective_or_above_adult_dose_is_flagged():
+    r = _refine([{"time_h": 71.9, "conc_mg_l": 12.0}],
+                case={**CHILD, "effective_dose_mg_per_kg_per_day": 500.0,
+                      "adult_dose_mg_per_day": 10.0})
+    assert any("BELOW the minimum effective" in a for a in r["alerts"])
+    assert any("adult reference daily dose" in a for a in r["alerts"])
+
+
+def test_pta_matches_the_share_of_posterior_children_on_target():
+    # With no levels the posterior is the prior: the AUC24 of a regimen with daily dose D is
+    # D / CL, log-normal around D / 2.0 with SD 0.3536. For 1000 mg/day (AUC median 500), the
+    # window 400-600 holds P(ln(400/500)/0.3536 < Z < ln(600/500)/0.3536)
+    # = Φ(0.5156) − Φ(−0.6311) = 0.6969 − 0.2640 = 0.4329. Tolerance: one percentage point
+    # (the grid's resolution; the page shows whole percent).
+    r = _refine([], doses=[{"time_h": 0.0, "dose_mg": 250.0, "infusion_h": 1.0},
+                           {"time_h": 6.0, "dose_mg": 250.0, "infusion_h": 1.0}])
+    assert r["current"]["pta"] == pytest.approx(0.4329, abs=0.01)

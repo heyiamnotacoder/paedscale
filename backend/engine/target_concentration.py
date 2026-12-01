@@ -270,7 +270,7 @@ def _interval_for_trough(target: dict, k: float, t_inf: float, aim: float) -> fl
     return t_inf + math.log(aim / target["trough_max"]) / k
 
 
-def _check_inputs(target: dict, *, interval_h: Optional[float], aim: Optional[float]) -> float:
+def check_regimen_inputs(target: dict, *, interval_h: Optional[float], aim: Optional[float]) -> float:
     """Validate a caller's interval and aim against the target; return the aim to use."""
     aim = target["aim"] if aim is None else float(aim)
     if not (target["low"] <= aim <= target["high"]):
@@ -293,7 +293,7 @@ def solve_regimen(*, cl_l_h: float, vd_l: float, weight_kg: float, target: dict,
     if not all(math.isfinite(x) and x > 0 for x in (cl_l_h, vd_l, weight_kg)):
         raise ValueError(f"Clearance, volume and weight must be positive "
                          f"(CL={cl_l_h}, V={vd_l}, WT={weight_kg}).")
-    aim = _check_inputs(target, interval_h=interval_h, aim=aim)
+    aim = check_regimen_inputs(target, interval_h=interval_h, aim=aim)
     k = cl_l_h / vd_l
     t_inf = target["infusion_h"]
     warnings: list[str] = []
@@ -521,7 +521,7 @@ def target_concentration_regimen(case: dict, target_id: Optional[str] = None, *,
                 f"No cited target-concentration window for {drug or 'this drug'}; "
                 "use the label-matched engine dose."))
         target = TARGETS[target_id]
-    _check_inputs(target, interval_h=interval_h, aim=aim)
+    check_regimen_inputs(target, interval_h=interval_h, aim=aim)
     interval_note = (f"Interval q{interval_h:g}h set by the caller." if interval_h is not None
                      else target["interval_assumption"])
     assumptions = [_aim_assumption(target, aim), *target["assumptions"], interval_note]

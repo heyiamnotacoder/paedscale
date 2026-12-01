@@ -20,14 +20,15 @@ from __future__ import annotations
 
 import copy
 import math
-from typing import Iterable, Optional, Sequence
+from typing import Iterable, NamedTuple, Optional, Sequence
 
 import numpy as np
 from scipy.optimize import minimize
 
-from engine.ages import resolve_case_ages
-from engine.target_concentration import (TARGETS, failed_levels, patient_bands, solve_regimen,
-                                         target_applies, target_attained)
+from engine.ages import age_refusal, resolve_case_ages
+from engine.target_concentration import (TARGETS, add_alert, check_regimen_inputs, failed_levels,
+                                         patient_bands, solve_regimen, target_applies,
+                                         target_attained)
 
 LABEL = (
     "DECISION SUPPORT ONLY — PHARMACIST REVIEW REQUIRED. Individual estimates from measured "
@@ -127,11 +128,22 @@ _PROPORTIONAL_CAVEAT = ("Proportional-only residual error is fitted on the log s
                         "(log-transform both sides), so a level far below the prediction "
                         "still counts.")
 
+class _Range(NamedTuple):
+    """One edge of the source population the cited variability was estimated in."""
+    field: str                      # key of _studied_values()
+    name: str
+    unit: str
+    low: Optional[float]
+    high: Optional[float]
+    basis: str = "the source's studied range"
+
+
 VARIABILITY = {
     ("vancomycin", "over_3mo"): {
         "omega_cl": math.sqrt(0.125), "omega_v": math.sqrt(0.031),
         "prop_cv": math.sqrt(0.0857), "add_sd_mg_l": 0.0,
         "population": "children 3 months to 21 years (702 patients, two US children's hospitals)",
+        "studied": (_Range("age_years", "age", "years", None, 21.0),),
         "source": _LE_2013,
         "caveats": (_COVARIATE_CAVEAT.format("serum creatinine"), _PROPORTIONAL_CAVEAT,
                     "The source reports a 13% CL-V covariance, not used here."),
@@ -139,6 +151,8 @@ VARIABILITY = {
     ("vancomycin", "infant_le_3mo"): {
         "omega_cl": 0.216, "omega_v": 0.109, "prop_cv": 0.205, "add_sd_mg_l": 1.3,
         "population": "neonates in a level III NICU, PMA 24-53 weeks, weight 0.5-6.3 kg",
+        "studied": (_Range("pma_weeks", "PMA", "weeks", 24.0, 53.0),
+                    _Range("weight_kg", "weight", "kg", 0.5, 6.3)),
         "source": _FRYMOYER_2014,
         "caveats": (_COVARIATE_CAVEAT.format("serum creatinine"),),
     },
@@ -146,6 +160,8 @@ VARIABILITY = {
         "omega_cl": 0.28, "omega_v": 0.18, "prop_cv": 0.18, "add_sd_mg_l": 0.10,
         "population": "preterm and term neonates, GA 24-42 weeks, postnatal age 0-94 days, "
                       "birth weight 0.44-5.51 kg",
+        "studied": (_Range("gestational_age_weeks", "gestational age", "weeks", 24.0, 42.0),
+                    _Range("postnatal_age_days", "postnatal age", "days", 0.0, 94.0)),
         "source": _FUCHS_2014,
         "caveats": (_TWO_CMT_CAVEAT, _COVARIATE_CAVEAT.format("gestational age, dopamine")),
     },
@@ -153,6 +169,9 @@ VARIABILITY = {
         "omega_cl": 0.165, "omega_v": 0.26, "prop_cv": 0.293, "add_sd_mg_l": 0.05,
         "population": "children beyond the neonatal period (538 patients, mean age about 6 "
                       "years; oncology and non-oncology), Brisbane",
+        "studied": (_Range("age_years", "age", "years", None, 18.0,
+                           basis="PaedScale's limit: a children's-hospital cohort, and the paper "
+                                 "states no upper age"),),
         "source": _LLANOS_PAEZ_2020,
         "caveats": (_TWO_CMT_CAVEAT,
                     _COVARIATE_CAVEAT.format("normal fat mass, serum creatinine"),
@@ -179,6 +198,33 @@ def prior_variability(drug: str, case: dict) -> Optional[dict]:
             entry = copy.deepcopy(VARIABILITY[(drug, band)])
             entry["caveats"] = [*entry["caveats"], _INDEPENDENCE_CAVEAT]
             return {"drug": drug, "age_band": band, **entry}
+    return None
+
+
+def _studied_values(case: dict) -> dict:
+    ages = resolve_case_ages(case)
+    pna = ages.postnatal_age_weeks
+    return {"age_years": _num(case.get("age_years")), "weight_kg": _num(case.get("weight_kg")),
+            "pma_weeks": ages.pma_weeks, "gestational_age_weeks": ages.gestational_age_weeks,
+            "postnatal_age_days": None if pna is None else 7.0 * pna}
+
+
+def outside_studied_ages(variability: dict, case: dict) -> Optional[str]:
+    """Why this child lies outside the source population (age, weight), or None.
+
+    A value the case does not give (an unknown gestation) is not checked.
+    """
+    values = _studied_values(case)
+    for r in variability.get("studied", ()):
+        v = values[r.field]
+        if v is None or ((r.low is None or v >= r.low) and (r.high is None or v <= r.high)):
+            continue
+        span = (f"up to {r.high:g}" if r.low is None else
+                f"from {r.low:g}" if r.high is None else f"{r.low:g}-{r.high:g}")
+        return (f"{r.name[0].upper() + r.name[1:]} {v:.3g} {r.unit} is outside the studied "
+                f"population of the cited variability model ({variability['population']}; "
+                f"{r.name} {span} {r.unit}, {r.basis}), so PaedScale does not fit levels "
+                "(cite-or-abstain).")
     return None
 
 
@@ -366,8 +412,8 @@ def sawchuk_zaske(doses: Sequence[dict], levels: Sequence[dict]) -> Optional[dic
     interval (Sawchuk & Zaske 1976). None when no interval holds two such levels.
 
     k = ln(C1/C2)/(t2 − t1); back-extrapolation gives the end-of-infusion peak. The pre-dose
-    level is the steady-state trough the same k gives over the interval (the next dose's start,
-    or for the last dose the gap since the dose before it); zero for a lone first dose. Then
+    level is zero for the first dose and otherwise the steady-state trough the same k gives over
+    the interval (to the next dose, or for the last dose the gap since the dose before it). Then
     V = (dose/T)(1 − e^(−kT)) / (k (Cmax − C0 e^(−kT))) and CL = k V.
     """
     for j in range(len(levels) - 1, 0, -1):
@@ -388,7 +434,9 @@ def sawchuk_zaske(doses: Sequence[dict], levels: Sequence[dict]) -> Optional[dic
             tau = dose["time_h"] - doses[i - 1]["time_h"]
         else:
             tau = None
-        pre = peak * math.exp(-k * (tau - t_inf)) if tau else 0.0
+        # Before the first dose there is no drug; before a later one, the steady-state trough.
+        trough = peak * math.exp(-k * (tau - t_inf)) if tau else None
+        pre = trough if i > 0 and trough is not None else 0.0
         vd = (dose["dose_mg"] / t_inf) * (1 - math.exp(-k * t_inf)) / (
             k * (peak - pre * math.exp(-k * t_inf)))
         if not (math.isfinite(vd) and vd > 0):
@@ -397,14 +445,14 @@ def sawchuk_zaske(doses: Sequence[dict], levels: Sequence[dict]) -> Optional[dic
             "k_per_h": k,
             "half_life_h": math.log(2) / k,
             "peak_mg_l": peak,
-            "trough_mg_l": pre if tau else None,
+            "trough_mg_l": trough,
             "interval_h": tau,
             "vd_l": vd,
             "cl_l_h": k * vd,
             "levels_used_h": [a["time_h"], b["time_h"]],
             "method": ("Sawchuk & Zaske 1976 (PMID 950590): two post-infusion levels in one "
-                       "interval, assumed post-distribution and at steady state (a lone first "
-                       "dose: no drug before it)."),
+                       "interval, assumed post-distribution; no drug before the first dose, "
+                       "steady state before a later one."),
         }
     return None
 
@@ -431,6 +479,8 @@ def check_inputs(doses: Sequence[dict], levels: Sequence[dict]) -> list[str]:
         return ["Enter at least one dose (time, amount, infusion length)."]
     if len(doses) > MAX_DOSES or len(levels) > MAX_LEVELS:
         reasons.append(f"At most {MAX_DOSES} doses and {MAX_LEVELS} levels.")
+    if not all(isinstance(d, dict) for d in doses) or not all(isinstance(lv, dict) for lv in levels):
+        return reasons + ["Each dose and level must be a record with its time and amount."]
     for n, d in enumerate(doses, 1):
         t, mg, inf = (_num(d.get(k)) for k in ("time_h", "dose_mg", "infusion_h"))
         if t is None or t < 0:
@@ -447,16 +497,16 @@ def check_inputs(doses: Sequence[dict], levels: Sequence[dict]) -> list[str]:
         if c is None or c <= 0:
             reasons.append(f"Level {n}: concentration must be above zero mg/L (below-limit "
                            "results cannot be fitted yet).")
-    if reasons:
-        return reasons
-    dose_t = [float(d["time_h"]) for d in doses]
+    # Order checks use every time that is a number, so one bad entry hides no other problem.
+    dose_t = [t for t in (_num(d.get("time_h")) for d in doses) if t is not None]
     if any(b <= a for a, b in zip(dose_t, dose_t[1:])):
         reasons.append("Doses must be listed in time order, each after the one before.")
-    level_t = [float(lv["time_h"]) for lv in levels]
-    if any(b < a for a, b in zip(level_t, level_t[1:])):
+    level_t = [_num(lv.get("time_h")) for lv in levels]
+    known = [t for t in level_t if t is not None]
+    if any(b < a for a, b in zip(known, known[1:])):
         reasons.append("Levels must be listed in time order.")
     for n, t in enumerate(level_t, 1):
-        if t <= min(dose_t):
+        if t is not None and dose_t and t <= min(dose_t):
             reasons.append(f"Level {n} at {t:g} h is at or before the first dose: a level "
                            "before the first dose cannot be fitted.")
     return reasons
@@ -472,6 +522,9 @@ def _during_infusion(doses: Sequence[dict], t: float) -> bool:
 SENSITIVITY_FACTORS = (0.5, 2.0)
 PRIOR_SENSITIVE_CHANGE = 0.20     # refined daily dose moves > 20% when omega is halved/doubled
 SHIFT_FLAG_FOLD = 2.0             # fitted CL or V more than 2-fold from the prediction
+# PaedScale's choice, not a source's: flag when the two-level CL and the Bayesian CL differ by
+# more than 1.5-fold (the same width PaedScale uses for guideline concordance).
+SZ_DISAGREEMENT_FOLD = 1.5
 _CURVE_POINTS = 241
 
 
@@ -505,9 +558,10 @@ def _pta(post: dict, target: dict, regimen: dict) -> float:
     ex = _exposure_grid(regimen["dose_mg"], regimen["interval_h"], regimen["infusion_h"],
                         post["cl"], post["vd"])
     metric = {"auc24": "auc24_mg_h_l", "peak": "peak_mg_l"}[target["metric"]]
-    ok = (ex[metric] >= target["low"]) & (ex[metric] <= target["high"])
+    edge = 1e-9   # the same floating-point slack target_attained allows at a window edge
+    ok = (ex[metric] >= target["low"] * (1 - edge)) & (ex[metric] <= target["high"] * (1 + edge))
     if target.get("trough_max") is not None:
-        ok &= ex["trough_mg_l"] <= target["trough_max"]
+        ok &= ex["trough_mg_l"] <= target["trough_max"] * (1 + edge)
     return float(np.sum(post["w"] * ok))
 
 
@@ -535,12 +589,6 @@ def _empty(reason: str, **fields) -> dict:
     return out
 
 
-def _alert(flags: dict, text: str) -> None:
-    for key in ("warnings", "alerts"):
-        if text not in flags[key]:
-            flags[key].append(text)
-
-
 def refine_dose(*, case: dict, prior_cl_l_h: float, prior_vd_l: float, prior_basis: str,
                 doses: Sequence[dict], levels: Sequence[dict], target_id: Optional[str] = None,
                 interval_h: Optional[float] = None, aim: Optional[float] = None) -> dict:
@@ -560,18 +608,30 @@ def refine_dose(*, case: dict, prior_cl_l_h: float, prior_vd_l: float, prior_bas
         reasons.insert(0, "weight_kg must be a positive number.")
     if not ((_num(prior_cl_l_h) or 0) > 0 and (_num(prior_vd_l) or 0) > 0):
         reasons.insert(0, "The prior CL and V (PaedScale's prediction) must be positive numbers.")
+    ages_problem = age_refusal(resolve_case_ages(case))
+    if ages_problem:
+        reasons.insert(0, ages_problem)
     if reasons:
         raise TDMInputError(reasons)
+    prior_basis = str(prior_basis or "").strip()
     doses = [{k: float(d[k]) for k in ("time_h", "dose_mg", "infusion_h")} for d in doses]
     levels = [{k: float(lv[k]) for k in ("time_h", "conc_mg_l")} for lv in levels]
 
     variability = prior_variability(drug, case)
     if variability is None:
         return _empty(refusal_reason(drug), drug=drug)
+    outside = outside_studied_ages(variability, case)
+    if outside:
+        return _empty(outside, drug=drug)
     target_id, target = _target_for(drug, case, target_id)
+    if target is not None:
+        try:
+            check_regimen_inputs(target, interval_h=interval_h, aim=aim)
+        except ValueError as e:
+            raise TDMInputError([str(e)]) from None
 
     flags = {"warnings": [], "alerts": []}
-    assumptions = [f"Prior: {prior_basis.strip() or 'PaedScale prediction'} "
+    assumptions = [f"Prior: {prior_basis or 'PaedScale prediction'} "
                    f"(CL {prior_cl_l_h:.3g} L/h, V {prior_vd_l:.3g} L).",
                    f"Variability: {variability['source']}",
                    *variability["caveats"],
@@ -586,14 +646,14 @@ def refine_dose(*, case: dict, prior_cl_l_h: float, prior_vd_l: float, prior_bas
                                 ("volume", ind["vd_l"], prior_vd_l)):
         fold = max(fitted / prior, prior / fitted)
         if fold > SHIFT_FLAG_FOLD:
-            _alert(flags, f"Fitted {name} {fitted:.3g} is {fold:.1f}-fold from PaedScale's "
+            add_alert(flags, f"Fitted {name} {fitted:.3g} is {fold:.1f}-fold from PaedScale's "
                           f"prediction {prior:.3g} (more than 2-fold): check sample times, dose "
                           "times, units and data entry before acting.")
     if ind["at_search_bound"]:
-        _alert(flags, "The fit reached the search limit (5 between-child SDs from the "
+        add_alert(flags, "The fit reached the search limit (5 between-child SDs from the "
                       "prediction): the levels are implausible for this prior; check the entries.")
     if not ind["curvature_ok"] or max(ind["shrinkage_cl"], ind["shrinkage_v"]) > 1.0:
-        _alert(flags, "The levels conflict with the prior (the posterior is wider than the prior "
+        add_alert(flags, "The levels conflict with the prior (the posterior is wider than the prior "
                       "or not single-peaked): the credible interval is unreliable; check entries "
                       "and consider another level.")
 
@@ -604,7 +664,7 @@ def refine_dose(*, case: dict, prior_cl_l_h: float, prior_vd_l: float, prior_bas
                            "individual_predicted_mg_l": ip, "prior_predicted_mg_l": pp,
                            "during_infusion": during})
         if during:
-            _alert(flags, f"Level at {lv['time_h']:g} h was drawn DURING an infusion: it is "
+            add_alert(flags, f"Level at {lv['time_h']:g} h was drawn DURING an infusion: it is "
                           "fitted as entered, but timing errors here move the estimate a lot; "
                           "confirm the sample and infusion times.")
 
@@ -627,8 +687,13 @@ def refine_dose(*, case: dict, prior_cl_l_h: float, prior_vd_l: float, prior_bas
         refined = {"regimen": solved["regimen"], "exposure": solved["predicted_exposure"],
                    "target_attained": solved["target_attained"], "aim": solved["aim"],
                    "pta": _pta(post, target, solved["regimen"]), "warnings": solved["warnings"]}
-        flags["warnings"] += solved["warnings"]
         _safety(flags, refined, case, target)
+        if not refined["blocked"]:   # the solver's notes describe a withheld dose otherwise
+            flags["warnings"] += solved["warnings"]
+    if refined and refined["blocked"]:
+        # A withheld regimen shows no dose, exposure or probability: only the reason.
+        refined.update(regimen=None, exposure=None, target_attained=None, pta=None, warnings=[])
+    elif refined:
         sensitivity = _sensitivity(prior_cl_l_h, prior_vd_l, variability, doses, levels, weight,
                                    target, solved, aim)
         if sensitivity["prior_sensitive"]:
@@ -641,6 +706,12 @@ def refine_dose(*, case: dict, prior_cl_l_h: float, prior_vd_l: float, prior_bas
     sz = sawchuk_zaske(doses, levels)
     if sz:
         assumptions.append(sz["method"])
+        fold = max(sz["cl_l_h"] / ind["cl_l_h"], ind["cl_l_h"] / sz["cl_l_h"])
+        if fold > SZ_DISAGREEMENT_FOLD:
+            flags["warnings"].append(
+                f"The two-level Sawchuk–Zaske clearance ({sz['cl_l_h']:.3g} L/h) differs from the "
+                f"Bayesian estimate ({ind['cl_l_h']:.3g} L/h) by {fold:.1f}-fold: check whether "
+                "the levels were post-distribution and at steady state.")
     if target and target["metric"] == "peak" and len(levels) == 1 \
             and not _during_infusion(doses, levels[0]["time_h"]):
         flags["warnings"].append("A single level informs mainly clearance; a peak target also "
@@ -678,22 +749,25 @@ def _safety(flags: dict, refined: dict, case: dict, target: dict) -> None:
     toxic = _num(case.get("toxic_dose_mg_per_kg_per_day"))
     effective = _num(case.get("effective_dose_mg_per_kg_per_day"))
     adult = _num(case.get("adult_dose_mg_per_day"))
+    refined["blocked"] = False
     if toxic is not None and reg["daily_dose_mg_per_kg"] > toxic:
-        _alert(flags, f"SAFETY STOP — refined regimen {reg['daily_dose_mg_per_kg']:.1f} "
-                      f"mg/kg/day EXCEEDS the TOXIC threshold {toxic:g} mg/kg/day; not "
-                      "prescribable. Review with the pharmacist.")
         refined["blocked"] = True
+        refined["block_reason"] = (
+            f"SAFETY STOP — refined regimen {reg['daily_dose_mg_per_kg']:.1f} mg/kg/day EXCEEDS "
+            f"the TOXIC threshold {toxic:g} mg/kg/day; not prescribable. Review with the "
+            "pharmacist.")
+        add_alert(flags, refined["block_reason"], first=True)
+        return
     if effective is not None and reg["daily_dose_mg_per_kg"] < effective:
-        _alert(flags, f"Refined regimen {reg['daily_dose_mg_per_kg']:.1f} mg/kg/day is BELOW the "
+        add_alert(flags, f"Refined regimen {reg['daily_dose_mg_per_kg']:.1f} mg/kg/day is BELOW the "
                       f"minimum effective dose ({effective:g} mg/kg/day).")
     if adult is not None and reg["daily_dose_mg"] > adult:
-        _alert(flags, f"Refined daily dose {reg['daily_dose_mg']:.0f} mg exceeds the adult "
+        add_alert(flags, f"Refined daily dose {reg['daily_dose_mg']:.0f} mg exceeds the adult "
                       f"reference daily dose ({adult:.0f} mg); check before ordering.")
     if not refined["target_attained"]:
-        _alert(flags, "TARGET NOT MET at the refined regimen — predicted "
+        add_alert(flags, "TARGET NOT MET at the refined regimen — predicted "
                       + "; ".join(failed_levels(target, refined["exposure"]))
                       + "; see the regimen warnings and measure again.")
-    refined.setdefault("blocked", False)
 
 
 def _sensitivity(prior_cl, prior_vd, variability, doses, levels, weight, target, solved,
