@@ -81,10 +81,6 @@ def curve_draws(pathways, n_draws: int, seed: int) -> list[dict]:
 
 def quantiles(xs: list[float]) -> Optional[dict]:
     """p05 / p50 / p95 of `xs` (type-7 interpolation), or None when empty."""
-    return _quantiles(xs)
-
-
-def _quantiles(xs: list[float]) -> Optional[dict]:
     if not xs:
         return None
     s = sorted(xs)
@@ -204,7 +200,7 @@ def dose_uncertainty_interval(
         max(500, n_draws // 2))
     dominant = _dominant_parameter(param_share)
 
-    dq = _quantiles(dose_kg)
+    dq = quantiles(dose_kg)
     share_past = lambda bound, past: (sum(past(x, bound) for x in dose_kg) / len(dose_kg)
                                       if bound is not None and dose_kg else None)
     return {
@@ -226,9 +222,9 @@ def dose_uncertainty_interval(
         "n_valid": len(dose_kg),
         "seed": seed,
         "dose_mg_per_kg_per_day": dq,
-        "dose_mg_per_day": _quantiles(dose_day),
-        "cl_child_l_h": _quantiles(cls),
-        "half_life_h": _quantiles(hls),
+        "dose_mg_per_day": quantiles(dose_day),
+        "cl_child_l_h": quantiles(cls),
+        "half_life_h": quantiles(hls),
         "fold_width_90": (dq["p95"] / dq["p05"]) if dq and dq["p05"] > 0 else None,
         "variance_share": share,
         "parameter_share": param_share,

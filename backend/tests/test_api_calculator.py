@@ -231,6 +231,7 @@ def test_the_sweep_applies_the_same_interaction_at_every_age():
     plain = sweep(MIDAZOLAM).json()["points"]
     inhibited = sweep(MIDAZOLAM, comedications=["clarithromycin"]).json()
     assert inhibited["interactions"]["pathway_modifiers"]["cyp3a4"] < 1
+    assert "alerts" not in inhibited["interactions"]   # their strength is age-specific
     for a, b in zip(plain, inhibited["points"]):
         assert b["p50"] < a["p50"]
 
@@ -246,6 +247,7 @@ def test_a_dose_above_the_toxic_bound_is_withheld_and_the_bound_is_on_the_sweep(
     assert over and all(p["share_above_toxic"] > 0.5 for p in over)
     assert len(sw["alerts"]) == 1 and "toxic" in sw["alerts"][0]
     assert f"at {len(over)} of {len(sw['points'])} ages" in sw["alerts"][0]
+    assert "youngest" in sw["alerts"][0] and "oldest" in sw["alerts"][0]
 
 
 def test_oral_without_bioavailability_is_a_stop_and_the_sweep_has_no_band():
@@ -254,3 +256,11 @@ def test_oral_without_bioavailability_is_a_stop_and_the_sweep_has_no_band():
     sw = sweep(pk).json()
     assert all(p["p50"] is None and p["n_valid"] == 0 for p in sw["points"])
     assert sw["blocked"] and "bioavailability" in sw["block_reason"]
+
+
+def test_the_chosen_weight_row_matches_the_dose_shown_with_an_interaction():
+    child = {"age_years": 10, "weight_kg": 60, "height_cm": 140, "sex": "male",
+             "size_descriptor": "ibw"}
+    body = dose(MIDAZOLAM, child, comedications=["clarithromycin"]).json()
+    row = next(w for w in body["body_size"]["comparison"] if w["descriptor"] == "ibw")
+    assert abs(row["dose_mg_per_day"] - body["recommended_dose_mg_per_day"]) < 0.01, (row, body)

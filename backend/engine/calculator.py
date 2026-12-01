@@ -137,11 +137,17 @@ def calculator_dose(pk: dict, child: dict, comedications=None) -> dict:
     result = compute_pediatric_dose(**kwargs)
     out = result_to_dict(result)
     if child.get("size_descriptor") is not None:
-        plain = {k: v for k, v in kwargs.items() if k != "pathway_modifiers"}
+            # The full case, interactions included, so the chosen row matches the dose shown.
         out["body_size"] = body_size_payload(result.body_size,
-                                             lambda: size_descriptor_comparison(**plain))
-    out["parameter_uncertainty"] = (None if out.get("blocked") else interaction_uncertainty(
-        dose_uncertainty_interval(n_draws=INTERACTIVE_DRAWS, **kwargs), interactions))
+                                             lambda: size_descriptor_comparison(**kwargs))
+    out["parameter_uncertainty"] = None
+    if not out.get("blocked"):
+        # Optional context, as in /pk: a failure here must never discard the engine dose.
+        try:
+            out["parameter_uncertainty"] = interaction_uncertainty(
+                dose_uncertainty_interval(n_draws=INTERACTIVE_DRAWS, **kwargs), interactions)
+        except Exception:
+            pass
     if interactions is not None:
         out["interactions"] = interactions
     return _ungraded(out, pk)
@@ -168,6 +174,18 @@ def sweep_grid() -> list[dict]:
 # engine/pk_cache.py: that cache admits only cited live retrieval dossiers, by design. No TTL
 # is needed: an entry can never go stale, and 64 sweeps are well under 10 MB.
 SWEEP_CACHE_SIZE = 64
+
+
+def _grid_case(case: dict, p: dict) -> dict:
+    """compute_pediatric_dose keyword arguments for the grid child `p`."""
+    return dict(case, weight_kg=p["weight_kg"], age_years=p["age_years"],
+                gestational_age_weeks=p["gestational_age_weeks"],
+                postnatal_age_weeks=p["postnatal_age_weeks"])
+
+
+def _share(xs: list[float], past) -> Optional[float]:
+    """Share of `xs` for which `past(x)` holds; None when there are none."""
+    return sum(map(past, xs)) / len(xs) if xs else None
 
 
 def _age_text(p: dict) -> str:
@@ -209,11 +227,7 @@ def calculator_sweep_uncached(pk: dict, comedications=None, n_draws: int = SWEEP
     grid = sweep_grid()
     # Interactions are assessed once (the multipliers are age-free); the report is for the
     # first grid child only in its dose fields, so those are dropped from the sweep's copy.
-    first = grid[0]
-    _, interactions = _with_interactions(
-        dict(base, weight_kg=first["weight_kg"], age_years=first["age_years"],
-             gestational_age_weeks=first["gestational_age_weeks"],
-             postnatal_age_weeks=first["postnatal_age_weeks"]), comedications)
+    _, interactions = _with_interactions(_grid_case(base, grid[0]), comedications)
     if interactions and interactions["pathway_modifiers"]:
         base = dict(base, pathway_modifiers=interactions["pathway_modifiers"])
     unbounded = {k: v for k, v in base.items() if k not in SAFETY_BOUNDS}
@@ -223,21 +237,18 @@ def calculator_sweep_uncached(pk: dict, comedications=None, n_draws: int = SWEEP
     toxic, effective = (base.get(k) for k in SAFETY_BOUNDS)
     points = []
     for p in grid:
-        child = dict(unbounded, weight_kg=p["weight_kg"], age_years=p["age_years"],
-                     gestational_age_weeks=p["gestational_age_weeks"],
-                     postnatal_age_weeks=p["postnatal_age_weeks"])
+        child = _grid_case(unbounded, p)
         published = compute_pediatric_dose(**child)
         doses = [] if published.blocked else [
             r.recommended_dose_mg_per_kg_per_day
             for r in (compute_pediatric_dose(maturation=c, **child) for c in draws)]
         doses = [d for d in doses if d is not None]
         q = quantiles(doses) or {"p05": None, "p50": None, "p95": None}
-        share = lambda past: sum(map(past, doses)) / len(doses) if doses else None  # noqa: E731
         points.append({
             **p, **q, "n_valid": len(doses), "weight_linear": linear,
             "block_reason": published.block_reason or None,
-            "share_above_toxic": share(lambda d: d > toxic) if toxic is not None else None,
-            "share_below_effective": (share(lambda d: d < effective)
+            "share_above_toxic": _share(doses, lambda d: d > toxic) if toxic is not None else None,
+            "share_below_effective": (_share(doses, lambda d: d < effective)
                                       if effective is not None else None),
         })
     dosed = [p for p in points if p["p50"] is not None]
@@ -247,8 +258,8 @@ def calculator_sweep_uncached(pk: dict, comedications=None, n_draws: int = SWEEP
         hit = [p for p in dosed if bound is not None and past(p["p50"], bound)]
         if hit:
             alerts.append(f"SAFETY BOUND: the engine median dose is {name} dose "
-                          f"({bound:g} mg/kg/day) at {len(hit)} of {len(dosed)} ages, from "
-                          f"{_age_text(hit[0])} to {_age_text(hit[-1])}.")
+                          f"({bound:g} mg/kg/day) at {len(hit)} of {len(dosed)} ages, the "
+                          f"youngest {_age_text(hit[0])} and the oldest {_age_text(hit[-1])}.")
     out = {
         "kind": ("Engine dose per kg across age at median weight-for-age, 90% "
                  "parameter-uncertainty band (maturation TM50/Hill only)"),
@@ -266,6 +277,8 @@ def calculator_sweep_uncached(pk: dict, comedications=None, n_draws: int = SWEEP
                          "child's own height, so it applies to the single dose only",
     }
     if interactions is not None:
+        # Its alerts (and dose fields) are worked out for the first grid child only, so they
+        # are left out: the strength of an interaction depends on age. The multipliers do not.
         out["interactions"] = {k: interactions[k] for k in
-                               ("comedications", "pathway_modifiers", "alerts", "flags")}
+                               ("comedications", "pathway_modifiers", "flags")}
     return _ungraded(out, pk)
