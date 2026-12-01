@@ -12,7 +12,7 @@ read in the place named on PubMed or PMC (checked 2026-11-30), not filled from m
 | `therapeutic_hypothermia`, any other case (no model, outside the range, oral, an interaction adjustment) | none; the reason is stated; TDM | C |
 | `ecmo` | none (no pediatric ECMO model seeded); a circuit-loss note from the drug's logP and protein binding when known; TDM | C |
 | `ecmo` and `therapeutic_hypothermia` together | none; no model covers both | C |
-| `measured_crcl_ml_min_1_73m2` ≥ 130, age 1 month to 21 years, height given | renal OF = measured clearance (de-indexed by Mosteller BSA) / Rhodin 2009 expected GFR, which may exceed 1; TDM REQUIRED | B |
+| `measured_crcl_ml_min_1_73m2` ≥ 130, age 1 month to 21 years, height given | renal OF = measured clearance (de-indexed by Mosteller BSA) / Rhodin 2009 expected GFR, which may exceed 1, on the `renal_gfr` pathway only (a GFR marker never raises tubular secretion); TDM REQUIRED | B |
 
 The model can switch none of these on or off. They come from the case only (the form, `/pk`,
 `/calculator/dose`); none is in the agent tool schema, and the engine's `population_model`

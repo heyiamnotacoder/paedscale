@@ -128,3 +128,12 @@ def test_interaction_doses_match_the_population_model_dose():
     assert out["critical_illness"]["status"] == "population_model"
     assert out["interactions"]["unadjusted_dose_mg_per_day"] == \
         pytest.approx(out["recommended_dose_mg_per_day"], abs=0.01)
+
+
+def test_a_measured_clearance_without_arc_adds_no_critical_illness_field():
+    """A CrCl below the ARC threshold is a renal input only: no null report for the UI to read
+    as 'not assessed'."""
+    from agents.agent import attach_critical_illness
+    rec = attach_critical_illness({"grade": "A", "flags": []}, {},
+                                  {"measured_crcl_ml_min_1_73m2": 100.0})
+    assert "critical_illness" not in rec and rec["grade"] == "A"

@@ -252,3 +252,16 @@ def test_a_divided_adult_reference_is_matched_per_administration():
     per_dose = 350.0 * 8 / 24 * 1.56 / 18.0
     assert r.population_model["dose_mg_per_administration"] == pytest.approx(per_dose, rel=0.01)
     assert r.recommended_dose_mg_per_day == pytest.approx(per_dose * 24 / 36, rel=0.01)
+
+
+def test_an_augmented_renal_fraction_raises_glomerular_filtration_only():
+    """#17: an ARC fraction above 1 applies to renal_gfr only; tubular secretion is not raised."""
+    from engine.pk_engine import compute_pediatric_dose
+    kw = dict(drug="hydrochlorothiazide", weight_kg=20.0, age_years=6.0, cl_adult_l_h=20.0,
+              vd_adult_l=200.0, fm={"renal_secretion": 1.0}, target_metric="css",
+              adult_dose_mg_per_day=25.0)
+    normal = compute_pediatric_dose(**kw)
+    arc = compute_pediatric_dose(renal_function_fraction=1.95, **kw)
+    assert arc.recommended_dose_mg_per_day == normal.recommended_dose_mg_per_day
+    impaired = compute_pediatric_dose(renal_function_fraction=0.5, **kw)
+    assert impaired.recommended_dose_mg_per_day < normal.recommended_dose_mg_per_day

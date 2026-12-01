@@ -263,6 +263,10 @@ def compute_pediatric_dose(
             warnings.append(f"Maturation curve note ({pathway}): {params['caveats']}")
         mf = maturation_factor(pma, params["tm50_weeks"], params["hill"])
         of = renal_function_fraction if params.get("organ") == "renal" else hepatic_function_fraction
+        if params.get("organ") == "renal" and pathway != "renal_gfr":
+            # An augmented fraction (> 1) comes from a measured creatinine clearance, a GFR
+            # marker (#17): it raises filtration only, never tubular secretion.
+            of = min(of, 1.0)
         cl_pathway = cl_adult_l_h * fraction * cl_scale * mf * of * mods.get(pathway, 1.0)
         cl_child += cl_pathway
         pathways.append(

@@ -23,7 +23,7 @@ from engine.formulation import attach_administration
 from engine.pathway_map import curve_catalogue, curve_suggestions
 from engine.pk_cache import CACHE as PK_CACHE
 from engine.uncertainty import INTERACTIVE_DRAWS, dose_uncertainty_interval
-from engine.critical_illness import assess_critical_illness, check_against_paper
+from engine.critical_illness import attach_critical_illness_report, with_critical_illness
 from engine.interactions import assess_interactions, interaction_uncertainty
 from engine.pediatric_hi import cap_grade
 from engine.body_size import (ABOVE_TBW_WARNING, CITE_DESCRIPTOR_CHOICE, body_size_payload,
@@ -693,12 +693,11 @@ def attach_critical_illness(rec: dict, state: dict, case: dict) -> dict:
     if not states:
         return rec
     report = state.get("last_critical_illness")
+    if report is None and not (case.get("ecmo") or case.get("therapeutic_hypothermia")):
+        return rec     # measured CrCl without ARC: a renal input only; the renal flag says why
     rec["critical_illness"] = report
     flags = list(rec.get("flags") or [])
     blocked = rec.get("blocked") or str(rec.get("grade") or "").upper() == "D"
-    if report is None and not (case.get("ecmo") or case.get("therapeutic_hypothermia")):
-        rec["flags"] = flags     # measured CrCl without ARC: the renal flag already says why
-        return rec
     if report is None:
         flags.append(UNASSESSED_CRITICAL_ILLNESS_FLAG.format(states=", ".join(states)))
         cap_grade(rec, "C", "critical illness not assessed")
@@ -860,26 +859,22 @@ def _build_compute(case: dict, state: dict):
                 merged["pathway_modifiers"] = interactions["pathway_modifiers"]
             # Critical illness comes from the case only (#17): the model can neither switch the
             # states nor pass a population model (neither is in _COMPUTE_KEYS).
-            critical = assess_critical_illness(
+            merged, interactions, critical = with_critical_illness(
+                merged, interactions, case.get("comedications"),
                 ecmo=bool(case.get("ecmo")),
                 therapeutic_hypothermia=bool(case.get("therapeutic_hypothermia")),
                 serum_creatinine_mg_dl=case.get("serum_creatinine_mg_dl"),
                 renal=case.get("renal_assessment"), dossier=dossier,
-                **dict(merged, drug=case.get("drug") or merged.get("drug"),
-                       route=case.get("route") or merged.get("route") or "iv"))
+                drug=case.get("drug") or merged.get("drug"),
+                route=case.get("route") or merged.get("route") or "iv")
             state["last_critical_illness"] = critical
-            if critical and critical["population_model"]:
-                merged["population_model"] = critical["population_model"]
-                if interactions is not None:   # its doses must describe the model's dose
-                    interactions = assess_interactions(case.get("comedications"), **merged)
-                    state["last_interactions"] = interactions
+            if interactions is not None:
+                state["last_interactions"] = interactions
             r = compute_pediatric_dose(**merged)
             out = result_to_dict(r)
             if interactions is not None:
                 out["interactions"] = interactions
-            if critical is not None:
-                check_against_paper(critical, out)
-                out["critical_illness"] = critical
+            attach_critical_illness_report(out, critical)
             if case.get("size_descriptor") is not None:
                 out["body_size"] = body_size_payload(
                     r.body_size, lambda: size_descriptor_comparison(**merged))

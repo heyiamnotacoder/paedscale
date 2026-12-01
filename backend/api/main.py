@@ -35,7 +35,7 @@ from engine.ages import age_refusal, resolve_case_ages  # noqa: E402
 from engine.renal import renal_assessment_for_case, renal_to_dict  # noqa: E402
 from engine.body_size import body_size_payload, size_kwargs, size_refusal_for_case  # noqa: E402
 from engine.calculator import calculator_dose, calculator_sweep, unsourced_fields  # noqa: E402
-from engine.critical_illness import assess_critical_illness, check_against_paper  # noqa: E402
+from engine.critical_illness import attach_critical_illness_report, with_critical_illness  # noqa: E402
 
 # Chat follow-ups are a single cheap call; default to the orchestrator model so it always works,
 # override with CHAT_MODEL (e.g. claude-sonnet-5) to make them cheaper/faster.
@@ -340,14 +340,11 @@ def pk(case: Case):
     interactions = assess_interactions(case.comedications, **kwargs)
     if interactions and interactions["pathway_modifiers"]:
         kwargs["pathway_modifiers"] = interactions["pathway_modifiers"]
-    critical = assess_critical_illness(
-        ecmo=case.ecmo, therapeutic_hypothermia=case.therapeutic_hypothermia,
+    kwargs, interactions, critical = with_critical_illness(
+        kwargs, interactions, case.comedications, ecmo=case.ecmo,
+        therapeutic_hypothermia=case.therapeutic_hypothermia,
         serum_creatinine_mg_dl=case.serum_creatinine_mg_dl,
-        renal=renal_to_dict(renal), dossier=seed, **kwargs)
-    if critical and critical["population_model"]:
-        kwargs["population_model"] = critical["population_model"]
-        if interactions is not None:   # its doses must describe the model's dose
-            interactions = assess_interactions(case.comedications, **kwargs)
+        renal=renal_to_dict(renal), dossier=seed)
     result = compute_pediatric_dose(**kwargs)
     out = result_to_dict(result)
     if case.size_descriptor is not None:
@@ -364,9 +361,7 @@ def pk(case: Case):
             out["parameter_uncertainty"] = None
     if interactions is not None:
         out["interactions"] = interactions
-    if critical is not None:
-        check_against_paper(critical, out)
-        out["critical_illness"] = critical
+    attach_critical_illness_report(out, critical)
     return out
 
 

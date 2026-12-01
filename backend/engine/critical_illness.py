@@ -24,13 +24,13 @@ import math
 from typing import Callable, Optional
 
 from engine.ages import resolve_ages
+from engine.interactions import assess_interactions
 from engine.pathway_map import is_probe_drug
 from engine.pediatric_hi import _GRADE_ORDER
 from engine.renal import ARC_EGFR
 
 HYPOTHERMIA = "therapeutic_hypothermia"
 ECMO = "ecmo"
-CONDITION_LABELS = {HYPOTHERMIA: "therapeutic hypothermia (neonatal HIE)", ECMO: "ECMO"}
 
 # A cooling course for neonatal HIE runs over the first 72 h of life (Frymoyer 2017, PMID
 # 27225747: "during hypothermia (first 72 hours of life)"). A child older than one week cannot be
@@ -394,3 +394,33 @@ def check_against_paper(report: Optional[dict], result: dict) -> None:
         f"{CONCORDANCE_LOW}–{CONCORDANCE_HIGH}×. The engine matches the ADULT exposure; the paper "
         "set its own target for this population. Prefer the paper's dose as the starting point "
         "and confirm by TDM."))
+
+
+def with_critical_illness(kwargs: dict, interactions: Optional[dict], comedications, *,
+                          ecmo: bool, therapeutic_hypothermia: bool,
+                          serum_creatinine_mg_dl: Optional[float], renal: Optional[dict],
+                          dossier: Optional[dict], **case_overrides
+                          ) -> tuple[dict, Optional[dict], Optional[dict]]:
+    """The one wiring /pk, the agent and the calculator share: assess, then use the model.
+
+    `kwargs` are compute_pediatric_dose's arguments (interaction modifiers already in).
+    `case_overrides` replace keys for the assessment only (the agent's case-only drug and route).
+    Returns (kwargs with the population model when one applies, interactions recomputed so its
+    doses describe the model's dose, the report or None).
+    """
+    critical = assess_critical_illness(
+        ecmo=ecmo, therapeutic_hypothermia=therapeutic_hypothermia,
+        serum_creatinine_mg_dl=serum_creatinine_mg_dl, renal=renal, dossier=dossier,
+        **dict(kwargs, **case_overrides))
+    if critical and critical["population_model"]:
+        kwargs = dict(kwargs, population_model=critical["population_model"])
+        if interactions is not None:
+            interactions = assess_interactions(comedications, **kwargs)
+    return kwargs, interactions, critical
+
+
+def attach_critical_illness_report(out: dict, critical: Optional[dict]) -> None:
+    """Check the engine dose against the paper's and put the report on the engine output."""
+    if critical is not None:
+        check_against_paper(critical, out)
+        out["critical_illness"] = critical
