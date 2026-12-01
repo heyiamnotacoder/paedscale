@@ -1406,6 +1406,18 @@
         <input id="qc-comeds" type="text" placeholder="e.g. clarithromycin, rifampicin — comma-separated" autocomplete="off">
         <div class="hint">Only cited CYP inhibitors and inducers adjust clearance. Anything else is listed as not assessed, which is not evidence of safety.</div>
       </div>
+      <div class="field" id="qc-critical-field">
+        <label>Kidney function and critical illness <span style="font-weight:400;color:var(--ink-3)">(optional)</span></label>
+        <div class="toggles">
+          <label class="toggle"><input type="checkbox" id="qc-ecmo"> On ECMO</label>
+          <label class="toggle"><input type="checkbox" id="qc-hypothermia"> Therapeutic hypothermia (HIE)</label>
+        </div>
+        <div class="grid2" style="margin-top:10px">
+          <div><label for="qc-scr">Serum creatinine (mg/dL)</label><input id="qc-scr" type="number" step="0.01" min="0" placeholder="e.g. 0.5"></div>
+          <div><label for="qc-crcl">Measured creatinine clearance (mL/min/1.73m²)</label><input id="qc-crcl" type="number" step="1" min="0" placeholder="timed urine, e.g. 160"></div>
+        </div>
+        <div class="hint">These change this child’s dose only, not the age chart. A cited population model is used only for a drug and child it covers (gentamicin and morphine in cooled term neonates); otherwise the dose is not changed and is flagged for TDM. Creatinine can only lower renal clearance; a measured clearance of 130 or more can raise it (needs height).</div>
+      </div>
       <button class="btn go" type="submit" id="qc-go" style="width:100%;margin-top:10px;padding:14px">Calculate</button>
       <div id="qc-err" class="qc-err" role="alert"></div>
     </form>
@@ -2542,6 +2554,10 @@ function qcPayload(){
   if($("qc-sex").value) child.sex = $("qc-sex").value;
   const size = (document.querySelector('input[name="qc-size"]:checked')||{}).value || "tbw";
   if(size !== "tbw") child.size_descriptor = size;
+  if(qcNum("qc-scr")!=null) child.serum_creatinine_mg_dl = qcNum("qc-scr");
+  if(qcNum("qc-crcl")!=null) child.measured_crcl_ml_min_1_73m2 = qcNum("qc-crcl");
+  if($("qc-ecmo").checked) child.ecmo = true;
+  if($("qc-hypothermia").checked) child.therapeutic_hypothermia = true;
   const body = {pk, child};
   const comeds = splitList($("qc-comeds").value);
   if(comeds.length) body.comedications = comeds;
@@ -2559,6 +2575,12 @@ async function qcPost(path, body){
   return j;
 }
 function qcBand(q, unit){ return q ? `${fmtDose(q.p05)}–${fmtDose(q.p95)} ${unit}` : ""; }
+function qcRenalHtml(r){
+  if(!r) return "";
+  const f = r.renal_function_fraction;
+  return `<div class="sec" id="qc-renal"><h3>Kidney function</h3><div class="md" style="font-size:.92rem">Renal clearance × <b>${f==null ? "—" : (+f).toFixed(2)}</b> (${esc(r.status)})</div>`
+    + ((r.notes||[]).length ? `<ul class="tr-flags">${r.notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul>` : "") + `</div>`;
+}
 function qcResultHtml(d){
   const pu = d.parameter_uncertainty || {};
   let h = `<div class="calc-card" style="margin-top:20px" id="qc-dose-card"><div class="qc-ungraded" id="qc-ungraded">${esc(d.label)}<div style="font-weight:400;font-size:.84rem">Decision support, not a prescription. A starting point to check against a guideline and the child.</div></div>`;
@@ -2574,6 +2596,8 @@ function qcResultHtml(d){
     h += bodySizeHtml(d.body_size);
   }
   h += interactionsHtml(d.interactions, d.blocked);
+  h += qcRenalHtml(d.renal_assessment);
+  h += criticalIllnessHtml(d.critical_illness, d.blocked);
   if((d.warnings||[]).length) h += `<div class="sec"><h3>Flags</h3>` + d.warnings.map(w=>`<div class="flag${isStopFlag(w)?" stop":""}">${esc(w)}</div>`).join("") + `</div>`;
   h += `<div class="hint">Sources you gave: ` + Object.entries(d.pk_sources||{}).map(([k,v])=>`${esc(k)} ${esc(v)}`).join(" · ") + `</div></div>`;
   return h;
@@ -2675,15 +2699,18 @@ function qcSweepHtml(sw, d){
   return h;
 }
 /* ---- shareable link: form state in the URL fragment (never sent to the server) ---- */
-const QC_FIELDS = ["qc-drug","qc-metric","qc-cl","qc-cl-src","qc-vd","qc-vd-src","qc-dose","qc-dose-src","qc-f","qc-f-src","qc-toxic","qc-toxic-src","qc-eff","qc-eff-src","qc-comeds","qc-age","qc-weight","qc-pma","qc-ga","qc-height","qc-sex"];
+const QC_FIELDS = ["qc-drug","qc-metric","qc-cl","qc-cl-src","qc-vd","qc-vd-src","qc-dose","qc-dose-src","qc-f","qc-f-src","qc-toxic","qc-toxic-src","qc-eff","qc-eff-src","qc-comeds","qc-age","qc-weight","qc-pma","qc-ga","qc-height","qc-sex","qc-scr","qc-crcl"];
+const QC_CHECKS = ["qc-ecmo","qc-hypothermia"];
 function qcState(){
   const st = {v:1, f:{}, route:qcRoute(), size:(document.querySelector('input[name="qc-size"]:checked')||{}).value || "tbw",
     pw:[...$("qc-pathways").querySelectorAll(".qc-row")].map(r=>[r.querySelector(".qc-pw-key").value, r.querySelector(".qc-pw-frac").value, r.querySelector(".qc-pw-src").value])};
   QC_FIELDS.forEach(id => { const v = $(id).value; if(v!=="") st.f[id] = v; });
+  QC_CHECKS.forEach(id => { if($(id).checked) st.f[id] = true; });
   return st;
 }
 function qcApplyState(st){
   QC_FIELDS.forEach(id => { $(id).value = (st.f||{})[id] ?? ""; });
+  QC_CHECKS.forEach(id => { $(id).checked = (st.f||{})[id] === true; });
   const radio = (name, v) => { const r = document.querySelector(`input[name="${name}"][value="${v}"]`); if(r) r.checked = true; };
   radio("qc-route", st.route || "iv"); radio("qc-size", st.size || "tbw");
   $("qc-f-row").hidden = qcRoute()!=="oral";

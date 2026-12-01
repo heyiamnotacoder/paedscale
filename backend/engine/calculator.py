@@ -23,9 +23,11 @@ from functools import lru_cache
 from typing import Iterator, Optional
 
 from engine.body_size import body_size_payload, size_kwargs, size_refusal_for_case
+from engine.critical_illness import assess_critical_illness, check_against_paper
 from engine.growth import CITATIONS as GROWTH_CITATIONS, median_weight_kg
 from engine.interactions import assess_interactions, interaction_uncertainty
 from engine.pk_engine import compute_pediatric_dose, result_to_dict, size_descriptor_comparison
+from engine.renal import renal_assessment_for_case, renal_to_dict
 from engine.uncertainty import (DEFAULT_SEED, INTERACTIVE_DRAWS, SAFETY_BOUNDS, curve_draws,
                                 dose_uncertainty_interval, quantiles)
 
@@ -125,15 +127,38 @@ def _with_interactions(kwargs: dict, comedications) -> tuple[dict, Optional[dict
 
 def calculator_dose(pk: dict, child: dict, comedications=None) -> dict:
     """One child: the engine dose, its 90% parameter-uncertainty band (with the parameter that
-    drives it), the chosen dosing weight, cited interactions, and the engine's flags.
+    drives it), the chosen dosing weight, cited interactions, critical illness, and the engine's
+    flags.
+
+    Kidney function and critical illness are read as /pk reads them: creatinine or a measured
+    clearance sets the renal OF, and ECMO / therapeutic hypothermia / ARC go through
+    assess_critical_illness. None of them set, the output is what it was without them.
 
     Raises ValueError (with the reason) for a request the engine refuses: unusable ages, a
-    dosing weight that cannot be computed, or a pathway with no published maturation curve.
+    dosing weight that cannot be computed, a pathway with no published maturation curve, or a
+    creatinine safety stop.
     """
     refusal = size_refusal_for_case(child)
     if refusal:
         raise ValueError(refusal)
-    kwargs, interactions = _with_interactions(engine_kwargs(pk, child), comedications)
+    renal = renal_assessment_for_case(child)
+    if renal and renal.safety_stop:
+        raise ValueError(" ".join(renal.notes))
+    kwargs = engine_kwargs(pk, child)
+    if renal:
+        kwargs["renal_function_fraction"] = renal.renal_function_fraction
+    kwargs, interactions = _with_interactions(kwargs, comedications)
+    # The PK form has no protein binding or logP, so an ECMO note says circuit loss was not
+    # assessed rather than guessing.
+    critical = assess_critical_illness(
+        ecmo=bool(child.get("ecmo")),
+        therapeutic_hypothermia=bool(child.get("therapeutic_hypothermia")),
+        serum_creatinine_mg_dl=child.get("serum_creatinine_mg_dl"),
+        renal=renal_to_dict(renal), dossier=None, **kwargs)
+    if critical and critical["population_model"]:
+        kwargs["population_model"] = critical["population_model"]
+        if interactions is not None:   # its doses must describe the model's dose
+            interactions = assess_interactions(comedications, **kwargs)
     result = compute_pediatric_dose(**kwargs)
     out = result_to_dict(result)
     if child.get("size_descriptor") is not None:
@@ -150,6 +175,11 @@ def calculator_dose(pk: dict, child: dict, comedications=None) -> dict:
             pass
     if interactions is not None:
         out["interactions"] = interactions
+    if renal is not None:
+        out["renal_assessment"] = renal_to_dict(renal)
+    if critical is not None:
+        check_against_paper(critical, out)
+        out["critical_illness"] = critical
     return _ungraded(out, pk)
 
 

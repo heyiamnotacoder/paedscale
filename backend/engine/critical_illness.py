@@ -276,7 +276,7 @@ def sequestration_note(drug: str, dossier: Optional[dict]) -> str:
             known.append(fmt.format(v))
     if not known:
         return (f"ECMO circuit loss not assessed: logP and protein binding of {drug} are not "
-                "in the retrieved data.")
+                "in the PK data.")
     return (f"ECMO circuit loss (logP, protein binding): {drug} has {' and '.join(known)}. In ECMO "
             "circuits, lipophilic drugs (higher logP) are sequestered and their volume rises, and "
             "highly protein-bound drugs lose clearance and volume (Shekar 2012, PMID 23068416; "

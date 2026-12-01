@@ -404,6 +404,12 @@ class CalculatorChild(BaseModel):
     height_cm: float | None = Field(default=None, gt=0)
     sex: Literal["female", "male"] | None = None
     size_descriptor: Literal["tbw", "ibw", "lbw", "adjbw"] | None = None
+    # Kidney function and critical illness (issue #17), read as /pk reads them; defaults change
+    # nothing. One child's dose only: the age sweep has no child, so it takes none of these.
+    serum_creatinine_mg_dl: float | None = Field(default=None, gt=0)
+    measured_crcl_ml_min_1_73m2: float | None = Field(default=None, gt=0)
+    ecmo: bool = False
+    therapeutic_hypothermia: bool = False
 
 
 class CalculatorDoseRequest(BaseModel):
