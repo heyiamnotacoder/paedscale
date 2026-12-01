@@ -51,3 +51,10 @@ def test_critical_illness_includes_a_change_during_the_course():
     assert subgroups(dict(BASE, age_years=5.0, critical_illness_change_h=12.0), {})[
         "critical_illness"] is True
     assert subgroups(dict(BASE, age_years=5.0), {})["critical_illness"] is False
+
+
+def test_sex_is_a_subgroup_for_fairness_reporting():
+    # TRIPOD+AI 14 and 23a: performance by a sociodemographic group the record holds.
+    rec = dict(BASE, age_years=5.0)
+    assert subgroups(rec, {})["female"] is True
+    assert subgroups(dict(rec, sex="M"), {})["female"] is False

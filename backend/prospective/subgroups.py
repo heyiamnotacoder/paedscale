@@ -60,4 +60,5 @@ def subgroups(rec: dict, prediction: dict) -> dict[str, Optional[bool]]:
                                  or renal.get("status") == "augmented"),
         "renal_impairment": status,
         "obesity": size["obese"] if size else None,
+        "female": rec["sex"] == "F",
     }
