@@ -1,0 +1,39 @@
+"""AIIMS prospective validation (issue #19): the synthetic cohort that proves the pipeline in CI.
+
+Synthetic children are drawn around the index test's own prediction with published
+between-subject variability, so an unbiased pipeline must recover an average fold error near 1.
+"""
+
+import pytest
+
+from prospective.analysis import analyse
+from prospective.schema import DRUGS, validate_record
+from prospective.subgroups import AGE_GROUPS, age_group
+from prospective.synthetic import synthetic_cohort
+
+
+@pytest.fixture(scope="module")
+def cohort():
+    return synthetic_cohort()          # the cohort CI reports on (200 children)
+
+
+def test_every_synthetic_record_is_a_valid_de_identified_record(cohort):
+    for rec in cohort:
+        assert validate_record(rec) == [], (rec["study_id"], validate_record(rec))
+
+
+def test_the_cohort_covers_every_drug_and_age_group(cohort):
+    assert {r["drug"] for r in cohort} == set(DRUGS)
+    assert {age_group(r) for r in cohort} == set(AGE_GROUPS)
+
+
+def test_the_same_seed_gives_the_same_cohort():
+    assert synthetic_cohort(n=15, seed=4) == synthetic_cohort(n=15, seed=4)
+    assert synthetic_cohort(n=15, seed=4) != synthetic_cohort(n=15, seed=5)
+
+
+def test_the_pipeline_recovers_an_unbiased_prediction(cohort):
+    pooled = analyse(cohort, n_boot=100)["primary"]["pooled"]
+    assert pooled["n"] >= 150
+    assert 0.85 <= pooled["afe"] <= 1.18
+    assert pooled["within_0_67_1_5"] >= 0.7

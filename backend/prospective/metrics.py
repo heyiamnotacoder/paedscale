@@ -1,0 +1,60 @@
+"""
+Predictive-performance metrics for the AIIMS study (issue #19; definitions in
+docs/prospective/sap.md).
+
+Fold error = predicted / observed for one level. Over a set of levels:
+- AFE (average fold error) = 10^mean(log10 FE): bias; 1 is unbiased.
+- AAFE (absolute average fold error) = 10^mean(|log10 FE|): precision; 1 is perfect.
+- Share within 0.67–1.5× (the PaedScale concordance band) and within 0.8–1.25×; edges count.
+
+Confidence intervals resample PATIENTS with replacement (a cluster bootstrap), so the levels of
+one child are never treated as independent. Seeded, so a rerun gives the same numbers.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Callable, Optional
+
+import numpy as np
+
+BANDS = {"within_0_67_1_5": (0.67, 1.5), "within_0_8_1_25": (0.8, 1.25)}
+_EPS = 1e-12          # float slack at the band edges
+
+
+def _share(values: list[float], lo: float, hi: float) -> float:
+    return sum(lo - _EPS <= v <= hi + _EPS for v in values) / len(values)
+
+
+def fold_error_summary(fold_errors: list[float]) -> dict:
+    """n, AFE, AAFE and the share within each band (None for an empty set)."""
+    n = len(fold_errors)
+    if n == 0:
+        return {"n": 0, "afe": None, "aafe": None, **{k: None for k in BANDS}}
+    logs = [math.log10(f) for f in fold_errors]
+    return {
+        "n": n,
+        "afe": 10 ** (sum(logs) / n),
+        "aafe": 10 ** (sum(abs(x) for x in logs) / n),
+        **{k: _share(fold_errors, lo, hi) for k, (lo, hi) in BANDS.items()},
+    }
+
+
+def cluster_bootstrap(rows: list[dict], statistic: Callable[[list[dict]], Optional[float]], *,
+                      n_boot: int, seed: int) -> dict:
+    """Percentile 95% CI of `statistic` over rows, resampling rows' `cluster` (the patient)."""
+    clusters: dict = {}
+    for r in rows:
+        clusters.setdefault(r["cluster"], []).append(r)
+    keys = list(clusters)
+    if not keys:
+        return {"replicates": [], "ci95": (None, None)}
+    rng = np.random.default_rng(seed)
+    reps = []
+    for _ in range(n_boot):
+        drawn = rng.integers(0, len(keys), size=len(keys))
+        value = statistic([row for i in drawn for row in clusters[keys[i]]])
+        if value is not None:
+            reps.append(float(value))
+    lo, hi = np.percentile(reps, [2.5, 97.5]) if reps else (None, None)
+    return {"replicates": reps, "ci95": (float(lo), float(hi)) if reps else (None, None)}
