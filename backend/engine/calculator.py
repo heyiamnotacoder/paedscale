@@ -18,16 +18,16 @@ from __future__ import annotations
 import copy
 import json
 import math
-import random
 import re
 from functools import lru_cache
 from typing import Iterator, Optional
 
-from engine.constants import MATURATION
+from engine.body_size import body_size_to_dict, size_kwargs, size_refusal_for_case
 from engine.growth import CITATIONS as GROWTH_CITATIONS, median_weight_kg
-from engine.pk_engine import compute_pediatric_dose, result_to_dict
-from engine.uncertainty import (DEFAULT_SEED, INTERACTIVE_DRAWS, SAFETY_BOUNDS, _quantiles,
-                                dose_uncertainty_interval, sample_curve)
+from engine.interactions import assess_interactions, interaction_uncertainty
+from engine.pk_engine import compute_pediatric_dose, result_to_dict, size_descriptor_comparison
+from engine.uncertainty import (DEFAULT_SEED, INTERACTIVE_DRAWS, SAFETY_BOUNDS, curve_draws,
+                                dose_uncertainty_interval, quantiles)
 
 UNGRADED_LABEL = "Ungraded — user-supplied PK, not verified by PaedScale"
 
@@ -85,11 +85,15 @@ def _pk_kwargs(pk: dict) -> dict:
 
 
 def engine_kwargs(pk: dict, child: dict) -> dict:
-    """compute_pediatric_dose keyword arguments for a calculator request."""
+    """compute_pediatric_dose keyword arguments for a calculator request (no interactions).
+
+    The dosing-weight descriptor comes from the child as the clinician chose it (size_kwargs,
+    the same reader as /pk and the agent); none chosen means total body weight.
+    """
     return dict(_pk_kwargs(pk), weight_kg=child["weight_kg"], age_years=child.get("age_years"),
                 pma_weeks=child.get("pma_weeks"),
                 gestational_age_weeks=child.get("gestational_age_weeks"),
-                postnatal_age_weeks=child.get("postnatal_age_weeks"))
+                postnatal_age_weeks=child.get("postnatal_age_weeks"), **size_kwargs(child))
 
 
 def _finite(x):
@@ -108,16 +112,38 @@ def _ungraded(out: dict, pk: dict) -> dict:
                     "pk_sources": {name: v["source"] for name, v in sourced_values(pk)}})
 
 
-def calculator_dose(pk: dict, child: dict) -> dict:
-    """One child: the engine dose, its 90% parameter-uncertainty band, and the engine's flags.
+def _with_interactions(kwargs: dict, comedications) -> tuple[dict, Optional[dict]]:
+    """Cited CYP interactions (engine/interactions.py) as pathway multipliers, plus the report.
 
-    Raises ValueError (with the reason) for a request the engine refuses: unusable ages, or a
-    pathway with no published maturation curve.
+    The multipliers do not depend on age, so the sweep applies the same ones at every point.
     """
-    kwargs = engine_kwargs(pk, child)
-    out = result_to_dict(compute_pediatric_dose(**kwargs))
-    out["parameter_uncertainty"] = (None if out.get("blocked") else
-                                    dose_uncertainty_interval(n_draws=INTERACTIVE_DRAWS, **kwargs))
+    report = assess_interactions(comedications, **kwargs)
+    if report and report["pathway_modifiers"]:
+        kwargs = dict(kwargs, pathway_modifiers=report["pathway_modifiers"])
+    return kwargs, report
+
+
+def calculator_dose(pk: dict, child: dict, comedications=None) -> dict:
+    """One child: the engine dose, its 90% parameter-uncertainty band (with the parameter that
+    drives it), the chosen dosing weight, cited interactions, and the engine's flags.
+
+    Raises ValueError (with the reason) for a request the engine refuses: unusable ages, a
+    dosing weight that cannot be computed, or a pathway with no published maturation curve.
+    """
+    refusal = size_refusal_for_case(child)
+    if refusal:
+        raise ValueError(refusal)
+    kwargs, interactions = _with_interactions(engine_kwargs(pk, child), comedications)
+    result = compute_pediatric_dose(**kwargs)
+    out = result_to_dict(result)
+    if child.get("size_descriptor") is not None:
+        plain = {k: v for k, v in kwargs.items() if k != "pathway_modifiers"}
+        out["body_size"] = {**body_size_to_dict(result.body_size),
+                            "comparison": size_descriptor_comparison(**plain)}
+    out["parameter_uncertainty"] = (None if out.get("blocked") else interaction_uncertainty(
+        dose_uncertainty_interval(n_draws=INTERACTIVE_DRAWS, **kwargs), interactions))
+    if interactions is not None:
+        out["interactions"] = interactions
     return _ungraded(out, pk)
 
 
@@ -137,62 +163,109 @@ def sweep_grid() -> list[dict]:
     return pts
 
 
-def curve_draws(pathways, n_draws: int, seed: int) -> list[dict]:
-    """The maturation-curve sets dose_uncertainty_interval draws, in the same order."""
-    rng = random.Random(seed)
-    vary = set(pathways) & set(MATURATION)
-    return [{k: (sample_curve(v, rng) if k in vary else v) for k, v in MATURATION.items()}
-            for _ in range(n_draws)]
-
-
 # A sweep is a pure function of its inputs, so repeat requests (a shared link opened twice,
 # a re-render) are served from a small in-process LRU keyed by the canonical request. Not
-# engine/pk_cache.py: that cache admits only cited live retrieval dossiers, by design.
+# engine/pk_cache.py: that cache admits only cited live retrieval dossiers, by design. No TTL
+# is needed: an entry can never go stale, and 64 sweeps are well under 10 MB.
 SWEEP_CACHE_SIZE = 64
 
 
-def calculator_sweep(pk: dict, n_draws: int = SWEEP_DRAWS, seed: int = DEFAULT_SEED) -> dict:
+def _age_text(p: dict) -> str:
+    """A grid point's age in words (for alerts)."""
+    d = p["postnatal_age_days"]
+    if d == 0:
+        ga = p["gestational_age_weeks"]
+        return f"a newborn at {ga:g} weeks' gestation" if ga < 37 else "a term newborn"
+    if d < 31:
+        return f"{d:.0f} days"
+    return f"{d / 30.4375:.0f} months" if d < 730 else f"{p['age_years']:.1f} years"
+
+
+def calculator_sweep(pk: dict, comedications=None, n_draws: int = SWEEP_DRAWS,
+                     seed: int = DEFAULT_SEED) -> dict:
     """calculator_sweep_uncached, memoised on the canonical JSON of the inputs."""
-    return copy.deepcopy(_cached_sweep(json.dumps(pk, sort_keys=True), n_draws, seed))
+    key = json.dumps({"pk": pk, "comedications": comedications}, sort_keys=True)
+    return copy.deepcopy(_cached_sweep(key, n_draws, seed))
 
 
 @lru_cache(maxsize=SWEEP_CACHE_SIZE)
-def _cached_sweep(pk_json: str, n_draws: int, seed: int) -> dict:
-    return calculator_sweep_uncached(json.loads(pk_json), n_draws, seed)
+def _cached_sweep(request_json: str, n_draws: int, seed: int) -> dict:
+    req = json.loads(request_json)
+    return calculator_sweep_uncached(req["pk"], req["comedications"], n_draws, seed)
 
 
-def calculator_sweep_uncached(pk: dict, n_draws: int = SWEEP_DRAWS,
+def calculator_sweep_uncached(pk: dict, comedications=None, n_draws: int = SWEEP_DRAWS,
                               seed: int = DEFAULT_SEED) -> dict:
     """Dose per kg across the age grid: p05/p50/p95 of the seeded draws, and weight-linear.
 
     Safety bounds are left out of the draws (as in dose_uncertainty_interval) so they do not
-    truncate the band; they are returned for the chart instead. A point the engine blocks
-    (e.g. oral with unknown F) has null quantiles. Raises ValueError like calculator_dose.
+    truncate the band. Instead each point reports the share of its draws past each bound,
+    and `alerts` names the ages where the median is past one (CLAUDE.md safety-bounds rule).
+    A point the engine blocks (e.g. oral with unknown F) has null quantiles and its
+    `block_reason`; when every point is blocked the sweep is `blocked` with that reason.
+    Raises ValueError like calculator_dose.
     """
     base = _pk_kwargs(pk)
+    grid = sweep_grid()
+    # Interactions are assessed once (the multipliers are age-free); the report is for the
+    # first grid child only in its dose fields, so those are dropped from the sweep's copy.
+    first = grid[0]
+    _, interactions = _with_interactions(
+        dict(base, weight_kg=first["weight_kg"], age_years=first["age_years"],
+             gestational_age_weeks=first["gestational_age_weeks"],
+             postnatal_age_weeks=first["postnatal_age_weeks"]), comedications)
+    if interactions and interactions["pathway_modifiers"]:
+        base = dict(base, pathway_modifiers=interactions["pathway_modifiers"])
     unbounded = {k: v for k, v in base.items() if k not in SAFETY_BOUNDS}
     draws = curve_draws(base["fm"], n_draws, seed)
     adult = base.get("adult_dose_mg_per_day")
     linear = adult / 70.0 if adult is not None else None
+    toxic, effective = (base.get(k) for k in SAFETY_BOUNDS)
     points = []
-    for p in sweep_grid():
+    for p in grid:
         child = dict(unbounded, weight_kg=p["weight_kg"], age_years=p["age_years"],
                      gestational_age_weeks=p["gestational_age_weeks"],
                      postnatal_age_weeks=p["postnatal_age_weeks"])
-        doses = [r.recommended_dose_mg_per_kg_per_day
-                 for r in (compute_pediatric_dose(maturation=c, **child) for c in draws)]
+        published = compute_pediatric_dose(**child)
+        doses = [] if published.blocked else [
+            r.recommended_dose_mg_per_kg_per_day
+            for r in (compute_pediatric_dose(maturation=c, **child) for c in draws)]
         doses = [d for d in doses if d is not None]
-        q = _quantiles(doses) or {"p05": None, "p50": None, "p95": None}
-        points.append({**p, **q, "weight_linear": linear})
+        q = quantiles(doses) or {"p05": None, "p50": None, "p95": None}
+        share = lambda past: sum(map(past, doses)) / len(doses) if doses else None  # noqa: E731
+        points.append({
+            **p, **q, "n_valid": len(doses), "weight_linear": linear,
+            "block_reason": published.block_reason or None,
+            "share_above_toxic": share(lambda d: d > toxic) if toxic is not None else None,
+            "share_below_effective": (share(lambda d: d < effective)
+                                      if effective is not None else None),
+        })
+    dosed = [p for p in points if p["p50"] is not None]
+    alerts = []
+    for bound, name, past in ((toxic, "above the toxic", lambda d, b: d > b),
+                              (effective, "below the minimum effective", lambda d, b: d < b)):
+        hit = [p for p in dosed if bound is not None and past(p["p50"], bound)]
+        if hit:
+            alerts.append(f"SAFETY BOUND: the engine median dose is {name} dose "
+                          f"({bound:g} mg/kg/day) at {len(hit)} of {len(dosed)} ages, from "
+                          f"{_age_text(hit[0])} to {_age_text(hit[-1])}.")
     out = {
         "kind": ("Engine dose per kg across age at median weight-for-age, 90% "
                  "parameter-uncertainty band (maturation TM50/Hill only)"),
         "units": "mg/kg/day",
         "level": 0.90, "n_draws": n_draws, "seed": seed,
         "points": points,
+        "blocked": not dosed,
+        "block_reason": (points[0]["block_reason"] or "No dose at any age.") if not dosed else None,
+        "alerts": alerts,
         "weight_linear_basis": "adult dose / 70 kg at every age (naive linear scaling)",
         "toxic_dose_mg_per_kg_per_day": base.get("toxic_dose_mg_per_kg_per_day"),
         "effective_dose_mg_per_kg_per_day": base.get("effective_dose_mg_per_kg_per_day"),
         "growth_reference": GROWTH_CITATIONS,
+        "dosing_weight": "total body weight (median for age); a size descriptor needs the "
+                         "child's own height, so it applies to the single dose only",
     }
+    if interactions is not None:
+        out["interactions"] = {k: interactions[k] for k in
+                               ("comedications", "pathway_modifiers", "alerts", "flags")}
     return _ungraded(out, pk)

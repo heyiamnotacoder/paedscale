@@ -320,3 +320,11 @@ A code review of the Amendment 2 commit found the defects below. This amendment 
   replicates) were run before and after the move: every CSV, JSON and PNG was byte-identical
   apart from provenance fields, and the PDFs differed only in their `/CreationDate`. Outputs were
   not re-committed.
+- **2026-12-01 (post-scoring), uncertainty draws factored out; benchmark unchanged.**
+  `engine/uncertainty.py` now draws its maturation curves through one generator,
+  `curve_draws`, shared with the web calculator's age sweep (issue #16). It consumes the
+  random stream in the same order as before. `benchmark.run` (10,000 replicates) and
+  `benchmark.external.score` (all four sets, 200 replicates) were re-run against the outputs of
+  the 2026-11-30 entry: every CSV and JSON identical apart from provenance fields, every PNG
+  pixel-identical, and the PDFs differ only in their metadata (`/CreationDate`, and the
+  engine commit in `/Subject`). Outputs were not re-committed.

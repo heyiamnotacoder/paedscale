@@ -69,6 +69,21 @@ def sample_curve(params: dict, rng: random.Random, fields=tuple(PARAMETERS)) -> 
     return out
 
 
+def curve_draws(pathways, n_draws: int, seed: int) -> list[dict]:
+    """`n_draws` seeded sets of maturation curves: the listed pathways sampled from their
+    published CIs, every other curve at its published value. One generator for the
+    single-dose band and the calculator's age sweep, so both see the same draws."""
+    rng = random.Random(seed)
+    vary = set(pathways)
+    return [{k: (sample_curve(v, rng) if k in vary else v) for k, v in MATURATION.items()}
+            for _ in range(n_draws)]
+
+
+def quantiles(xs: list[float]) -> Optional[dict]:
+    """p05 / p50 / p95 of `xs` (type-7 interpolation), or None when empty."""
+    return _quantiles(xs)
+
+
 def _quantiles(xs: list[float]) -> Optional[dict]:
     if not xs:
         return None
@@ -153,13 +168,12 @@ def dose_uncertainty_interval(
         curves = {k: (sample_curve(v, rng, fields) if k in vary else v) for k, v in MATURATION.items()}
         return compute_pediatric_dose(maturation=curves, **unbounded)
 
-    rng = random.Random(seed)
     dose_kg: list[float] = []
     dose_day: list[float] = []
     cls: list[float] = []
     hls: list[float] = []
-    for _ in range(n_draws):
-        r = run(set(maturing), rng)
+    for curves in curve_draws(maturing, n_draws, seed):
+        r = compute_pediatric_dose(maturation=curves, **unbounded)
         cls.append(r.cl_child_l_h)
         hls.append(r.half_life_h)
         if r.recommended_dose_mg_per_kg_per_day is not None:

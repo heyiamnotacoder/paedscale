@@ -381,11 +381,15 @@ class CalculatorChild(BaseModel):
     pma_weeks: float | None = None
     gestational_age_weeks: float | None = None
     postnatal_age_weeks: float | None = None
+    height_cm: float | None = Field(default=None, gt=0)
+    sex: Literal["female", "male"] | None = None
+    size_descriptor: Literal["tbw", "ibw", "lbw", "adjbw"] | None = None
 
 
 class CalculatorDoseRequest(BaseModel):
     pk: CalculatorPK
     child: CalculatorChild
+    comedications: list[str] | None = None
 
 
 def _enforce_sources(pk: CalculatorPK) -> dict:
@@ -403,13 +407,14 @@ def calculator_dose_endpoint(req: CalculatorDoseRequest):
     """One child: engine dose + 90% parameter-uncertainty band + flags. Ungraded."""
     pk = _enforce_sources(req.pk)
     try:
-        return calculator_dose(pk, req.child.model_dump())
+        return calculator_dose(pk, req.child.model_dump(), req.comedications)
     except ValueError as e:  # unusable ages, unknown pathway: the request's fault
         raise HTTPException(400, str(e))
 
 
 class CalculatorSweepRequest(BaseModel):
     pk: CalculatorPK
+    comedications: list[str] | None = None
 
 
 @app.post("/calculator/sweep")
@@ -418,6 +423,6 @@ def calculator_sweep_endpoint(req: CalculatorSweepRequest):
     90% band and the weight-linear line. Same inputs as /calculator/dose minus the child."""
     pk = _enforce_sources(req.pk)
     try:
-        return calculator_sweep(pk)
+        return calculator_sweep(pk, req.comedications)
     except ValueError as e:
         raise HTTPException(400, str(e))

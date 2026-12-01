@@ -88,6 +88,12 @@
   .qc-chart .bound.toxic{stroke:var(--red)} .qc-chart .bound.effective{stroke:var(--ink-2)}
   .qc-chart .child{fill:var(--card);stroke:var(--ink);stroke-width:2.5}
   .qc-chart .child-lbl{fill:var(--ink);font-size:12px;font-weight:600}
+  .qc-chart .past{fill:var(--red)}
+  .qc-table summary{cursor:pointer;font-size:.86rem;font-weight:600;color:var(--ink-2);margin-top:12px}
+  .qc-table table{border-collapse:collapse;width:100%;font-size:.82rem;font-variant-numeric:tabular-nums}
+  .qc-table th,.qc-table td{padding:6px 10px;border-bottom:1px solid var(--line-2);text-align:right;white-space:nowrap}
+  .qc-table th:first-child,.qc-table td:first-child{text-align:left}
+  .qc-table tr.past td{color:var(--red);font-weight:600}
   @media(max-width:560px){
     .qc-wrap{padding:20px 16px 60px}
     .qc-row,.qc-row.pw{grid-template-columns:1fr}
@@ -1328,6 +1334,13 @@
           <label><input type="radio" name="qc-route" value="iv" checked><span class="opt">IV</span></label>
           <label><input type="radio" name="qc-route" value="oral"><span class="opt">Oral</span></label>
         </div></div>
+      <details class="field" id="qc-bounds"><summary style="cursor:pointer;font-size:.86rem;font-weight:600;color:var(--ink-2)">Safety bounds (optional, sourced)</summary>
+        <div class="qc-row" style="margin-top:10px"><div class="field"><label for="qc-toxic">Toxic dose (mg/kg/day)</label><input id="qc-toxic" type="number" step="any" min="0"></div>
+          <div class="field"><label for="qc-toxic-src">Source</label><input id="qc-toxic-src" placeholder="PMID, DOI or DailyMed set ID"></div></div>
+        <div class="qc-row"><div class="field"><label for="qc-eff">Minimum effective dose (mg/kg/day)</label><input id="qc-eff" type="number" step="any" min="0"></div>
+          <div class="field"><label for="qc-eff-src">Source</label><input id="qc-eff-src" placeholder="PMID, DOI or DailyMed set ID"></div></div>
+        <div class="hint">A dose above the toxic bound is withheld; one below the effective bound is flagged.</div>
+      </details>
       <div class="qc-row" id="qc-f-row" hidden><div class="field"><label for="qc-f">Oral bioavailability F (0–1)</label><input id="qc-f" type="number" step="any" min="0" max="1"></div>
         <div class="field"><label for="qc-f-src">Source</label><input id="qc-f-src" placeholder="PMID, DOI or DailyMed set ID"></div></div>
 
@@ -1339,6 +1352,26 @@
       <div class="grid2">
         <div class="field"><label for="qc-pma">PMA (weeks) <span style="font-weight:400;color:var(--ink-3)">(under 2 y)</span></label><input id="qc-pma" type="number" step="0.1" min="0"></div>
         <div class="field"><label for="qc-ga">Gestational age at birth (weeks)</label><input id="qc-ga" type="number" step="0.1" min="0"></div>
+      </div>
+      <div class="field">
+        <label>Dosing weight</label>
+        <div class="seg size-seg" role="group" aria-label="Weight the dose is built on">
+          <label><input type="radio" name="qc-size" value="tbw" checked><span class="opt">Total</span></label>
+          <label><input type="radio" name="qc-size" value="ibw"><span class="opt">Ideal</span></label>
+          <label><input type="radio" name="qc-size" value="lbw"><span class="opt">Lean</span></label>
+          <label><input type="radio" name="qc-size" value="adjbw"><span class="opt">Adjusted</span></label>
+        </div>
+        <div class="grid2" style="margin-top:10px">
+          <div><label for="qc-height">Height (cm) <span style="font-weight:400;color:var(--ink-3)">(optional)</span></label><input id="qc-height" type="number" step="0.5" min="0"></div>
+          <div><label for="qc-sex">Sex <span style="font-weight:400;color:var(--ink-3)">(optional)</span></label>
+            <select id="qc-sex"><option value="">Not given</option><option value="female">Female</option><option value="male">Male</option></select></div>
+        </div>
+        <div class="hint">Total body weight is the default. Ideal, lean and adjusted weight need height (ideal and adjusted also sex), from 2 to under 20 years. The age chart always uses median weight for age.</div>
+      </div>
+      <div class="field">
+        <label for="qc-comeds">Other medicines <span style="font-weight:400;color:var(--ink-3)">(optional)</span></label>
+        <input id="qc-comeds" type="text" placeholder="e.g. clarithromycin, rifampicin — comma-separated" autocomplete="off">
+        <div class="hint">Only cited CYP inhibitors and inducers adjust clearance. Anything else is listed as not assessed, which is not evidence of safety.</div>
       </div>
       <button class="btn go" type="submit" id="qc-go" style="width:100%;margin-top:10px;padding:14px">Calculate</button>
       <div id="qc-err" class="qc-err" role="alert"></div>
@@ -2416,11 +2449,20 @@ function qcPayload(){
   if(!pk.drug) missing.unshift("the drug");
   if(missing.length) throw new Error(`Enter ${missing.join(", ")}.`);
   if(pk.route==="oral") pk.oral_bioavailability = qcSourced("qc-f");
+  if(qcNum("qc-toxic")!=null) pk.toxic_dose_mg_per_kg_per_day = {value:qcNum("qc-toxic"), source:$("qc-toxic-src").value.trim()};
+  if(qcNum("qc-eff")!=null) pk.effective_dose_mg_per_kg_per_day = {value:qcNum("qc-eff"), source:$("qc-eff-src").value.trim()};
   const child = {age_years:qcNum("qc-age"), weight_kg:qcNum("qc-weight")};
   if(child.age_years==null || child.weight_kg==null) throw new Error("Enter the child’s age and weight.");
   if(qcNum("qc-pma")!=null) child.pma_weeks = qcNum("qc-pma");
   if(qcNum("qc-ga")!=null) child.gestational_age_weeks = qcNum("qc-ga");
-  return {pk, child};
+  if(qcNum("qc-height")!=null) child.height_cm = qcNum("qc-height");
+  if($("qc-sex").value) child.sex = $("qc-sex").value;
+  const size = (document.querySelector('input[name="qc-size"]:checked')||{}).value || "tbw";
+  if(size !== "tbw") child.size_descriptor = size;
+  const body = {pk, child};
+  const comeds = splitList($("qc-comeds").value);
+  if(comeds.length) body.comedications = comeds;
+  return body;
 }
 function qcDetail(j){
   const d = j && j.detail;
@@ -2445,8 +2487,10 @@ function qcResultHtml(d){
        + `<div><div class="k">Clearance</div><div class="v">${fmtDose(d.cl_child_l_h)} L/h</div><div class="r">${Math.round(d.cl_fraction_of_adult*100)}% of adult · 90%: ${qcBand(pu.cl_child_l_h,"L/h")}</div></div>`
        + `<div><div class="k">Half-life</div><div class="v">${fmtDose(d.half_life_h)} h</div><div class="r">90%: ${qcBand(pu.half_life_h,"h")}</div></div>`
        + `</div><div class="hint">PMA ${fmtDose(d.pma_weeks)} weeks · ${esc(d.dose_basis||"")}</div>`;
-    h += paramUncertaintyHtml(d.parameter_uncertainty, null);
+    h += paramUncertaintyHtml(d.parameter_uncertainty, d.recommended_dose_mg_per_kg_per_day);
+    h += bodySizeHtml(d.body_size);
   }
+  h += interactionsHtml(d.interactions, d.blocked);
   if((d.warnings||[]).length) h += `<div class="sec"><h3>Flags</h3>` + d.warnings.map(w=>`<div class="flag${isStopFlag(w)?" stop":""}">${esc(w)}</div>`).join("") + `</div>`;
   h += `<div class="hint">Sources you gave: ` + Object.entries(d.pk_sources||{}).map(([k,v])=>`${esc(k)} ${esc(v)}`).join(" · ") + `</div></div>`;
   return h;
@@ -2458,18 +2502,33 @@ function qcAgeLabel(p){
   const d = p.postnatal_age_days;
   return d<31 ? `${fmtDose(d)} days` : d<730 ? `${fmtDose(d/30.4375)} months` : `${fmtDose(p.age_years)} years`;
 }
+// Runs of consecutive dosed points: a blocked age breaks the line instead of being bridged.
+function qcRuns(points){
+  const runs = [[]];
+  points.forEach(p => { if(p.p50==null){ if(runs[runs.length-1].length) runs.push([]); } else runs[runs.length-1].push(p); });
+  return runs.filter(r => r.length);
+}
+function qcPastBound(p, sw){
+  const t = sw.toxic_dose_mg_per_kg_per_day, e = sw.effective_dose_mg_per_kg_per_day;
+  return p.p50!=null && ((t!=null && p.p50 > t) || (e!=null && p.p50 < e));
+}
+function qcChildMark(sw, d){
+  if(!d || d.blocked || d.recommended_dose_mg_per_kg_per_day==null || d.pma_weeks==null) return null;
+  const last = sw.points[sw.points.length-1].pma_weeks;
+  return {x:Math.min(Math.max(d.pma_weeks,24),last), y:d.recommended_dose_mg_per_kg_per_day, clamped:d.pma_weeks>last};
+}
 function qcSweepSvg(sw, d){
-  const pts = sw.points.filter(p=>p.p50!=null);
-  if(pts.length<2) return "";
+  const runs = qcRuns(sw.points), pts = runs.flat();
+  if(!pts.length) return "";
   const W=720, H=340, L=56, R=16, T=16, B=44;
-  const x0=Math.log(24), x1=Math.log(pts[pts.length-1].pma_weeks);
-  const child = d && !d.blocked && d.recommended_dose_mg_per_kg_per_day!=null ? {x:Math.min(Math.max(d.pma_weeks,24),Math.exp(x1)), y:d.recommended_dose_mg_per_kg_per_day} : null;
+  const x0=Math.log(24), x1=Math.log(sw.points[sw.points.length-1].pma_weeks);
+  const child = qcChildMark(sw, d);
   const ys = pts.map(p=>p.p95).concat(pts.map(p=>p.weight_linear||0), child?[child.y]:[], [sw.toxic_dose_mg_per_kg_per_day||0, sw.effective_dose_mg_per_kg_per_day||0]);
   const yMax = Math.max(...ys)*1.12;
   const X = v => (L + (W-L-R)*(Math.log(v)-x0)/(x1-x0)).toFixed(1);
   const Y = v => (T + (H-T-B)*(1 - v/yMax)).toFixed(1);
-  const path = (key) => pts.map((p,i)=>`${i?"L":"M"}${X(p.pma_weeks)},${Y(p[key])}`).join("");
-  const band = pts.map(p=>`${X(p.pma_weeks)},${Y(p.p95)}`).concat(pts.slice().reverse().map(p=>`${X(p.pma_weeks)},${Y(p.p05)}`)).join(" ");
+  const path = (run, key) => run.map((p,i)=>`${i?"L":"M"}${X(p.pma_weeks)},${Y(p[key])}`).join("");
+  const band = run => run.map(p=>`${X(p.pma_weeks)},${Y(p.p95)}`).concat(run.slice().reverse().map(p=>`${X(p.pma_weeks)},${Y(p.p05)}`)).join(" ");
   const step = Math.pow(10, Math.floor(Math.log10(yMax/4))), nice = [1,2,2.5,5,10].map(m=>m*step).find(v=>yMax/v<=6);
   let g = "";
   for(let v=0; v<=yMax; v+=nice) g += `<line class="grid" x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="tick" x="${L-8}" y="${(+Y(v)+4).toFixed(1)}" text-anchor="end">${nice>=1 ? v.toFixed(0) : +v.toPrecision(3)}</text>`;
@@ -2477,32 +2536,51 @@ function qcSweepSvg(sw, d){
   let marks = "";
   const bound = (v, cls) => v!=null ? `<line class="bound ${cls}" x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}"/>` : "";
   marks += bound(sw.toxic_dose_mg_per_kg_per_day,"toxic") + bound(sw.effective_dose_mg_per_kg_per_day,"effective");
-  if(pts[0].weight_linear!=null) marks += `<path class="linear" d="${path("weight_linear")}"/>`;
-  if(child) marks += `<circle class="child" cx="${X(child.x)}" cy="${Y(child.y)}" r="6"/><text class="child-lbl" x="${X(child.x)}" y="${(+Y(child.y)-12).toFixed(1)}" text-anchor="middle">this child</text>`;
-  const aria = `Dose per kg against age from a 24-week preterm newborn to 18 years. Median rises from ${fmtDose(pts[0].p50)} to ${fmtDose(Math.max(...pts.map(p=>p.p50)))} mg/kg/day and ends at ${fmtDose(pts[pts.length-1].p50)}`
+  if(pts[0].weight_linear!=null) marks += `<path class="linear" d="M${X(24)},${Y(pts[0].weight_linear)}L${X(Math.exp(x1))},${Y(pts[0].weight_linear)}"/>`;
+  marks += pts.filter(p=>qcPastBound(p, sw)).map(p=>`<circle class="past" cx="${X(p.pma_weeks)}" cy="${Y(p.p50)}" r="3.5"/>`).join("");
+  if(child) marks += `<circle class="child" cx="${X(child.x)}" cy="${Y(child.y)}" r="6"/><text class="child-lbl" x="${X(child.x)}" y="${(+Y(child.y)-12).toFixed(1)}" text-anchor="${child.clamped?"end":"middle"}">this child${child.clamped?" (older than 18 y)":""}</text>`;
+  const aria = `Dose per kg against age from a 24-week preterm newborn to 18 years. Median from ${fmtDose(pts[0].p50)} to a peak of ${fmtDose(Math.max(...pts.map(p=>p.p50)))} mg/kg/day, ending at ${fmtDose(pts[pts.length-1].p50)}`
     + (pts[0].weight_linear!=null ? `; weight-linear line ${fmtDose(pts[0].weight_linear)} mg/kg/day at every age` : "")
     + (child ? `; this child ${fmtDose(child.y)} mg/kg/day at ${fmtDose(d.pma_weeks)} weeks postmenstrual age` : "") + `. The data table below lists every point.`;
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}"><title>Dose per kg across age, with 90% parameter-uncertainty band</title>`
     + g + `<line class="axis" x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}"/><line class="axis" x1="${L}" x2="${L}" y1="${T}" y2="${H-B}"/>`
-    + `<polygon class="band" points="${band}"/><path class="median" d="${path("p50")}"/>` + marks
+    + runs.map(r=>`<polygon class="band" points="${band(r)}"/><path class="median" d="${path(r,"p50")}"/>`).join("") + marks
     + `<text class="tick" x="${L}" y="${H-4}">age (log scale; preterm points are newborns by gestation)</text>`
     + `<text class="tick" x="12" y="${T+4}" transform="rotate(-90 12 ${T+4})" text-anchor="end">mg/kg/day</text></svg>`;
 }
+const QC_CSV_COLUMNS = [["age","age"],["gestational_age_weeks","GA (wk)"],["postnatal_age_days","postnatal age (d)"],["pma_weeks","PMA (wk)"],["weight_kg","weight (kg)"],["p05","p05 (mg/kg/day)"],["p50","p50 (mg/kg/day)"],["p95","p95 (mg/kg/day)"],["weight_linear","weight-linear (mg/kg/day)"],["n_valid","draws"]];
+function qcRows(sw){ return sw.points.map(p => Object.assign({age:qcAgeLabel(p)}, p)); }
+function qcTableHtml(sw){
+  const cell = (k, v) => v==null ? "—" : k==="age" ? esc(v) : typeof v==="number" ? (k==="n_valid" ? v : fmtDose(v)) : esc(String(v));
+  return `<details class="qc-table" id="qc-table"><summary>Data table (${sw.points.length} ages)</summary><div class="table-scroll" style="margin-top:8px"><table>`
+    + `<caption class="hint" style="text-align:left;padding:8px 10px">Engine dose per kg at the median weight for each age; p05–p95 is the 90% parameter-uncertainty band.</caption>`
+    + `<thead><tr>${QC_CSV_COLUMNS.map(([,h])=>`<th scope="col">${esc(h)}</th>`).join("")}</tr></thead><tbody>`
+    + qcRows(sw).map(r=>`<tr${qcPastBound(r, sw)?' class="past"':""}>${QC_CSV_COLUMNS.map(([k])=>`<td>${cell(k, r[k])}</td>`).join("")}</tr>`).join("")
+    + `</tbody></table></div></details>`;
+}
 function qcSweepHtml(sw, d){
-  const svg = qcSweepSvg(sw, d);
-  if(!svg) return "";
-  return `<div class="calc-card" style="margin-top:20px" id="qc-sweep-card"><div class="qc-ungraded">${esc(sw.label)}</div>`
-    + `<div class="sec"><h3>Dose across age</h3><div class="qc-chart" id="qc-chart">${svg}</div>`
+  let h = `<div class="calc-card" style="margin-top:20px" id="qc-sweep-card"><div class="qc-ungraded">${esc(sw.label)}</div><div class="sec"><h3>Dose across age</h3>`;
+  if(sw.blocked) return h + `<div class="stopbanner"><div class="ico">⛔</div><div><b>No dose at any age</b><div class="msg">${esc(sw.block_reason)}</div></div></div></div></div>`;
+  if((sw.alerts||[]).length) h += `<div class="pu-warn" role="alert" id="qc-sweep-alerts">⚠ ${sw.alerts.map(esc).join("<br>⚠ ")}</div>`;
+  const child = qcChildMark(sw, d);
+  h += `<div class="qc-chart" id="qc-chart">${qcSweepSvg(sw, d)}</div>`
     + `<div class="pu-legend"><span><span class="sw" style="background:var(--teal-wash);border:1px solid var(--teal)"></span>90% parameter-uncertainty band</span>`
     + `<span><span class="sw" style="background:var(--teal-deep);height:3px;width:16px"></span>Engine median</span>`
     + `<span><span class="sw" style="background:var(--amber);height:3px;width:16px"></span>Weight-linear (adult dose ÷ 70 kg)</span>`
-    + (d && !d.blocked ? `<span><span class="sw" style="border:2px solid var(--ink);border-radius:50%"></span>This child</span>` : "")
+    + (child ? `<span><span class="sw" style="border:2px solid var(--ink);border-radius:50%"></span>This child</span>` : "")
     + (sw.toxic_dose_mg_per_kg_per_day!=null ? `<span><span class="sw" style="background:var(--red);height:2px;width:16px"></span>Toxic threshold</span>` : "")
     + (sw.effective_dose_mg_per_kg_per_day!=null ? `<span><span class="sw" style="background:var(--ink-2);height:2px;width:16px"></span>Effective threshold</span>` : "")
-    + `</div><div class="hint" style="margin-top:8px">Each age uses the median weight for that age (${sw.growth_reference.length} growth references, below). `
+    + (sw.points.some(p=>qcPastBound(p, sw)) ? `<span><span class="sw" style="background:var(--red);border-radius:50%"></span>Median past a bound</span>` : "")
+    + `</div><div class="hint" style="margin-top:8px">Each age uses the median weight for that age. `
+    + (child ? `This child is plotted at their own weight${d.body_size && d.body_size.descriptor!=="tbw" ? " and chosen dosing weight" : ""}, so they can sit off the curve. ` : "")
     + `Where the dashed line sits above the band, scaling the adult dose by weight alone would over-dose: the organs that clear the drug are still maturing. `
-    + `The band covers published maturation-parameter uncertainty only (${sw.n_draws} seeded draws), not differences between children.</div>`
+    + `The band covers published maturation-parameter uncertainty only (${sw.n_draws} seeded draws), not differences between children.`
+    + (sw.points.some(p=>p.p50==null) ? ` Gaps are ages the engine refuses to dose.` : "") + `</div>`
+    + (sw.interactions && Object.keys(sw.interactions.pathway_modifiers||{}).length
+       ? `<div class="hint">Co-medication adjustment applied at every age: ` + Object.entries(sw.interactions.pathway_modifiers).map(([k,v])=>`${esc(PATHWAY_LABEL[k]||k)} clearance × ${(+v).toFixed(2)}`).join(", ") + ` (cited values, see Interactions above).</div>` : "")
+    + qcTableHtml(sw)
     + `<div class="hint">Growth references: ${sw.growth_reference.map(esc).join(" · ")}</div></div></div>`;
+  return h;
 }
 async function qcRun(e){
   if(e) e.preventDefault();
@@ -2511,8 +2589,13 @@ async function qcRun(e){
   $("qc-go").disabled = true;
   try{
     const body = qcPayload();
-    const [d, sw] = await Promise.all([qcPost("/calculator/dose", body), qcPost("/calculator/sweep", {pk: body.pk})]);
-    $("qc-result").innerHTML = qcResultHtml(d) + qcSweepHtml(sw, d);
+    const swBody = {pk: body.pk};
+    if(body.comedications) swBody.comedications = body.comedications;
+    // The dose stands on its own: a failed sweep must not hide it.
+    const [d, sw] = await Promise.allSettled([qcPost("/calculator/dose", body), qcPost("/calculator/sweep", swBody)]);
+    if(d.status === "rejected") throw d.reason;
+    $("qc-result").innerHTML = qcResultHtml(d.value)
+      + (sw.status === "fulfilled" ? qcSweepHtml(sw.value, d.value) : `<div class="flag stop">Age chart unavailable: ${esc(sw.reason.message)}</div>`);
   }catch(err){
     $("qc-err").innerHTML = `<div class="flag stop">${esc(err.message)}</div>`;
   }finally{ $("qc-go").disabled = false; }
