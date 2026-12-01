@@ -2467,7 +2467,7 @@ function qcPathwayRow(key, frac, src){
   const opts = Object.keys(PATHWAY_LABEL).map(k=>`<option value="${k}"${k===key?" selected":""}>${esc(PATHWAY_LABEL[k])}</option>`).join("");
   const n = ++qcPathwaySeq;   // never reused, so ids stay unique after a row is removed
   row.innerHTML = `<div class="field"><label for="qc-pw-${n}">Pathway</label><select id="qc-pw-${n}" class="qc-pw-key">${opts}</select></div>`
-    + `<div class="field"><label for="qc-pw-f-${n}">Fraction</label><input id="qc-pw-f-${n}" class="qc-pw-frac" type="number" step="any" min="0" max="1" value="${frac??""}"></div>`
+    + `<div class="field"><label for="qc-pw-f-${n}">Fraction</label><input id="qc-pw-f-${n}" class="qc-pw-frac" type="number" step="any" min="0" max="1" value="${esc(String(frac??""))}"></div>`
     + `<div class="field"><label for="qc-pw-s-${n}">Source</label><input id="qc-pw-s-${n}" class="qc-pw-src" placeholder="PMID, DOI or DailyMed set ID" value="${esc(src||"")}"></div>`
     + `<button type="button" class="x" aria-label="Remove pathway">✕</button>`;
   row.querySelector(".x").onclick = () => { if($("qc-pathways").children.length > 1) row.remove(); };
@@ -2497,7 +2497,7 @@ function qcPayload(){
   if(qcNum("qc-ga")!=null) child.gestational_age_weeks = qcNum("qc-ga");
   if(qcNum("qc-height")!=null) child.height_cm = qcNum("qc-height");
   if($("qc-sex").value) child.sex = $("qc-sex").value;
-  const size = (document.querySelector('input[name="qc-size"]:checked')||{}).value || "tbw";
+  const size = qcSize();
   if(size !== "tbw") child.size_descriptor = size;
   const body = {pk, child};
   const comeds = splitList($("qc-comeds").value);
@@ -2515,7 +2515,8 @@ async function qcPost(path, body){
   if(!res.ok) throw new Error(qcDetail(j));
   return j;
 }
-function qcBand(q, unit){ return q ? `${fmtDose(q.p05)}–${fmtDose(q.p95)} ${unit}` : ""; }
+function qcBand(q, unit){ return q ? `${fmtDose(q.p05)}–${fmtDose(q.p95)} ${unit}` : "not available"; }
+function qcSize(){ return (document.querySelector('input[name="qc-size"]:checked')||{}).value || "tbw"; }
 function qcResultHtml(d){
   const pu = d.parameter_uncertainty || {};
   let h = `<div class="calc-card" style="margin-top:20px" id="qc-dose-card"><div class="qc-ungraded" id="qc-ungraded">${esc(d.label)}<div style="font-weight:400;font-size:.84rem">Decision support, not a prescription. A starting point to check against a guideline and the child.</div></div>`;
@@ -2627,19 +2628,26 @@ function qcSweepHtml(sw, d){
     + `<div class="qc-actions"><button class="btn ghost" type="button" id="qc-csv">Download CSV</button>`
     + `<button class="btn ghost" type="button" id="qc-share">Copy share link</button>`
     + `<input id="qc-link" readonly hidden aria-label="Share link"></div>`
-    + `<div class="hint">The link carries the PK, its sources and the child’s age, weight, height and sex in the part after #, which your browser never sends to a server. No name or record number.</div>`
+    + `<div class="hint">The link carries the PK, its sources and the child’s age, weight, height and sex (plus PMA, gestation, dosing weight and co-medications) in the part after #. That part is not sent when the link is opened, but the page then posts the values to this server to compute the dose, as it does when you type them, and the link is saved in browser history. Do not type a name or record number into any field.</div>`
     + `<div class="hint">Growth references: ${sw.growth_reference.map(esc).join(" · ")}</div></div></div>`;
   return h;
 }
 /* ---- shareable link: form state in the URL fragment (never sent to the server) ---- */
 const QC_FIELDS = ["qc-drug","qc-metric","qc-cl","qc-cl-src","qc-vd","qc-vd-src","qc-dose","qc-dose-src","qc-f","qc-f-src","qc-toxic","qc-toxic-src","qc-eff","qc-eff-src","qc-comeds","qc-age","qc-weight","qc-pma","qc-ga","qc-height","qc-sex"];
 function qcState(){
-  const st = {v:1, f:{}, route:qcRoute(), size:(document.querySelector('input[name="qc-size"]:checked')||{}).value || "tbw",
+  const st = {v:1, f:{}, route:qcRoute(), size:qcSize(),
     pw:[...$("qc-pathways").querySelectorAll(".qc-row")].map(r=>[r.querySelector(".qc-pw-key").value, r.querySelector(".qc-pw-frac").value, r.querySelector(".qc-pw-src").value])};
   QC_FIELDS.forEach(id => { const v = $(id).value; if(v!=="") st.f[id] = v; });
   return st;
 }
+function qcValidState(st){
+  const str = v => typeof v === "string";
+  return st && typeof st === "object" && st.v === 1
+    && (st.f == null || (typeof st.f === "object" && Object.values(st.f).every(str)))
+    && (st.pw == null || (Array.isArray(st.pw) && st.pw.every(r => Array.isArray(r) && r.length === 3 && r.every(str))));
+}
 function qcApplyState(st){
+  if(!qcValidState(st)) throw new Error("This share link is damaged or from another version.");
   QC_FIELDS.forEach(id => { $(id).value = (st.f||{})[id] ?? ""; });
   const radio = (name, v) => { const r = document.querySelector(`input[name="${name}"][value="${v}"]`); if(r) r.checked = true; };
   radio("qc-route", st.route || "iv"); radio("qc-size", st.size || "tbw");
@@ -2661,12 +2669,14 @@ async function qcCopyLink(){
 /* ---- CSV: exactly the rows the chart and table draw ---- */
 let qcLast = null;
 function qcCsv(sw, pk){
-  const q = v => { const t = v==null ? "" : String(v); return /[",\n]/.test(t) ? `"${t.replace(/"/g,'""')}"` : t; };
+  const q = v => { let t = v==null ? "" : String(v);
+    if(/^[=+\-@\t\r]/.test(t) && !/^-?\d/.test(t)) t = "'" + t;   // spreadsheet formula guard; negative numbers stay numbers
+    return /[",\n\r]/.test(t) ? `"${t.replace(/"/g,'""')}"` : t; };
   const head = [`# PaedScale quick calculator: ${sw.label}. Decision support, not a prescription.`,
     `# drug: ${pk.drug}; target metric: ${pk.target_metric}; route: ${pk.route}; units: ${sw.units}`,
     `# ${sw.kind}; ${sw.n_draws} draws, seed ${sw.seed}; weight-linear: ${sw.weight_linear_basis}`,
     `# PK sources: ` + Object.entries(sw.pk_sources||{}).map(([k,v])=>`${k} ${v}`).join("; "),
-    `# growth reference: ` + sw.growth_reference.join(" | ")].map(l => l.replace(/[\r\n]+/g," "));
+    `# growth reference: ` + sw.growth_reference.join(" | ")].map(l => q(l.replace(/[\r\n]+/g," ")));
   const rows = qcRows(sw).map(r => QC_CSV_COLUMNS.map(([k]) => q(r[k])).join(","));
   return head.join("\n") + "\n" + QC_CSV_COLUMNS.map(([,h]) => q(h)).join(",") + "\n" + rows.join("\n") + "\n";
 }
@@ -2708,8 +2718,9 @@ document.querySelectorAll('input[name="qc-route"]').forEach(r => r.addEventListe
 (function qcFromLink(){
   const m = location.hash.match(/^#calc=([A-Za-z0-9_-]+)$/);
   if(!m) return;
-  try{ qcApplyState(qcDecode(m[1])); }catch(_){ return; }
   go("quick");
+  try{ qcApplyState(qcDecode(m[1])); }
+  catch(err){ $("qc-err").innerHTML = `<div class="flag stop">${esc(err.message.startsWith("This share link") ? err.message : "This share link could not be read.")}</div>`; return; }
   qcRun();
 })();
 </script>

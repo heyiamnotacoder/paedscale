@@ -137,7 +137,7 @@ def calculator_dose(pk: dict, child: dict, comedications=None) -> dict:
     result = compute_pediatric_dose(**kwargs)
     out = result_to_dict(result)
     if child.get("size_descriptor") is not None:
-            # The full case, interactions included, so the chosen row matches the dose shown.
+        # The full case, interactions included, so the chosen row matches the dose shown.
         out["body_size"] = body_size_payload(result.body_size,
                                              lambda: size_descriptor_comparison(**kwargs))
     out["parameter_uncertainty"] = None
@@ -146,8 +146,10 @@ def calculator_dose(pk: dict, child: dict, comedications=None) -> dict:
         try:
             out["parameter_uncertainty"] = interaction_uncertainty(
                 dose_uncertainty_interval(n_draws=INTERACTIVE_DRAWS, **kwargs), interactions)
-        except Exception:
-            pass
+        except Exception as exc:
+            out.setdefault("warnings", []).append(
+                f"The 90% parameter-uncertainty band could not be computed ({exc}); "
+                "the dose above has no band.")
     if interactions is not None:
         out["interactions"] = interactions
     return _ungraded(out, pk)

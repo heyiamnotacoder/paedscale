@@ -129,7 +129,23 @@ def test_sweep_spans_preterm_to_18_years_with_ordered_bands():
 
 
 def test_sweep_is_reproducible():
-    assert sweep().json() == sweep().json()
+    # Uncached on both sides: the endpoint's LRU would make a repeat call trivially equal.
+    from engine.calculator import calculator_sweep_uncached
+    assert calculator_sweep_uncached(copy.deepcopy(PK)) == calculator_sweep_uncached(copy.deepcopy(PK))
+
+
+def test_a_failed_uncertainty_band_is_flagged_not_silent(monkeypatch):
+    import engine.calculator as calc
+
+    def broken(**_):
+        raise RuntimeError("draws failed")
+    monkeypatch.setattr(calc, "dose_uncertainty_interval", broken)
+    r = dose()
+    assert r.status_code == 200
+    body = r.json()
+    assert body["recommended_dose_mg_per_kg_per_day"] > 0
+    assert body["parameter_uncertainty"] is None
+    assert any("uncertainty band could not be computed" in w for w in body["warnings"])
 
 
 def test_renal_drug_sweep_rises_toward_adult_allometry_under_the_linear_line_in_neonates():
