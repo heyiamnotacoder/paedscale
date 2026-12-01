@@ -1,0 +1,97 @@
+"""AIIMS prospective validation (issue #19): the case report form as a schema.
+
+validate_record is the one check a record passes before analysis: the de-identification gate
+plus the data dictionary (required fields, units, plausible ranges, no unknown fields). The
+data dictionary document is generated from the same schema, so the two cannot drift.
+"""
+
+import copy
+from pathlib import Path
+
+import pytest
+
+from prospective.schema import FIELDS, data_dictionary_markdown, validate_record
+from tests.test_prospective_deid import CLEAN
+
+RECORD = dict(copy.deepcopy(CLEAN), creatinine_method="enzymatic", ecmo=False,
+              therapeutic_hypothermia=False, dialysis_or_crrt=False)
+NEONATE = dict(copy.deepcopy(RECORD), study_id="PS-0002", unit="NICU", age_years=0.03,
+               gestational_age_weeks=31.0, postnatal_age_days=11, weight_kg=1.4, height_cm=40.0)
+
+
+def changed(**kv):
+    r = copy.deepcopy(RECORD)
+    for k, v in kv.items():
+        if v is None:
+            r.pop(k, None)
+        else:
+            r[k] = v
+    return r
+
+
+def test_complete_records_for_a_child_and_a_preterm_neonate_pass():
+    assert validate_record(RECORD) == []
+    assert validate_record(NEONATE) == []
+
+
+@pytest.mark.parametrize("field", ["drug", "sex", "weight_kg", "age_years", "doses", "levels",
+                                   "ecmo", "assay"])
+def test_a_missing_required_field_is_named(field):
+    assert any(p.startswith(f"{field}:") and "required" in p
+               for p in validate_record(changed(**{field: None})))
+
+
+@pytest.mark.parametrize("field, value", [
+    ("drug", "meropenem"), ("weight_kg", 0.1), ("weight_kg", 400), ("age_years", 18.0),
+    ("serum_creatinine_mg_dl", -1), ("sex", "X"), ("unit", "OPD"), ("ecmo", "no"),
+])
+def test_a_value_outside_the_dictionary_is_named_with_its_field(field, value):
+    assert any(p.startswith(f"{field}:") for p in validate_record(changed(**{field: value})))
+
+
+def test_a_field_not_in_the_dictionary_is_refused():
+    assert any("bed_number" in p for p in validate_record(changed(bed_number="12")))
+
+
+def test_identifiers_are_refused_through_the_same_check():
+    assert any("date" in p for p in validate_record(changed(comedications=["12/03/2024"])))
+
+
+def test_an_under_two_needs_postnatal_age_in_days():
+    r = copy.deepcopy(NEONATE)
+    del r["postnatal_age_days"]
+    assert any(p.startswith("postnatal_age_days:") for p in validate_record(r))
+
+
+def test_postnatal_days_must_agree_with_age_in_years():
+    r = dict(copy.deepcopy(NEONATE), postnatal_age_days=200)
+    assert any("disagree" in p for p in validate_record(r))
+
+
+def test_dose_and_level_rows_are_checked_row_by_row():
+    bad = changed(doses=[{"time_h": 0.0, "dose_mg": 0.0, "infusion_h": 1.0}],
+                  levels=[{"time_h": 2.0, "conc_mg_l": 5.0, "blq": False, "time_exact": True,
+                           "note": "x"}])
+    problems = validate_record(bad)
+    assert any(p.startswith("doses[0].dose_mg:") for p in problems)
+    assert any(p.startswith("levels[0].note:") for p in problems)
+
+
+def test_a_below_quantification_level_has_no_number_above_the_limit():
+    bad = changed(levels=[{"time_h": 5.0, "conc_mg_l": 9.0, "blq": True, "time_exact": True}])
+    assert any("blq" in p for p in validate_record(bad))
+    ok = changed(levels=[{"time_h": 5.0, "conc_mg_l": None, "blq": True, "time_exact": True}])
+    assert validate_record(ok) == []
+
+
+def test_a_level_before_the_first_dose_is_refused():
+    bad = changed(levels=[{"time_h": -1.0, "conc_mg_l": 3.0, "blq": False, "time_exact": True}])
+    assert any(p.startswith("levels[0].time_h:") for p in validate_record(bad))
+
+
+def test_the_committed_data_dictionary_is_generated_from_the_schema():
+    doc = Path(__file__).resolve().parents[2] / "docs" / "prospective" / "data_dictionary.md"
+    assert doc.read_text() == data_dictionary_markdown(), (
+        "Regenerate with: python -m prospective.schema > ../docs/prospective/data_dictionary.md")
+    for f in FIELDS:
+        assert f"`{f.name}`" in doc.read_text()
