@@ -1,0 +1,193 @@
+{
+ "drug": "milrinone",
+ "pass": "pass1",
+ "pediatric": [
+  {
+   "pmid": "16551899",
+   "decision": "exclude",
+   "reason": "P4: cardiopulmonary bypass (stage I reconstruction)",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "38613610",
+   "decision": "exclude",
+   "reason": "P4: cardiac surgery with cardiopulmonary bypass pooled with preterm cohort; per 70 kg without age",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "25860636",
+   "decision": "exclude",
+   "reason": "P4: acute kidney injury, some on CRRT",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "15346851",
+   "decision": "exclude",
+   "reason": "P2: typical value only as an age equation, no stated covariate point or cohort central age (under 6 y only)",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "23132395",
+   "decision": "exclude",
+   "reason": "no age: neonates described by gestational age at birth only, no postnatal age or PMA",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "9506650",
+   "decision": "exclude",
+   "reason": "no age: no age stated; not total IV CL: unit (L/kg/min)",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "28099979",
+   "decision": "exclude",
+   "reason": "P2: typical value at a weight (3.4 kg) without a stated age or cohort central age (age range <10 days only)",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "30664589",
+   "decision": "exclude",
+   "reason": "P2: typical value at an unstated median weight, no stated covariate age or cohort central age (ranges only)",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "16690639",
+   "decision": "include",
+   "observations": [
+    {
+     "label": "very preterm infants (<29 wk GA), 3-24 h of age",
+     "preterm": true,
+     "cl": {
+      "value": 35,
+      "unit": "mL/h",
+      "summary": "typical",
+      "quote": "with a population mean clearance (CV%) of 35 ml/h (24%)"
+     },
+     "pna_days": [
+      0.125,
+      1
+     ],
+     "age_quote": "infused from 3 to 24 h of age",
+     "pna_range_days": null,
+     "ga_weeks": null,
+     "ga_range_weeks": null,
+     "pma_weeks": null,
+     "pma_range_weeks": null,
+     "weight_kg": null,
+     "weight_quote": null,
+     "bsa_m2": null,
+     "bsa_quote": null,
+     "height_cm": null,
+     "height_quote": null,
+     "flags": []
+    }
+   ],
+   "flags": [],
+   "reason": ""
+  },
+  {
+   "pmid": "31317556",
+   "decision": "exclude",
+   "reason": "P1: cohort aged <21 y (not restricted to <18 y); typical value is a 70 kg allometric equation without a stated covariate point",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "9459233",
+   "decision": "exclude",
+   "reason": "P4: open heart surgery with cardiopulmonary bypass; no numeric ages",
+   "flags": [],
+   "observations": []
+  }
+ ],
+ "adult": [
+  {
+   "pmid": "9459233",
+   "decision": "exclude",
+   "reason": "adult criteria: infants and children after open heart surgery",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "7669958",
+   "decision": "exclude",
+   "reason": "adult criteria: cardiopulmonary bypass patients, no clearance value",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "41289763",
+   "decision": "exclude",
+   "reason": "not total IV CL: nimodipine study, no milrinone clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "3956560",
+   "decision": "exclude",
+   "reason": "not total IV CL: oral milrinone, renal clearance only",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "36566129",
+   "decision": "exclude",
+   "reason": "not total IV CL: no milrinone clearance value reported",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "6502494",
+   "decision": "include",
+   "flags": [
+    "adult_age_unstated",
+    "adult_weight_missing"
+   ],
+   "values": [
+    {
+     "cl": {
+      "value": 25.9,
+      "unit": "L/h",
+      "summary": "mean",
+      "quote": "In the intravenous study, the renal clearance and total body clearance were 21.1 and 25.9 L/h, respectively"
+     },
+     "weight_kg": null,
+     "weight_quote": null,
+     "age_years": null,
+     "age_quote": null,
+     "flags": []
+    }
+   ],
+   "reason": ""
+  },
+  {
+   "pmid": "31317556",
+   "decision": "exclude",
+   "reason": "adult criteria: pediatric cohort <21 y",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "8092507",
+   "decision": "exclude",
+   "reason": "adult criteria: cardiac surgical patients after cardiopulmonary bypass, no stated age or normal renal function",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "3510771",
+   "decision": "exclude",
+   "reason": "adult criteria: heart failure patients, no stated age; approximate value",
+   "flags": [],
+   "values": []
+  }
+ ]
+}

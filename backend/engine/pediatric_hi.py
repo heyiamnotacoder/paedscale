@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from engine.child_pugh import resolve_calculator_mode, resolve_child_pugh
+from engine.renal import renal_reduction_applied
 from engine.hi_table import (
     apply_hi_resolution,
     oral_high_extraction_abstain,
@@ -68,15 +69,8 @@ def pediatric_hi_should_run(case: dict, fm: Optional[dict] = None) -> bool:
 
 
 def _renal_stacked(case: dict) -> bool:
-    if case.get("renal_impairment"):
-        return True
-    try:
-        frac = case.get("renal_function_fraction")
-        if frac is not None and float(frac) < 0.999:
-            return True
-    except (TypeError, ValueError):
-        pass
-    return False
+    """True only when a renal reduction was actually applied (OF < 1)."""
+    return renal_reduction_applied(case.get("renal_function_fraction"))
 
 
 def pick_pediatric_facade_table(

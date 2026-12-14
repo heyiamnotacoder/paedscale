@@ -1,0 +1,170 @@
+{
+ "kappa_overall": 0.9515222482435595,
+ "both_read": 276,
+ "n_decision_disagreements": 3,
+ "n_value_disagreements": 8,
+ "n_value_agreements": 26,
+ "n_values_compared": 74,
+ "n_values_differ": 3,
+ "drugs_missing_a_pass": [],
+ "per_drug": {
+  "cefazolin": {
+   "both_read": 17,
+   "kappa": 1.0,
+   "decision_disagreements": [],
+   "value_disagreements": [],
+   "value_agreements": 3,
+   "values_compared": 8,
+   "values_differ": 0,
+   "only_pass1": [],
+   "only_pass2": []
+  },
+  "cefotaxime": {
+   "both_read": 28,
+   "kappa": 0.9156626506024097,
+   "decision_disagreements": [
+    "adult 6275776"
+   ],
+   "value_disagreements": [
+    {
+     "kind": "pediatric",
+     "pmid": "2921690"
+    },
+    {
+     "kind": "pediatric",
+     "pmid": "28980166"
+    }
+   ],
+   "value_agreements": 6,
+   "values_compared": 20,
+   "values_differ": 0,
+   "only_pass1": [],
+   "only_pass2": []
+  },
+  "ceftriaxone": {
+   "both_read": 26,
+   "kappa": 1.0,
+   "decision_disagreements": [],
+   "value_disagreements": [
+    {
+     "kind": "pediatric",
+     "pmid": "6088747"
+    },
+    {
+     "kind": "pediatric",
+     "pmid": "6280597"
+    }
+   ],
+   "value_agreements": 2,
+   "values_compared": 4,
+   "values_differ": 1,
+   "only_pass1": [],
+   "only_pass2": []
+  },
+  "digoxin": {
+   "both_read": 53,
+   "kappa": 0.8787185354691076,
+   "decision_disagreements": [
+    "adult 1888643"
+   ],
+   "value_disagreements": [],
+   "value_agreements": 4,
+   "values_compared": 5,
+   "values_differ": 0,
+   "only_pass1": [],
+   "only_pass2": [
+    "adult 3709238",
+    "adult 8243505",
+    "adult 4054206",
+    "adult 2708548"
+   ]
+  },
+  "fentanyl": {
+   "both_read": 63,
+   "kappa": 1.0,
+   "decision_disagreements": [],
+   "value_disagreements": [
+    {
+     "kind": "pediatric",
+     "pmid": "34877660"
+    },
+    {
+     "kind": "pediatric",
+     "pmid": "9134513"
+    }
+   ],
+   "value_agreements": 4,
+   "values_compared": 12,
+   "values_differ": 0,
+   "only_pass1": [],
+   "only_pass2": []
+  },
+  "ganciclovir": {
+   "both_read": 13,
+   "kappa": 1.0,
+   "decision_disagreements": [],
+   "value_disagreements": [],
+   "value_agreements": 1,
+   "values_compared": 4,
+   "values_differ": 0,
+   "only_pass1": [],
+   "only_pass2": []
+  },
+  "levofloxacin": {
+   "both_read": 24,
+   "kappa": 1.0,
+   "decision_disagreements": [],
+   "value_disagreements": [],
+   "value_agreements": 1,
+   "values_compared": 2,
+   "values_differ": 0,
+   "only_pass1": [],
+   "only_pass2": []
+  },
+  "metronidazole": {
+   "both_read": 13,
+   "kappa": 1.0,
+   "decision_disagreements": [],
+   "value_disagreements": [
+    {
+     "kind": "pediatric",
+     "pmid": "23587979"
+    }
+   ],
+   "value_agreements": 2,
+   "values_compared": 6,
+   "values_differ": 2,
+   "only_pass1": [],
+   "only_pass2": []
+  },
+  "milrinone": {
+   "both_read": 20,
+   "kappa": 0.6428571428571426,
+   "decision_disagreements": [
+    "pediatric 16690639"
+   ],
+   "value_disagreements": [],
+   "value_agreements": 1,
+   "values_compared": 1,
+   "values_differ": 0,
+   "only_pass1": [],
+   "only_pass2": []
+  },
+  "sufentanil": {
+   "both_read": 19,
+   "kappa": 1.0,
+   "decision_disagreements": [],
+   "value_disagreements": [
+    {
+     "kind": "pediatric",
+     "pmid": "2950809"
+    }
+   ],
+   "value_agreements": 2,
+   "values_compared": 12,
+   "values_differ": 0,
+   "only_pass1": [],
+   "only_pass2": []
+  }
+ }
+}

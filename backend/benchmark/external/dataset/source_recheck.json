@@ -1,0 +1,118 @@
+{
+ "_about": "Re-check of every value in the frozen primary dataset against its abstract, done after scoring (PROTOCOL.md Amendment 24). Every pediatric observation and adult value was read against its abstract; no value, unit, summary statistic, age or weight was mistranscribed. Listed here are the findings; every other item was verified unchanged. `correction` is applied only by recheck.py, in a post-scoring sensitivity analysis; the frozen dataset is not edited.",
+ "date": "2026-11-28",
+ "n_pediatric_observations_read": 92,
+ "n_adult_values_read": 38,
+ "findings": [
+  {
+   "drug": "vancomycin",
+   "kind": "pediatric",
+   "pmid": "32947559",
+   "verdict": "flag_missing",
+   "note": "The abstract says 'CL was allometrically scaled to 0.75', so the model fixed the allometric exponent; fixed_allometry was not recorded. Affects E3 only.",
+   "correction": {
+    "add_study_flags": [
+     "fixed_allometry"
+    ]
+   }
+  },
+  {
+   "drug": "gentamicin",
+   "kind": "pediatric",
+   "pmid": "12741432",
+   "verdict": "flag_missing",
+   "note": "The weight is the cohort's birth weight in its first 10 days of life; birth_weight was not recorded. The weight itself is correct under Amendment 14 §5; no number changes.",
+   "correction": {
+    "add_observation_flags": [
+     "birth_weight"
+    ]
+   }
+  },
+  {
+   "drug": "gentamicin",
+   "kind": "pediatric",
+   "pmid": "14566440",
+   "verdict": "flag_missing",
+   "note": "The weight is the cohort's mean birth weight at 4.2 days; birth_weight was not recorded. The study is not used (its stratum was full); no number changes.",
+   "correction": {
+    "add_observation_flags": [
+     "birth_weight"
+    ]
+   }
+  },
+  {
+   "drug": "ceftazidime",
+   "kind": "adult",
+   "pmid": "19802998",
+   "verdict": "duplicate",
+   "note": "Same eight volunteers and the same 111 mL/min as 7030200, a duplicate publication counted twice in the adult median (6.66 L/h). Dropping it gives a median of about 6.81 L/h; the next qualifying abstract is not screened in.",
+   "correction": {
+    "drop": true
+   }
+  },
+  {
+   "drug": "ampicillin",
+   "kind": "adult",
+   "pmid": "2112643",
+   "verdict": "note",
+   "note": "The only value is from subjects under parenteral nutrition; the abstract reports no difference from the control phase. Kept.",
+   "correction": null
+  },
+  {
+   "drug": "zidovudine",
+   "kind": "pediatric",
+   "pmid": "9559787",
+   "verdict": "note",
+   "note": "Observation 2 has no GA although the abstract states the group's GA of 29.4 weeks. Zidovudine has no adult reference and is not scored.",
+   "correction": null
+  },
+  {
+   "drug": "ceftazidime",
+   "kind": "adult",
+   "pmid": "20065059",
+   "verdict": "note",
+   "note": "Adult value: a typical value at 53 kg fat-free mass, recorded with the total weight of 66.2 kg, so its 70 kg conversion uses total weight. Kept as extracted.",
+   "correction": null
+  },
+  {
+   "drug": "vancomycin",
+   "kind": "pediatric",
+   "pmid": "26079639",
+   "verdict": "note",
+   "note": "The model has weight^0.75, but the abstract does not say the exponent was fixed, so fixed_allometry is not added.",
+   "correction": null
+  },
+  {
+   "drug": "gentamicin",
+   "kind": "pediatric",
+   "pmid": "8602384",
+   "verdict": "note",
+   "note": "The stated age range ends at 18 years, the edge of the adolescent stratum. Kept.",
+   "correction": null
+  },
+  {
+   "drug": "levetiracetam",
+   "kind": "pediatric",
+   "pmid": "34753796",
+   "verdict": "note",
+   "note": "The stated age range ends at 18 years, the edge of the adolescent stratum. Kept.",
+   "correction": null
+  },
+  {
+   "drug": "piperacillin_tazobactam",
+   "kind": "pediatric",
+   "pmid": "29862466",
+   "verdict": "note",
+   "note": "The stated age range ends at 18 years, the edge of the adolescent stratum. Kept.",
+   "correction": null
+  },
+  {
+   "drug": "vancomycin",
+   "kind": "pediatric",
+   "pmid": "32947559",
+   "verdict": "note",
+   "note": "The stated age range ends at 18 years, the edge of the adolescent stratum. Kept.",
+   "correction": null
+  }
+ ]
+}

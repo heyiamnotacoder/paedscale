@@ -1,0 +1,154 @@
+{
+ "drug": "ganciclovir",
+ "pass": "final",
+ "pediatric": [
+  {
+   "pmid": "8878608",
+   "decision": "exclude",
+   "reason": "no age: newborns with no numeric postnatal age or PMA",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "24528138",
+   "decision": "exclude",
+   "reason": "CL/F: oral valganciclovir, apparent oral clearance",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "16368917",
+   "decision": "exclude",
+   "reason": "P2: single-patient report; oral valganciclovir, renal impairment",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "19566115",
+   "decision": "exclude",
+   "reason": "CL/F: oral valganciclovir in renal transplant recipients",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "16085374",
+   "decision": "exclude",
+   "reason": "review: values cited from other studies",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "18089334",
+   "decision": "exclude",
+   "reason": "P1: adult oral valganciclovir study, no pediatric clearance",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "8380762",
+   "decision": "include",
+   "observations": [
+    {
+     "label": "neonates 2-49 d, 4 mg/kg group",
+     "preterm": false,
+     "cl": {
+      "value": 189,
+      "unit": "mL/h/kg",
+      "summary": "mean",
+      "quote": "The mean total body clearance (CL) for the 4 mg/kg and 6 mg/kg groups was 189 +/- 28 ml/hr/kg"
+     },
+     "pna_days": [
+      2,
+      49
+     ],
+     "age_quote": "neonates (age range, 2 to 49 days)",
+     "pna_range_days": null,
+     "ga_weeks": null,
+     "ga_range_weeks": null,
+     "pma_weeks": null,
+     "pma_range_weeks": null,
+     "weight_kg": null,
+     "weight_quote": null,
+     "bsa_m2": null,
+     "bsa_quote": null,
+     "height_cm": null,
+     "height_quote": null,
+     "flags": []
+    },
+    {
+     "label": "neonates 2-49 d, 6 mg/kg group",
+     "preterm": false,
+     "cl": {
+      "value": 213,
+      "unit": "mL/h/kg",
+      "summary": "mean",
+      "quote": "213 +/- 21 ml/hr/kg, respectively"
+     },
+     "pna_days": [
+      2,
+      49
+     ],
+     "age_quote": "neonates (age range, 2 to 49 days)",
+     "pna_range_days": null,
+     "ga_weeks": null,
+     "ga_range_weeks": null,
+     "pma_weeks": null,
+     "pma_range_weeks": null,
+     "weight_kg": null,
+     "weight_quote": null,
+     "bsa_m2": null,
+     "bsa_quote": null,
+     "height_cm": null,
+     "height_quote": null,
+     "flags": []
+    }
+   ],
+   "flags": [],
+   "reason": ""
+  }
+ ],
+ "adult": [
+  {
+   "pmid": "24528138",
+   "decision": "exclude",
+   "reason": "CL/F: oral valganciclovir, per 70 kg",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "32926418",
+   "decision": "exclude",
+   "reason": "CL/F: oral valganciclovir in renal transplant recipients",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "18089334",
+   "decision": "exclude",
+   "reason": "not total IV CL: oral valganciclovir, no clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "19650679",
+   "decision": "exclude",
+   "reason": "review: oral valganciclovir apparent clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "29546589",
+   "decision": "exclude",
+   "reason": "CL/F: oral valganciclovir in kidney transplant recipients",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "16085374",
+   "decision": "exclude",
+   "reason": "review: neonatal antivirals",
+   "flags": [],
+   "values": []
+  }
+ ]
+}

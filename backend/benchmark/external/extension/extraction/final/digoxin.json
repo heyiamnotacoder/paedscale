@@ -1,0 +1,466 @@
+{
+ "drug": "digoxin",
+ "pass": "final",
+ "pediatric": [
+  {
+   "pmid": "9812177",
+   "decision": "exclude",
+   "reason": "review: nimesulide, no pediatric digoxin clearance",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "7288595",
+   "decision": "exclude",
+   "reason": "P1: turkey study, not human pediatric patients",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "8521677",
+   "decision": "exclude",
+   "reason": "review: zolpidem, no pediatric digoxin clearance",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "32153059",
+   "decision": "exclude",
+   "reason": "review: systematic review, values cited from other studies (apparent clearance)",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "15327584",
+   "decision": "exclude",
+   "reason": "not total IV CL: indometacin study, no digoxin clearance",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "2592582",
+   "decision": "exclude",
+   "reason": "P2: single-patient report; oral overdose, renal clearance only",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "6927548",
+   "decision": "exclude",
+   "reason": "not total IV CL: urinary (renal) clearance only; route and age not stated",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "15568889",
+   "decision": "exclude",
+   "reason": "review: bosentan, no pediatric digoxin clearance",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "20592416",
+   "decision": "exclude",
+   "reason": "CL/F: oral administration",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "3348317",
+   "decision": "exclude",
+   "reason": "P1: fetal intramuscular dosing, no clearance",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "12424506",
+   "decision": "exclude",
+   "reason": "CL/F: oral digoxin",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "16041195",
+   "decision": "exclude",
+   "reason": "P2: typical value as a serum creatinine equation, no stated age/weight covariate point or cohort central age (range only)",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "7151640",
+   "decision": "exclude",
+   "reason": "no age: gestational age only, no postnatal age or PMA",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "15144040",
+   "decision": "exclude",
+   "reason": "no age: no age stated; route not stated with multiple-dose regimen",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "625594",
+   "decision": "exclude",
+   "reason": "P1: cat study, not human pediatric patients",
+   "flags": [],
+   "observations": []
+  }
+ ],
+ "adult": [
+  {
+   "pmid": "8521677",
+   "decision": "exclude",
+   "reason": "review: zolpidem, no digoxin clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "12403641",
+   "decision": "exclude",
+   "reason": "review: tegaserod, no digoxin clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "1888643",
+   "decision": "include",
+   "flags": [
+    "adult_age_unstated",
+    "adult_weight_missing"
+   ],
+   "values": [
+    {
+     "cl": {
+      "value": 255,
+      "unit": "mL/min",
+      "summary": "mean",
+      "quote": "Probenecid did not affect the plasma clearance (mean +/- s.d.: 255 +/- 80 vs 266 +/- 40 ml min-1)"
+     },
+     "weight_kg": null,
+     "weight_quote": null,
+     "age_years": null,
+     "age_quote": null,
+     "flags": []
+    }
+   ],
+   "reason": ""
+  },
+  {
+   "pmid": "11966673",
+   "decision": "exclude",
+   "reason": "adult criteria: volunteers over 65 years; clearance range only",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "6628525",
+   "decision": "exclude",
+   "reason": "not total IV CL: pengitoxin study, no digoxin clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "10589373",
+   "decision": "exclude",
+   "reason": "review: clarithromycin, no digoxin clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "15167636",
+   "decision": "exclude",
+   "reason": "not total IV CL: oral digoxin (oral clearance)",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "10763156",
+   "decision": "exclude",
+   "reason": "not total IV CL: no clearance value reported",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "2954736",
+   "decision": "include",
+   "flags": [
+    "adult_weight_missing"
+   ],
+   "values": [
+    {
+     "cl": {
+      "value": 14.1,
+      "unit": "L/h",
+      "summary": "mean",
+      "quote": "total clearance (14.1 +/- 2.6 to 11.5 +/- 2.5 L/hr)"
+     },
+     "age_years": [
+      18,
+      38
+     ],
+     "age_quote": "aged 18 to 38 years",
+     "weight_kg": null,
+     "weight_quote": null,
+     "flags": []
+    }
+   ],
+   "reason": ""
+  },
+  {
+   "pmid": "625594",
+   "decision": "exclude",
+   "reason": "adult criteria: cat study",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "1957331",
+   "decision": "include",
+   "flags": [
+    "adult_age_unstated",
+    "adult_weight_missing"
+   ],
+   "values": [
+    {
+     "cl": {
+      "value": 193,
+      "unit": "mL/min",
+      "summary": "mean",
+      "quote": "The total and renal clearances of digoxin were, on average, 193 +/- 25 ml min-1"
+     },
+     "weight_kg": null,
+     "weight_quote": null,
+     "age_years": null,
+     "age_quote": null,
+     "flags": []
+    }
+   ],
+   "reason": ""
+  },
+  {
+   "pmid": "10211539",
+   "decision": "exclude",
+   "reason": "not total IV CL: oral digoxin (oral clearance)",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "20197013",
+   "decision": "exclude",
+   "reason": "not total IV CL: oral digoxin, renal clearance only",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "8658517",
+   "decision": "exclude",
+   "reason": "not total IV CL: digoxin-specific Fab clearance, animal scaling",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "2875643",
+   "decision": "exclude",
+   "reason": "not total IV CL: encainide study, no digoxin clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "8513649",
+   "decision": "exclude",
+   "reason": "review: alprazolam, no digoxin clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "2548554",
+   "decision": "exclude",
+   "reason": "not total IV CL: cilazapril study, no digoxin clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "33616855",
+   "decision": "exclude",
+   "reason": "review: systematic review, apparent clearance cited from other studies",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "15568889",
+   "decision": "exclude",
+   "reason": "review: bosentan, no digoxin clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "23728853",
+   "decision": "exclude",
+   "reason": "not total IV CL: carvedilol study, no digoxin clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "3327676",
+   "decision": "exclude",
+   "reason": "review: felodipine, no digoxin clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "9812177",
+   "decision": "exclude",
+   "reason": "review: nimesulide, no digoxin clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "458556",
+   "decision": "include",
+   "flags": [
+    "adult_age_unstated"
+   ],
+   "values": [
+    {
+     "cl": {
+      "value": 3.6,
+      "unit": "mL/min/kg",
+      "summary": "typical",
+      "quote": "The simultaneous fit yielded a total body clearance of digoxin of 3.6 ml/min/kg"
+     },
+     "weight_kg": null,
+     "weight_quote": null,
+     "age_years": null,
+     "age_quote": null,
+     "flags": []
+    }
+   ],
+   "reason": ""
+  },
+  {
+   "pmid": "7656506",
+   "decision": "exclude",
+   "reason": "review: digoxin-specific Fab clearance in toxic patients",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "7212478",
+   "decision": "exclude",
+   "reason": "not total IV CL: digitoxin study, no digoxin clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "973956",
+   "decision": "exclude",
+   "reason": "not total IV CL: only renal and extra-renal clearance reported, no total clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "12362931",
+   "decision": "exclude",
+   "reason": "not total IV CL: renal clearance only",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "6370540",
+   "decision": "exclude",
+   "reason": "review: amiodarone, no digoxin clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "7447220",
+   "decision": "exclude",
+   "reason": "not total IV CL: digitoxin study, no digoxin clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "12814448",
+   "decision": "exclude",
+   "reason": "not total IV CL: levosimendan study, no digoxin clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "460341",
+   "decision": "exclude",
+   "reason": "not total IV CL: renal clearance only, patients on maintenance digoxin",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "3292102",
+   "decision": "exclude",
+   "reason": "review: captopril, no digoxin clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "11510627",
+   "decision": "exclude",
+   "reason": "review: mizolastine, no digoxin clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "38546841",
+   "decision": "exclude",
+   "reason": "not total IV CL: adefovir study, no digoxin clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "8742937",
+   "decision": "exclude",
+   "reason": "not total IV CL: simulation of oral digoxin bioavailability",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "12817526",
+   "decision": "exclude",
+   "reason": "not total IV CL: oral digoxin, renal clearance only",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "1748141",
+   "decision": "exclude",
+   "reason": "not total IV CL: oral digoxin tablets, no digoxin clearance value",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "3997300",
+   "decision": "include",
+   "flags": [
+    "adult_age_unstated",
+    "adult_weight_missing",
+    "route_unstated"
+   ],
+   "values": [
+    {
+     "cl": {
+      "value": 198.8,
+      "unit": "mL/min",
+      "summary": "mean",
+      "quote": "total clearance (means +/- SD) from 198.8 +/- 66.4 to 91.7 +/- 21.9 ml/min"
+     },
+     "weight_kg": null,
+     "weight_quote": null,
+     "age_years": null,
+     "age_quote": null,
+     "flags": []
+    }
+   ],
+   "reason": ""
+  }
+ ]
+}

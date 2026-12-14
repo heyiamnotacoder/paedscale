@@ -1,0 +1,300 @@
+{
+ "drug": "sufentanil",
+ "pass": "pass2",
+ "pediatric": [
+  {
+   "pmid": "30632944",
+   "decision": "exclude",
+   "reason": "P4: ECMO (single-patient case report)",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "26105145",
+   "decision": "exclude",
+   "reason": "no age: per-70 kg typical value with no stated age",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "34077940",
+   "decision": "exclude",
+   "reason": "no age: 'full-term neonates' with no stated postnatal age or PMA",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "2950809",
+   "decision": "include",
+   "reason": "",
+   "flags": [
+    "route_unstated"
+   ],
+   "observations": [
+    {
+     "label": "group 1, infants <10 mo, not surface-cooled",
+     "preterm": false,
+     "cl": {
+      "value": 27.5,
+      "unit": "mL/min/kg",
+      "summary": "mean",
+      "quote": "clearance values (27.5 +/- 9.3 vs 18.1 +/- 10.7 ml X kg-1 X min-1)"
+     },
+     "pna_days": [
+      0,
+      304.375
+     ],
+     "pna_range_days": null,
+     "ga_weeks": null,
+     "pma_weeks": null,
+     "age_quote": "In infants younger than 10 months (group 1)",
+     "weight_kg": null,
+     "weight_quote": null,
+     "bsa_m2": null,
+     "bsa_quote": null,
+     "height_cm": null,
+     "height_quote": null,
+     "flags": []
+    }
+   ]
+  },
+  {
+   "pmid": "28688027",
+   "decision": "exclude",
+   "reason": "P2: review of other studies",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "2959170",
+   "decision": "include",
+   "reason": "",
+   "flags": [],
+   "observations": [
+    {
+     "label": "neonates 0-1 mo",
+     "preterm": false,
+     "cl": {
+      "value": 6.7,
+      "unit": "mL/min/kg",
+      "summary": "mean",
+      "quote": "Clearance rate (Cl) was 6.7 +/- 6.1 ml.kg-1.min-1 (+/- SD) in neonates"
+     },
+     "pna_days": [
+      0,
+      30.4375
+     ],
+     "pna_range_days": null,
+     "ga_weeks": null,
+     "pma_weeks": null,
+     "age_quote": "neonates (0-1 month, n = 9)",
+     "weight_kg": null,
+     "weight_quote": null,
+     "bsa_m2": null,
+     "bsa_quote": null,
+     "height_cm": null,
+     "height_quote": null,
+     "flags": []
+    },
+    {
+     "label": "infants 1-24 mo",
+     "preterm": false,
+     "cl": {
+      "value": 18.1,
+      "unit": "mL/min/kg",
+      "summary": "mean",
+      "quote": "values of 18.1 +/- 2.7, 16.9 +/- 3.2, and 13.1 +/- 3.6 ml.kg-1 min-1 observed in infants, children, and adolescents"
+     },
+     "pna_days": [
+      30.4375,
+      730.5
+     ],
+     "pna_range_days": null,
+     "ga_weeks": null,
+     "pma_weeks": null,
+     "age_quote": "infants (1-24 months, n = 7)",
+     "weight_kg": null,
+     "weight_quote": null,
+     "bsa_m2": null,
+     "bsa_quote": null,
+     "height_cm": null,
+     "height_quote": null,
+     "flags": []
+    },
+    {
+     "label": "children 2-12 yr",
+     "preterm": false,
+     "cl": {
+      "value": 16.9,
+      "unit": "mL/min/kg",
+      "summary": "mean",
+      "quote": "values of 18.1 +/- 2.7, 16.9 +/- 3.2, and 13.1 +/- 3.6 ml.kg-1 min-1 observed in infants, children, and adolescents"
+     },
+     "pna_days": [
+      730.5,
+      4383.0
+     ],
+     "pna_range_days": null,
+     "ga_weeks": null,
+     "pma_weeks": null,
+     "age_quote": "children (2-12 yr, n = 7)",
+     "weight_kg": null,
+     "weight_quote": null,
+     "bsa_m2": null,
+     "bsa_quote": null,
+     "height_cm": null,
+     "height_quote": null,
+     "flags": []
+    },
+    {
+     "label": "adolescents 12-18 yr",
+     "preterm": false,
+     "cl": {
+      "value": 13.1,
+      "unit": "mL/min/kg",
+      "summary": "mean",
+      "quote": "values of 18.1 +/- 2.7, 16.9 +/- 3.2, and 13.1 +/- 3.6 ml.kg-1 min-1 observed in infants, children, and adolescents"
+     },
+     "pna_days": [
+      4383.0,
+      6574.5
+     ],
+     "pna_range_days": null,
+     "ga_weeks": null,
+     "pma_weeks": null,
+     "age_quote": "adolescents (12-18 yr, n = 5)",
+     "weight_kg": null,
+     "weight_quote": null,
+     "bsa_m2": null,
+     "bsa_quote": null,
+     "height_cm": null,
+     "height_quote": null,
+     "flags": []
+    }
+   ]
+  },
+  {
+   "pmid": "28510304",
+   "decision": "exclude",
+   "reason": "not total IV CL: per 70 kg typical values without age, pooled epidural/IV model",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "1531117",
+   "decision": "include",
+   "reason": "",
+   "flags": [
+    "route_unstated"
+   ],
+   "observations": [
+    {
+     "label": "healthy children 2-8 y",
+     "preterm": false,
+     "cl": {
+      "value": 30.5,
+      "unit": "mL/min/kg",
+      "summary": "mean",
+      "quote": "the clearance was 30.5 +/- 8.8 ml.kg-1.min-1"
+     },
+     "pna_days": [
+      730.5,
+      2922.0
+     ],
+     "pna_range_days": null,
+     "ga_weeks": null,
+     "ga_range_weeks": null,
+     "pma_weeks": null,
+     "pma_range_weeks": null,
+     "age_quote": "20 healthy children between two and eight years of age",
+     "weight_kg": null,
+     "weight_quote": null,
+     "bsa_m2": null,
+     "bsa_quote": null,
+     "height_cm": null,
+     "height_quote": null,
+     "flags": []
+    }
+   ]
+  }
+ ],
+ "adult": [
+  {
+   "pmid": "7902033",
+   "decision": "exclude",
+   "reason": "adult criteria: remifentanil study, no sufentanil clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "30173953",
+   "decision": "exclude",
+   "reason": "adult criteria: systematic review, critically ill",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "19781381",
+   "decision": "exclude",
+   "reason": "adult criteria: patients without stated age range or stated normal renal function",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "3512140",
+   "decision": "exclude",
+   "reason": "adult criteria: review",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "19236806",
+   "decision": "exclude",
+   "reason": "adult criteria: age range 23-76 y exceeds 65",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "2569886",
+   "decision": "exclude",
+   "reason": "adult criteria: control group are surgical patients (not volunteers) with no stated age (Amendment 14 s8)",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "21079936",
+   "decision": "exclude",
+   "reason": "adult criteria: ropivacaine clearance, no sufentanil clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "25977992",
+   "decision": "exclude",
+   "reason": "adult criteria: local anaesthetic clearance, no sufentanil clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "8669668",
+   "decision": "exclude",
+   "reason": "adult criteria: propofol clearance, no sufentanil clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "26105145",
+   "decision": "exclude",
+   "reason": "adult criteria: pediatric population",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "1531117",
+   "decision": "exclude",
+   "reason": "adult criteria: pediatric population",
+   "flags": [],
+   "values": []
+  }
+ ]
+}

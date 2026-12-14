@@ -1,0 +1,592 @@
+{
+ "drug": "fentanyl",
+ "pass": "final",
+ "pediatric": [
+  {
+   "pmid": "28688027",
+   "decision": "exclude",
+   "reason": "review: values cited from other studies",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "31168770",
+   "decision": "exclude",
+   "reason": "no age: typical value at median weight but no cohort age stated",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "27779354",
+   "decision": "exclude",
+   "reason": "not total IV CL: parecoxib study, no fentanyl clearance",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "28238111",
+   "decision": "exclude",
+   "reason": "P4: severe obesity (bariatric surgery)",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "36594749",
+   "decision": "exclude",
+   "reason": "not total IV CL: dexmedetomidine study, no fentanyl clearance",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "26861166",
+   "decision": "exclude",
+   "reason": "no age: typical value at median weight, no cohort age stated",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "31498775",
+   "decision": "exclude",
+   "reason": "P2: no numeric clearance value reported (fold changes only)",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "23657896",
+   "decision": "exclude",
+   "reason": "P2: semi-physiologic model prediction, not clearance measured in a patient group",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "1577053",
+   "decision": "exclude",
+   "reason": "not total IV CL: midazolam study, no fentanyl clearance",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "12847388",
+   "decision": "exclude",
+   "reason": "not total IV CL: midazolam study, no fentanyl clearance",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "3954090",
+   "decision": "include",
+   "observations": [
+    {
+     "label": "surgical neonates 0-14 d",
+     "preterm": false,
+     "cl": {
+      "value": 17.94,
+      "unit": "mL/min/kg",
+      "summary": "mean",
+      "quote": "clearance, 17.94 +/- 4.38 ml X kg-1 X min-1"
+     },
+     "pna_days": [
+      0,
+      14
+     ],
+     "age_quote": "Five patients were less than 1 day of age, seven were 1-4 days old, and two were 7-14 days old",
+     "weight_kg": 2.9,
+     "weight_quote": "Average weight was 2.9 kg",
+     "pna_range_days": null,
+     "ga_weeks": null,
+     "ga_range_weeks": null,
+     "pma_weeks": null,
+     "pma_range_weeks": null,
+     "bsa_m2": null,
+     "bsa_quote": null,
+     "height_cm": null,
+     "height_quote": null,
+     "flags": []
+    }
+   ],
+   "flags": [],
+   "reason": ""
+  },
+  {
+   "pmid": "40355106",
+   "decision": "exclude",
+   "reason": "not total IV CL: remimazolam study, no fentanyl clearance",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "37353859",
+   "decision": "exclude",
+   "reason": "no age: reanalysis of previously generated parameters, no cohort age stated",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "6731878",
+   "decision": "exclude",
+   "reason": "P4: cardiopulmonary bypass (cardiac surgery with CPB and deep hypothermia)",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "9278198",
+   "decision": "exclude",
+   "reason": "not total IV CL: rocuronium study, no fentanyl clearance",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "34877660",
+   "decision": "include",
+   "flags": [
+    "route_unstated"
+   ],
+   "observations": [
+    {
+     "label": "typical child at 9 mo, 7.7 kg, CYP3A5 normal metabolizer",
+     "preterm": false,
+     "cl": {
+      "value": 8.9,
+      "unit": "L/h",
+      "summary": "typical",
+      "quote": "expected clearance was 8.9 and 6.8 L/hour for a normal and poor metabolizer, respectively"
+     },
+     "pna_days": 273.94,
+     "age_quote": "with median population covariates (9 months old, 7.7 kg, low surgical severity)",
+     "weight_kg": 7.7,
+     "weight_quote": "with median population covariates (9 months old, 7.7 kg, low surgical severity)",
+     "pna_range_days": null,
+     "ga_weeks": null,
+     "ga_range_weeks": null,
+     "pma_weeks": null,
+     "pma_range_weeks": null,
+     "bsa_m2": null,
+     "bsa_quote": null,
+     "height_cm": null,
+     "height_quote": null,
+     "flags": []
+    }
+   ],
+   "reason": ""
+  },
+  {
+   "pmid": "9134513",
+   "decision": "include",
+   "observations": [
+    {
+     "label": "ventilated newborns, PNA 16 d, GA 32 wk",
+     "preterm": true,
+     "cl": {
+      "value": 1154,
+      "unit": "mL/h/kg",
+      "summary": "mean",
+      "quote": "Mean TBC was 1154 +/- 494 ml/kg/hr"
+     },
+     "pna_days": 16,
+     "ga_weeks": 32,
+     "age_quote": "postnatal age 16 +/- 9 days; the mean gestational age was 32 +/- 4 weeks",
+     "weight_kg": 1.88,
+     "weight_quote": "Patient weights were 1.88 +/- 1.12 kg",
+     "pna_range_days": null,
+     "ga_range_weeks": null,
+     "pma_weeks": null,
+     "pma_range_weeks": null,
+     "bsa_m2": null,
+     "bsa_quote": null,
+     "height_cm": null,
+     "height_quote": null,
+     "flags": []
+    }
+   ],
+   "flags": [],
+   "reason": ""
+  },
+  {
+   "pmid": "8659779",
+   "decision": "exclude",
+   "reason": "P4: burns; propofol study, no fentanyl clearance",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "31538188",
+   "decision": "exclude",
+   "reason": "P4: burns",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "16879519",
+   "decision": "exclude",
+   "reason": "not total IV CL: rocuronium study, no fentanyl clearance",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "15502029",
+   "decision": "exclude",
+   "reason": "CL/F: oral administration",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "33604895",
+   "decision": "exclude",
+   "reason": "not total IV CL: per 70 kg without age (PNA range 0.1-12 y includes under 2 y, no GA)",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "3709338",
+   "decision": "exclude",
+   "reason": "no age: infants and children with no stated age",
+   "flags": [],
+   "observations": []
+  }
+ ],
+ "adult": [
+  {
+   "pmid": "17457124",
+   "decision": "exclude",
+   "reason": "not total IV CL: sugammadex/rocuronium study, no fentanyl clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "2889403",
+   "decision": "exclude",
+   "reason": "not total IV CL: vecuronium study, no fentanyl clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "40355106",
+   "decision": "exclude",
+   "reason": "adult criteria: pediatric remimazolam study, no fentanyl clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "9278198",
+   "decision": "exclude",
+   "reason": "not total IV CL: rocuronium study, no fentanyl clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "7669465",
+   "decision": "exclude",
+   "reason": "not total IV CL: mivacurium study, no fentanyl clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "8010476",
+   "decision": "exclude",
+   "reason": "not total IV CL: mivacurium study, no fentanyl clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "9349062",
+   "decision": "exclude",
+   "reason": "not total IV CL: cisatracurium/atracurium study, no fentanyl clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "23480028",
+   "decision": "include",
+   "flags": [
+    "adult_age_unstated"
+   ],
+   "values": [
+    {
+     "cl": {
+      "value": 18.8,
+      "unit": "mL/min/kg",
+      "summary": "mean",
+      "quote": "fentanyl clearance was 18.8 \u00b1 8.2 mL/min. kg in SLCO1B1*1a"
+     },
+     "weight_kg": null,
+     "weight_quote": null,
+     "age_years": null,
+     "age_quote": null,
+     "flags": []
+    },
+    {
+     "cl": {
+      "value": 19.5,
+      "unit": "mL/min/kg",
+      "summary": "mean",
+      "quote": "19.5 \u00b1 1.8 mL/min/kg in SLCO1B1*15 carriers"
+     },
+     "weight_kg": null,
+     "weight_quote": null,
+     "age_years": null,
+     "age_quote": null,
+     "flags": []
+    }
+   ],
+   "reason": ""
+  },
+  {
+   "pmid": "8557005",
+   "decision": "exclude",
+   "reason": "not total IV CL: rocuronium study, no fentanyl clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "31538188",
+   "decision": "exclude",
+   "reason": "adult criteria: pediatric burn patients",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "27545305",
+   "decision": "exclude",
+   "reason": "not total IV CL: rocuronium study, no fentanyl clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "7631949",
+   "decision": "include",
+   "flags": [
+    "adult_age_unstated",
+    "adult_weight_missing"
+   ],
+   "values": [
+    {
+     "cl": {
+      "value": 0.584,
+      "unit": "L/min",
+      "summary": "mean",
+      "quote": "The mean (+/- SD) volume of distribution at steady-state and clearance of fentanyl after the intravenous administration were comparable to previous studies: 435 +/- 1821 and 0.584 +/- 0.209 l.min-1"
+     },
+     "weight_kg": null,
+     "weight_quote": null,
+     "age_years": null,
+     "age_quote": null,
+     "flags": []
+    }
+   ],
+   "reason": ""
+  },
+  {
+   "pmid": "30173953",
+   "decision": "exclude",
+   "reason": "review: systematic review of critically ill patients, no fentanyl clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "22580527",
+   "decision": "exclude",
+   "reason": "not total IV CL: propofol study, no fentanyl clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "7739943",
+   "decision": "exclude",
+   "reason": "not total IV CL: rocuronium study, no fentanyl clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "17428913",
+   "decision": "exclude",
+   "reason": "adult criteria: burn patients; controls not described as healthy, no stated control age or normal renal function",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "8659779",
+   "decision": "exclude",
+   "reason": "adult criteria: pediatric burns, propofol study",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "1545554",
+   "decision": "exclude",
+   "reason": "not total IV CL: cerebral blood flow study during bypass, no fentanyl clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "3512140",
+   "decision": "exclude",
+   "reason": "review: newer anaesthetic agents, values cited from other studies",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "7902033",
+   "decision": "exclude",
+   "reason": "not total IV CL: remifentanil study, no fentanyl clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "23657896",
+   "decision": "exclude",
+   "reason": "adult criteria: model-predicted neonatal/adult values, not measured in an adult group",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "11452708",
+   "decision": "exclude",
+   "reason": "adult criteria: healthy volunteers include an elderly population; age not stated within 18-65",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "3954128",
+   "decision": "exclude",
+   "reason": "adult criteria: surgical patients mean age 67.2 y, normal renal function not stated",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "15502029",
+   "decision": "exclude",
+   "reason": "adult criteria: children, oral CL/F",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "1577053",
+   "decision": "exclude",
+   "reason": "adult criteria: neonates, midazolam study",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "7902032",
+   "decision": "exclude",
+   "reason": "not total IV CL: remifentanil study, no fentanyl clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "3709338",
+   "decision": "exclude",
+   "reason": "adult criteria: infants and children",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "23611571",
+   "decision": "exclude",
+   "reason": "not total IV CL: intranasal fentanyl",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "40640376",
+   "decision": "exclude",
+   "reason": "not total IV CL: remimazolam study, no fentanyl clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "6731878",
+   "decision": "exclude",
+   "reason": "adult criteria: children on cardiopulmonary bypass",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "6226471",
+   "decision": "exclude",
+   "reason": "review: range only, values cited from other studies",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "12657846",
+   "decision": "include",
+   "values": [
+    {
+     "cl": {
+      "value": 15.3,
+      "unit": "mL/min/kg",
+      "summary": "mean",
+      "quote": "Clearances were reduced to 12% (0.64 +/- 0.25 ml. kg-1. min-1) and 61% (9.35 +/- 3.07) of control (5.53 +/- 2.16 and 15.3 +/- 5.0) for alfentanil and fentanyl"
+     },
+     "age_years": [
+      22,
+      40
+     ],
+     "age_quote": "12 22- to 40-yr-old healthy volunteers",
+     "weight_kg": null,
+     "weight_quote": null,
+     "flags": []
+    }
+   ],
+   "flags": [],
+   "reason": ""
+  },
+  {
+   "pmid": "8123396",
+   "decision": "exclude",
+   "reason": "not total IV CL: rocuronium study, no fentanyl clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "7488483",
+   "decision": "exclude",
+   "reason": "not total IV CL: cisatracurium (51W89) study, no fentanyl clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "7149300",
+   "decision": "exclude",
+   "reason": "adult criteria: surgical patients, age stated only as <50 y, normal renal function not stated",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "28238111",
+   "decision": "exclude",
+   "reason": "adult criteria: obese adolescents 14-19 y",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "8431572",
+   "decision": "exclude",
+   "reason": "not total IV CL: methohexital study, no fentanyl clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "7924121",
+   "decision": "exclude",
+   "reason": "not total IV CL: no fentanyl clearance value reported",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "34877660",
+   "decision": "exclude",
+   "reason": "adult criteria: pediatric cohort",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "1677546",
+   "decision": "exclude",
+   "reason": "not total IV CL: vecuronium study, no fentanyl clearance",
+   "flags": [],
+   "values": []
+  }
+ ]
+}

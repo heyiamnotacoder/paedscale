@@ -1,0 +1,431 @@
+{
+ "drug": "cefotaxime",
+ "pass": "pass2",
+ "pediatric": [
+  {
+   "pmid": "8222459",
+   "decision": "exclude",
+   "reason": "not total IV CL: cefetamet review, no cefotaxime clearance",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "4083862",
+   "decision": "exclude",
+   "reason": "no age: infants and children with no stated age",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "6282216",
+   "decision": "include",
+   "reason": "",
+   "flags": [],
+   "observations": [
+    {
+     "label": "newborns 1-7 d, low birth weight",
+     "preterm": false,
+     "cl": {
+      "value": 23,
+      "unit": "mL/min/1.73m2",
+      "summary": "mean",
+      "quote": "rates of clearance from serum were 23 and 44 ml/min per 1.73 m2, respectively"
+     },
+     "pna_days": [
+      1,
+      7
+     ],
+     "pna_range_days": null,
+     "ga_weeks": null,
+     "ga_range_weeks": null,
+     "pma_weeks": null,
+     "pma_range_weeks": null,
+     "age_quote": "newborn infants who were 1 to 7 days of age",
+     "weight_kg": null,
+     "weight_quote": null,
+     "bsa_m2": null,
+     "bsa_quote": null,
+     "height_cm": null,
+     "height_quote": null,
+     "flags": []
+    },
+    {
+     "label": "newborns 1-7 d, average birth weight",
+     "preterm": false,
+     "cl": {
+      "value": 44,
+      "unit": "mL/min/1.73m2",
+      "summary": "mean",
+      "quote": "rates of clearance from serum were 23 and 44 ml/min per 1.73 m2, respectively"
+     },
+     "pna_days": [
+      1,
+      7
+     ],
+     "pna_range_days": null,
+     "ga_weeks": null,
+     "ga_range_weeks": null,
+     "pma_weeks": null,
+     "pma_range_weeks": null,
+     "age_quote": "newborn infants who were 1 to 7 days of age",
+     "weight_kg": null,
+     "weight_quote": null,
+     "bsa_m2": null,
+     "bsa_quote": null,
+     "height_cm": null,
+     "height_quote": null,
+     "flags": []
+    }
+   ]
+  },
+  {
+   "pmid": "35678266",
+   "decision": "exclude",
+   "reason": "P2: typical value with no stated covariate point or cohort central age (range 0.2-12 y only)",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "25884534",
+   "decision": "exclude",
+   "reason": "P2: single-patient report; meropenem, no cefotaxime clearance",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "1952862",
+   "decision": "include",
+   "reason": "",
+   "flags": [],
+   "observations": [
+    {
+     "label": "group I, CLCR > 80 mL/min/1.73 m2, ages 7-16 y (cohort range)",
+     "preterm": false,
+     "cl": {
+      "value": 158.1,
+      "unit": "mL/min/1.73m2",
+      "summary": "mean",
+      "quote": "The mean values for total body clearance of CTX for groups I, II, and III were 158.1 +/- 38.8, 118.3 +/- 50.8, and 84.8 +/- 11.7 ml/min/1.73 m2, respectively"
+     },
+     "pna_days": [
+      2556.75,
+      5844.0
+     ],
+     "pna_range_days": null,
+     "ga_weeks": null,
+     "ga_range_weeks": null,
+     "pma_weeks": null,
+     "pma_range_weeks": null,
+     "age_quote": "19 children (ages, 7 to 16 years)",
+     "weight_kg": null,
+     "weight_quote": null,
+     "bsa_m2": null,
+     "bsa_quote": null,
+     "height_cm": null,
+     "height_quote": null,
+     "flags": []
+    }
+   ]
+  },
+  {
+   "pmid": "2921690",
+   "decision": "include",
+   "reason": "",
+   "flags": [],
+   "observations": [
+    {
+     "label": "VLBW neonates, first week of life",
+     "preterm": false,
+     "cl": {
+      "value": 0.074,
+      "unit": "L/h/kg",
+      "summary": "mean",
+      "quote": "total body clearance of CTX (mean +/- SEM) were 4.44 hours, 0.461 +/- 0.027 L/kg, and 0.074 +/- 0.003 L/hr/kg"
+     },
+     "pna_days": [
+      1,
+      7
+     ],
+     "pna_range_days": null,
+     "ga_weeks": 28.4,
+     "ga_range_weeks": null,
+     "pma_weeks": null,
+     "pma_range_weeks": null,
+     "age_quote": "18 very low birth weight neonates (13 male; 1015.6 +/- 349.8 gm; 28.4 +/- 2.4 weeks gestational age) during the first week of life",
+     "weight_kg": 1.0156,
+     "weight_quote": "18 very low birth weight neonates (13 male; 1015.6 +/- 349.8 gm; 28.4 +/- 2.4 weeks gestational age) during the first week of life",
+     "bsa_m2": null,
+     "bsa_quote": null,
+     "height_cm": null,
+     "height_quote": null,
+     "flags": [
+      "birth_weight"
+     ]
+    }
+   ]
+  },
+  {
+   "pmid": "27572399",
+   "decision": "exclude",
+   "reason": "no age: neonates described by GA range only, no postnatal age or PMA",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "29378711",
+   "decision": "exclude",
+   "reason": "no age: children with sickle cell disease, no stated age",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "2311478",
+   "decision": "include",
+   "reason": "",
+   "flags": [],
+   "observations": [
+    {
+     "label": "preterm infants 28-37 wk GA, aged 3-8 d",
+     "preterm": true,
+     "cl": {
+      "value": 1.57,
+      "unit": "mL/min/kg",
+      "summary": "mean",
+      "quote": "total body clearance and area under the serum concentration-time curve (AUC0-12 h) for CTX were: 3.68 +/- 1.48 h (range: 1.89-6.82), 431 +/- 149 ml/kg (219-636), 1.57 +/- 0.80 ml/kg/min"
+     },
+     "pna_days": [
+      3,
+      8
+     ],
+     "pna_range_days": null,
+     "ga_weeks": [
+      28,
+      37
+     ],
+     "ga_range_weeks": null,
+     "pma_weeks": null,
+     "pma_range_weeks": null,
+     "age_quote": "10 preterm infants (28-37 weeks gestation) aged 3-8 days",
+     "weight_kg": null,
+     "weight_quote": null,
+     "bsa_m2": null,
+     "bsa_quote": null,
+     "height_cm": null,
+     "height_quote": null,
+     "flags": []
+    }
+   ]
+  },
+  {
+   "pmid": "8453966",
+   "decision": "exclude",
+   "reason": "P4: children with renal disease / renal dysfunction",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "28980166",
+   "decision": "include",
+   "reason": "",
+   "flags": [
+    "critically_ill",
+    "route_unstated"
+   ],
+   "observations": [
+    {
+     "label": "critically ill children, median PNA 23.7 mo",
+     "preterm": false,
+     "cl": {
+      "value": 0.97,
+      "unit": "L/h",
+      "summary": "median",
+      "quote": "Median (range) values for cefotaxime clearance, desacetylcefotaxime clearance, and volume of distribution were 0.97 (0.3-7.1) L\u00b7h-1"
+     },
+     "pna_days": 721.37,
+     "pna_range_days": [
+      6.0875,
+      6970.19
+     ],
+     "ga_weeks": null,
+     "ga_range_weeks": null,
+     "pma_weeks": null,
+     "pma_range_weeks": null,
+     "age_quote": "49 children with a median (range) postnatal age of 23.7 (0.2-229) months, and median body weight (range) of 10.9 (2.5-68) kg",
+     "weight_kg": 10.9,
+     "weight_quote": "49 children with a median (range) postnatal age of 23.7 (0.2-229) months, and median body weight (range) of 10.9 (2.5-68) kg",
+     "bsa_m2": null,
+     "bsa_quote": null,
+     "height_cm": null,
+     "height_quote": null,
+     "flags": []
+    }
+   ]
+  },
+  {
+   "pmid": "3551835",
+   "decision": "exclude",
+   "reason": "range only; post liver transplant (hepatic), no age",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "20176908",
+   "decision": "exclude",
+   "reason": "P4: ECMO",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "1554953",
+   "decision": "exclude",
+   "reason": "P4: peritoneal dialysis, intraperitoneal dosing",
+   "flags": [],
+   "observations": []
+  }
+ ],
+ "adult": [
+  {
+   "pmid": "6275776",
+   "decision": "exclude",
+   "reason": "probenecid: study coadministers probenecid (Amendment 1 s5), though non-probenecid doses exist",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "42172444",
+   "decision": "exclude",
+   "reason": "adult criteria: systematic review",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "35942921",
+   "decision": "exclude",
+   "reason": "adult criteria: critically ill, no numeric clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "6294782",
+   "decision": "exclude",
+   "reason": "adult criteria: no numeric cefotaxime clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "4057054",
+   "decision": "exclude",
+   "reason": "range only: plasma clearance given as a range; probenecid coadministered",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "8222459",
+   "decision": "exclude",
+   "reason": "adult criteria: cefetamet review",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "3551835",
+   "decision": "exclude",
+   "reason": "adult criteria: post liver transplant, range only",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "3829135",
+   "decision": "include",
+   "reason": "",
+   "flags": [
+    "adult_age_unstated",
+    "adult_weight_missing"
+   ],
+   "values": [
+    {
+     "cl": {
+      "value": 12.82,
+      "unit": "L/h",
+      "summary": "median",
+      "quote": "the median clearance was decreased in patients (4.73 l/h) compared with volunteers (12.82 l/h)"
+     },
+     "weight_kg": null,
+     "weight_quote": null,
+     "age_years": null,
+     "age_quote": null,
+     "flags": []
+    }
+   ]
+  },
+  {
+   "pmid": "9145877",
+   "decision": "include",
+   "reason": "",
+   "flags": [
+    "adult_age_unstated",
+    "route_unstated"
+   ],
+   "values": [
+    {
+     "cl": {
+      "value": 0.236,
+      "unit": "L/h/kg",
+      "summary": "mean",
+      "quote": "The total body clearance (CL(T)) and volume of distribution at steady state (V(SS)) for cefotaxime were 0.236 liters/kg/h and 0.207 liters/kg, respectively, for the monotherapy"
+     },
+     "weight_kg": null,
+     "weight_quote": null,
+     "age_years": null,
+     "age_quote": null,
+     "flags": []
+    }
+   ]
+  },
+  {
+   "pmid": "34596726",
+   "decision": "exclude",
+   "reason": "adult criteria: ICU patients, typical age 64 but no stated age range or normal renal function",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "6262022",
+   "decision": "exclude",
+   "reason": "adult criteria: intramuscular dosing",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "23649425",
+   "decision": "exclude",
+   "reason": "not total IV CL: renal clearance only",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "2721108",
+   "decision": "include",
+   "reason": "",
+   "flags": [
+    "adult_age_unstated",
+    "adult_weight_missing",
+    "route_unstated"
+   ],
+   "values": [
+    {
+     "cl": {
+      "value": 256.7,
+      "unit": "mL/min",
+      "summary": "mean",
+      "quote": "the total body clearance of cefotaxime decreased from 256.7 +/- 41.5 to 65.4 +/- 42.0 ml/min"
+     },
+     "weight_kg": null,
+     "weight_quote": null,
+     "age_years": null,
+     "age_quote": null,
+     "flags": []
+    }
+   ]
+  }
+ ]
+}

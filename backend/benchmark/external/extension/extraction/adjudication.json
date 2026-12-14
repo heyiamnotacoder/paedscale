@@ -1,0 +1,112 @@
+{
+ "cefotaxime": {
+  "pediatric": {
+   "2921690": {
+    "record": {
+     "pmid": "2921690",
+     "decision": "include",
+     "observations": [
+      {
+       "label": "VLBW neonates, first week of life, GA 28.4 wk",
+       "preterm": true,
+       "cl": {
+        "value": 0.074,
+        "unit": "L/h/kg",
+        "summary": "mean",
+        "quote": "total body clearance of CTX (mean +/- SEM) were 4.44 hours, 0.461 +/- 0.027 L/kg, and 0.074 +/- 0.003 L/hr/kg"
+       },
+       "pna_days": [
+        1,
+        7
+       ],
+       "ga_weeks": 28.4,
+       "age_quote": "28.4 +/- 2.4 weeks gestational age) during the first week of life",
+       "weight_kg": 1.0156,
+       "weight_quote": "1015.6 +/- 349.8 gm",
+       "pna_range_days": null,
+       "ga_range_weeks": null,
+       "pma_weeks": null,
+       "pma_range_weeks": null,
+       "bsa_m2": null,
+       "bsa_quote": null,
+       "height_cm": null,
+       "height_quote": null,
+       "flags": [
+        "birth_weight"
+       ]
+      }
+     ],
+     "flags": [],
+     "reason": ""
+    },
+    "reason": "Values agree. GA 28.4 weeks is under 37, so preterm is true (pass 1). The 1015.6 g is the weight of a very low birth weight group in its first week of life, so it is a birth weight used as the group's weight, flagged birth_weight (A14 §5; pass 2)."
+   },
+   "28980166": {
+    "use": "pass1",
+    "reason": "Values agree. Children were 'receiving intermittent cefotaxime infusions': the abstract names infusion as the study's own route, so it is intravenous and not route_unstated (route_unstated is for abstracts naming no route; primary precedent: meropenem 33199385)."
+   }
+  },
+  "adult": {
+   "6275776": {
+    "use": "pass1",
+    "reason": "A15 §2: the same volunteers were studied with and without probenecid in a crossover; the usual-condition (no probenecid) value is used. The 328 mL/min is the cefotaxime clearance of the dose-ranging arms, and the probenecid arm is a separate repeated 1.0 g dose."
+   }
+  }
+ },
+ "ceftriaxone": {
+  "pediatric": {
+   "6088747": {
+    "use": "pass1",
+    "reason": "Both groups are extractable: 'neonates older than 1 week' is a neonate (under 28 days) older than 7 days, so [7, 28] days; pass 2 kept only the first group."
+   },
+   "6280597": {
+    "use": "pass2",
+    "reason": "Same values; pass 2 kept the unrounded day conversion (7 months = 213.0625 days)."
+   }
+  }
+ },
+ "digoxin": {
+  "adult": {
+   "1888643": {
+    "use": "pass1",
+    "reason": "A15 §2: the same six healthy men were studied with digoxin alone and with probenecid; the usual-condition (digoxin-only) plasma clearance after the intravenous dose, 255 mL/min, is used."
+   }
+  }
+ },
+ "fentanyl": {
+  "pediatric": {
+   "34877660": {
+    "use": "pass1",
+    "reason": "The model's expected clearance at the median covariates is given for the reference genotype (CYP3A5 normal metabolizer) and for poor metabolizers. A genotype subgroup is not an age group, so only the reference value is kept (pass 1)."
+   },
+   "9134513": {
+    "use": "pass1",
+    "reason": "Fentanyl was given by continuous infusion in the study itself: the abstract names infusion as the study's own route, so it is intravenous and not route_unstated (route_unstated is for abstracts naming no route; primary precedent: meropenem 33199385). GA 32 weeks is under 37, so preterm is true."
+   }
+  }
+ },
+ "metronidazole": {
+  "pediatric": {
+   "23587979": {
+    "use": "pass2",
+    "reason": "Typical value at the model's reference PMA of 30 weeks (both passes). Pass 2 also records the cohort's stated median GA of 25 weeks (range 23-31), used for weight imputation only (protocol body §6)."
+   }
+  }
+ },
+ "milrinone": {
+  "pediatric": {
+   "16690639": {
+    "use": "pass1",
+    "reason": "The model states no covariate, so its population mean clearance is the cohort's own mean, and the cohort's age is fixed by the stated schedule: infused from 3 to 24 h of age (A15 §3), recorded as [0.125, 1] day. GA is stated only as one bound ('before 29 weeks') and is not recorded (A14 §6). This differs from the milrinone and other typical values both passes excluded, whose models had covariates and whose abstracts gave only an enrolment range."
+   }
+  }
+ },
+ "sufentanil": {
+  "pediatric": {
+   "2950809": {
+    "use": "pass1",
+    "reason": "Values agree. Sufentanil was given 'after an infusion' in the study itself: the abstract names infusion as the study's own route, so it is intravenous and not route_unstated (route_unstated is for abstracts naming no route; primary precedent: meropenem 33199385)."
+   }
+  }
+ }
+}

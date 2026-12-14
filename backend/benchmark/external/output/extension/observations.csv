@@ -1,0 +1,17 @@
+drug,pmid,obs,method,stratum,under2,pna_days,obs_l_h,pred_l_h,fe,flags
+fentanyl,3954090,0,weight_linear,term_newborn,True,3.7416573867739413,3.12156,2.6622000000000003,0.8528428093645486,
+fentanyl,3954090,0,bsa,term_newborn,True,3.7416573867739413,3.12156,7.172590511696289,2.2977583361192124,
+fentanyl,3954090,0,allometry,term_newborn,True,3.7416573867739413,3.12156,5.900865144925657,1.8903577521898207,
+fentanyl,3954090,0,paedscale,term_newborn,True,3.7416573867739413,3.12156,0.9063488278216566,0.29035124355183195,
+fentanyl,34877660,1,weight_linear,infant_toddler,True,273.94,8.9,7.068600000000001,0.7942247191011237,route_unstated
+fentanyl,34877660,1,bsa,infant_toddler,True,273.94,8.9,13.860408917292858,1.5573493165497594,route_unstated
+fentanyl,34877660,1,allometry,infant_toddler,True,273.94,8.9,12.273975020330633,1.3790983168910824,route_unstated
+fentanyl,34877660,1,paedscale,infant_toddler,True,273.94,8.9,6.937440363917051,0.7794876813389945,route_unstated
+fentanyl,9134513,2,weight_linear,preterm_newborn,True,16,2.16952,1.72584,0.7954939341421144,
+fentanyl,9134513,2,bsa,preterm_newborn,True,16,2.16952,5.661407774722067,2.6095208961991903,
+fentanyl,9134513,2,allometry,preterm_newborn,True,16,2.16952,4.263198732898924,1.965042374764429,
+fentanyl,9134513,2,paedscale,preterm_newborn,True,16,2.16952,0.41598793795108985,0.19174192353658406,
+milrinone,16690639,0,weight_linear,preterm_newborn,True,1.0,0.035,0.6778928571428574,19.368367346938783,ga_imputed;weight_imputed
+milrinone,16690639,0,bsa,preterm_newborn,True,1.0,0.035,2.252921318152629,64.36918051864653,ga_imputed;weight_imputed
+milrinone,16690639,0,allometry,preterm_newborn,True,1.0,0.035,1.6853718444711474,48.15348127060421,ga_imputed;weight_imputed
+milrinone,16690639,0,paedscale,preterm_newborn,True,1.0,0.035,0.683201979517081,19.520056557630884,ga_imputed;weight_imputed

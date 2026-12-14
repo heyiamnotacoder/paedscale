@@ -1,0 +1,282 @@
+{
+ "drug": "ceftriaxone",
+ "pass": "pass2",
+ "pediatric": [
+  {
+   "pmid": "36727212",
+   "decision": "exclude",
+   "reason": "P1: cohort includes young adults; per 70 kg value without an age that fixes maturation",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "6301362",
+   "decision": "exclude",
+   "reason": "no age: pediatric meningitis patients with no stated age",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "37725684",
+   "decision": "exclude",
+   "reason": "P4: ECMO, two single patients",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "6088747",
+   "decision": "include",
+   "reason": "",
+   "flags": [
+    "route_unstated"
+   ],
+   "observations": [
+    {
+     "label": "neonates younger than 1 week",
+     "preterm": false,
+     "cl": {
+      "value": 0.37,
+      "unit": "mL/min/kg",
+      "summary": "mean",
+      "quote": "The average weight-corrected values for total body clearance (ClT), volume of distribution (Vdss), and biologic half-life (t 1/2) were 0.37 ml/min/kg"
+     },
+     "pna_days": [
+      0,
+      7
+     ],
+     "pna_range_days": null,
+     "ga_weeks": null,
+     "ga_range_weeks": null,
+     "pma_weeks": null,
+     "pma_range_weeks": null,
+     "age_quote": "0.37 ml/min/kg, 0.45 L/kg, and 16.2 hours in neonates younger than 1 week",
+     "weight_kg": null,
+     "weight_quote": null,
+     "bsa_m2": null,
+     "bsa_quote": null,
+     "height_cm": null,
+     "height_quote": null,
+     "flags": []
+    }
+   ]
+  },
+  {
+   "pmid": "34633847",
+   "decision": "exclude",
+   "reason": "P1: cohort includes young adults; per 70 kg value without age",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "6280597",
+   "decision": "include",
+   "reason": "",
+   "flags": [],
+   "observations": [
+    {
+     "label": "infants 7-15 mo and young children 24-70 mo, pooled",
+     "preterm": false,
+     "cl": {
+      "value": 0.71,
+      "unit": "mL/min/kg",
+      "summary": "mean",
+      "quote": "Weight-corrected total systemic clearance was C1TS = 0.71 ml/min per kg"
+     },
+     "pna_days": [
+      213.0625,
+      2130.625
+     ],
+     "pna_range_days": null,
+     "ga_weeks": null,
+     "ga_range_weeks": null,
+     "pma_weeks": null,
+     "pma_range_weeks": null,
+     "age_quote": "five infants (7 to 15 months old) and five young children (24 to 70 months old)",
+     "weight_kg": null,
+     "weight_quote": null,
+     "bsa_m2": null,
+     "bsa_quote": null,
+     "height_cm": null,
+     "height_quote": null,
+     "flags": []
+    }
+   ]
+  },
+  {
+   "pmid": "34036552",
+   "decision": "exclude",
+   "reason": "P2: no numeric clearance value printed",
+   "flags": [],
+   "observations": []
+  },
+  {
+   "pmid": "4076254",
+   "decision": "exclude",
+   "reason": "not total IV CL: IV and IM pooled without IV-only value; no stated age",
+   "flags": [],
+   "observations": []
+  }
+ ],
+ "adult": [
+  {
+   "pmid": "6329080",
+   "decision": "exclude",
+   "reason": "adult criteria: renal impairment / dialysis; range of group means",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "32974748",
+   "decision": "exclude",
+   "reason": "adult criteria: septic patients, no numeric clearance, no stated age",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "8453025",
+   "decision": "exclude",
+   "reason": "adult criteria: elderly surgical patients, no stated age within 18-65",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "36727212",
+   "decision": "exclude",
+   "reason": "adult criteria: pediatric/young adult septic cohort, per 70 kg",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "35575578",
+   "decision": "exclude",
+   "reason": "adult criteria: critically ill, no numeric clearance, no stated age",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "42025646",
+   "decision": "exclude",
+   "reason": "adult criteria: patients with variable renal function, no numeric clearance",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "3732365",
+   "decision": "exclude",
+   "reason": "adult criteria: intraperitoneal dosing, dialysis patients",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "29949502",
+   "decision": "include",
+   "reason": "",
+   "flags": [
+    "adult_age_unstated",
+    "adult_weight_missing"
+   ],
+   "values": [
+    {
+     "cl": {
+      "value": 0.96,
+      "unit": "L/h",
+      "summary": "mean",
+      "quote": "a mean clearance of 0.96 L/h (CI95% 0.71-1.20) and AUC0-\u221eof 1106 mg.h/mL (CI95% 811-1400) for volunteers that received only ceftriaxone"
+     },
+     "weight_kg": null,
+     "weight_quote": null,
+     "age_years": null,
+     "age_quote": null,
+     "flags": []
+    }
+   ]
+  },
+  {
+   "pmid": "6284519",
+   "decision": "exclude",
+   "reason": "not total IV CL: only unbound-drug clearance reported",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "7840580",
+   "decision": "exclude",
+   "reason": "adult criteria: typhoid patients incl. adolescents, no stated age range",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "6295268",
+   "decision": "exclude",
+   "reason": "range only: plasma clearance given only as a range across dose groups",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "34633847",
+   "decision": "exclude",
+   "reason": "adult criteria: pediatric/young adult cohort, per 70 kg",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "3987216",
+   "decision": "exclude",
+   "reason": "adult criteria: renal insufficiency",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "35253107",
+   "decision": "exclude",
+   "reason": "adult criteria: ECMO, critically ill",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "37725684",
+   "decision": "exclude",
+   "reason": "adult criteria: pediatric ECMO case reports",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "25808018",
+   "decision": "exclude",
+   "reason": "adult criteria: ICU patients aged 25-86 y, variable renal function",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "21545483",
+   "decision": "exclude",
+   "reason": "adult criteria: critically ill septic patients without stated age or normal renal function",
+   "flags": [],
+   "values": []
+  },
+  {
+   "pmid": "3985603",
+   "decision": "include",
+   "reason": "",
+   "flags": [
+    "adult_age_unstated",
+    "adult_weight_missing"
+   ],
+   "values": [
+    {
+     "cl": {
+      "value": 0.68,
+      "unit": "L/h",
+      "summary": "mean",
+      "quote": "The mean total body clearance after intravenous administration was 0.68 liter/h."
+     },
+     "weight_kg": null,
+     "weight_quote": null,
+     "age_years": null,
+     "age_quote": null,
+     "flags": []
+    }
+   ]
+  }
+ ]
+}
