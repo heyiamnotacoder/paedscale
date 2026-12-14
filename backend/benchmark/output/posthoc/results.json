@@ -103,6 +103,22 @@
     "n_drugs": 10,
     "n_obs": 28
    },
+   "newborn_bias_primary_not_critically_ill": {
+    "all": 1.521223295409015,
+    "by_drug": {
+     "ceftazidime": 2.15267706197814,
+     "clindamycin": 0.48862323570552624,
+     "daptomycin": 0.706740030953679,
+     "famotidine": 3.371608233765685,
+     "fluconazole": 0.9552433073995508,
+     "gentamicin": 2.2285447113206485,
+     "meropenem": 2.393916894212203,
+     "piperacillin_tazobactam": 1.9348455928213366,
+     "vancomycin": 1.7652091648058539
+    },
+    "n_drugs": 9,
+    "n_obs": 23
+   },
    "vs_weight_linear_under2": {
     "aafe_ratio": 0.9065393310730876,
     "ci95": [
@@ -894,7 +910,7 @@
   }
  },
  "provenance": {
-  "engine_commit": "8e6b3d5d8b8aeac14f190f03ea72708bba55e8cf",
+  "engine_commit": "656c2103ad5198b6fe7217631e04d664a8799102",
   "n_boot": 10000,
   "seed": 20261127,
   "versions": {
