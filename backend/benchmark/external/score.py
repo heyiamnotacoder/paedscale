@@ -24,15 +24,12 @@ from benchmark.external.curation import extraction as ex
 from benchmark.external.curation import trees
 from benchmark.external.curation.screening import replay
 from benchmark.growth import median_weight_kg
-from benchmark.methods import pathway_fractions
-from benchmark.metrics import by_drug, cluster_bootstrap_ci, summarize
-from benchmark.run import _holm
+from benchmark.methods import REF_KG, STRATA, bsa_costeff, pathway_fractions
+from benchmark.metrics import SEED, by_drug, cluster_bootstrap_ci, holm_adjust, summarize
 from engine.pk_engine import compute_pediatric_dose
 
 OUT = trees.PRIMARY.output
 
-SEED = 20261127
-REF_KG = 70.0
 GRID_POINTS = 7
 NOMINAL_VD_L = 50.0            # Vd does not enter clearance
 METHODS = ("weight_linear", "bsa", "allometry", "paedscale")
@@ -42,12 +39,7 @@ MIN_DRUGS_STRATUM_CI = 5
 ADULT_ABSTRACTS = 5
 UNDER2_DAYS = 24 * ex.DAYS_PER_MONTH
 BSA_UNITS = {"mL/min/1.73m2", "L/h/1.73m2", "mL/h/1.73m2", "mL/min/m2", "L/h/m2"}
-STRATA = ("preterm_newborn", "term_newborn", "infant_toddler", "child", "adolescent")
 CURVE_AUTHORS = ("Anderson BJ", "Holford NH", "Holford NHG", "Rhodin MM", "Anand KJ", "Anand KJS", "Larsson P")
-
-
-def bsa_costeff(w: float) -> float:
-    return (4.0 * w + 7.0) / (w + 90.0)
 
 
 # ---------------------------------------------------------------- adult reference
@@ -420,7 +412,7 @@ def analyze(ds: dict, n_boot: int = 10000, descriptive: bool = False) -> dict:
     rows, adults = rows_for(ds)
     hyp = two_hypotheses(rows, n_boot, descriptive=descriptive)
     sec = {c: compare(rows, "paedscale", c, n_boot) for c in ("weight_linear", "bsa")}
-    holm = _holm({c: s.get("wilcoxon_p_drug_level") for c, s in sec.items()})
+    holm = holm_adjust({c: s.get("wilcoxon_p_drug_level") for c, s in sec.items()})
     for c in sec:
         sec[c]["wilcoxon_p_holm"] = holm[c]
     strata = {}

@@ -63,7 +63,8 @@ def virtual_patients(band: dict, *, weight_scale: float = 1.0, ga_shift: float =
     ]
 
 
-def _bsa_costeff(w: float) -> float:
+def bsa_costeff(w: float) -> float:
+    """Costeff weight-only BSA (m^2)."""
     return (4.0 * w + 7.0) / (w + 90.0)
 
 
@@ -84,7 +85,7 @@ def _per_kg(method: str, drug: dict, p: dict, force_css: bool) -> float:
     if method == "weight_linear":
         return adult / REF_KG
     if method == "bsa":
-        return adult * _bsa_costeff(w) / _bsa_costeff(REF_KG) / w
+        return adult * bsa_costeff(w) / bsa_costeff(REF_KG) / w
     if method == "allometry":
         return adult * (w / REF_KG) ** 0.75 / w
     if method == "allometry_class":

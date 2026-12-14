@@ -9,11 +9,12 @@ from __future__ import annotations
 import math
 import random
 from statistics import NormalDist
-from typing import Callable
+from typing import Callable, Optional
 
 from engine.concordance import CONCORDANCE_BAND  # CLAUDE.md / PROTOCOL.md; Amendment 2 §8
 
 TWOFOLD_BAND = (0.5, 2.0)
+SEED = 20261127  # bootstrap seed, pre-registered (PROTOCOL.md); both evaluations use it
 _EPS = 1e-12
 
 
@@ -106,3 +107,13 @@ def cluster_bootstrap_ci(rows: list[dict], stat: Callable[[list[dict]], float], 
         lo, hi = pct(alpha), pct(1 - alpha)
     return {"estimate": theta, "lo": lo, "hi": hi, "level": level, "method": method,
             "n_boot": n_boot, "n_clusters": k, "seed": seed}
+
+
+def holm_adjust(ps: dict[str, Optional[float]]) -> dict[str, Optional[float]]:
+    """Holm step-down adjusted p-values; None stays None."""
+    items = sorted(((p, k) for k, p in ps.items() if p is not None))
+    m, adj, running = len(items), {}, 0.0
+    for i, (p, k) in enumerate(items):
+        running = max(running, min(1.0, (m - i) * p))
+        adj[k] = running
+    return {k: adj.get(k) for k in ps}

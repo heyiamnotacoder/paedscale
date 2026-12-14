@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import random
 
+from benchmark.methods import STRATA
+
 SEED = 20261127
-STRATA = ("preterm_newborn", "term_newborn", "infant_toddler", "child", "adolescent")
 STUDIES_PER_STRATUM = 2
 ADULT_ABSTRACTS = 5
 

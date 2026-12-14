@@ -18,11 +18,10 @@ from typing import Callable, Optional
 
 from benchmark.methods import (METHODS, NEWBORN_STRATA, STRATA, UNDER2_STRATA, ich_stratum, predict_band,
                                pathway_fractions, virtual_patients)
-from benchmark.metrics import by_drug, cluster_bootstrap_ci, summarize, weighted
+from benchmark.metrics import SEED, by_drug, cluster_bootstrap_ci, holm_adjust, summarize, weighted
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "output")
-SEED = 20261127
 PRIMARY_COMPARATOR = "allometry_class"
 SECONDARY_COMPARATORS = ("allometry", "bsa", "weight_linear")
 CURVE_SOURCE_DRUGS = {"midazolam", "morphine"}      # S7: maturation curves fitted to these (midazolam is excluded by E1 anyway)
@@ -113,15 +112,6 @@ def compare(rows: list[dict], a: str, b: str, n_boot: int) -> dict:
     }
 
 
-def _holm(ps: dict[str, Optional[float]]) -> dict[str, Optional[float]]:
-    items = sorted(((p, k) for k, p in ps.items() if p is not None))
-    m, adj, running = len(items), {}, 0.0
-    for i, (p, k) in enumerate(items):
-        running = max(running, min(1.0, (m - i) * p))
-        adj[k] = running
-    return {k: adj.get(k) for k in ps}
-
-
 SUMMARY_KEYS = ("aafe", "afe", "within_1_5", "within_2", "within_label_range")
 
 
@@ -162,7 +152,7 @@ def analyze(rows: list[dict], n_boot: int = 10000) -> dict:
         h["significant"] = bool(gate and lo_hi and lo_hi[1] < 0)
         gate = h["significant"]
     sec = {c: compare(rows, "paedscale", c, n_boot) for c in SECONDARY_COMPARATORS}
-    holm = _holm({c: s.get("wilcoxon_p_drug_level") for c, s in sec.items()})
+    holm = holm_adjust({c: s.get("wilcoxon_p_drug_level") for c, s in sec.items()})
     for c in sec:
         sec[c]["wilcoxon_p_holm"] = holm[c]
     strata = {st: by_method(rs, n_boot) for st in STRATA if (rs := [r for r in rows if r["stratum"] == st])}
