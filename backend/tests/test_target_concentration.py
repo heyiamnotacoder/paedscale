@@ -542,3 +542,12 @@ def test_postnatal_weeks_that_agree_with_the_age_raise_no_alert():
         r = target_concentration_regimen(dict(VANCO, weight_kg=8.0, age_years=age,
                                               postnatal_age_weeks=weeks))
         assert not any("postnatal_age_weeks" in a for a in r["alerts"]), (age, r["alerts"])
+
+
+def test_ages_the_dose_accepts_are_accepted_for_the_regimen_too():
+    # engine/ages.py is the one age resolver: age 1 y with 46 weeks of life is within its
+    # tolerance, so the dose is computed, and the regimen must not refuse the same ages.
+    case = dict(VANCO, weight_kg=9.0, age_years=1.0, postnatal_age_weeks=46.0)
+    compute_pediatric_dose(**case)
+    r = target_concentration_regimen(case)
+    assert r["target_id"] == "vancomycin_auc24"

@@ -24,7 +24,8 @@ import re
 from urllib.parse import unquote
 from typing import Optional
 
-from engine.pk_engine import TERM_GA_WEEKS, compute_pediatric_dose
+from engine.ages import resolve_case_ages
+from engine.pk_engine import compute_pediatric_dose
 from engine.uncertainty import dose_uncertainty_interval
 
 _VANCO_SOURCE = (
@@ -152,8 +153,6 @@ _AGE_INPUTS = ("age_years", "pma_weeks", "gestational_age_weeks", "postnatal_age
 # pediatric vancomycin / aminoglycoside volumes sit well inside 0.1–1.5 L/kg.
 MAX_INTERVAL_H = 72.0
 VD_L_PER_KG_RANGE = (0.1, 1.5)
-# Two ages agree within 2 weeks (the same slack _postnatal_days allows; a PaedScale choice).
-_AGE_AGREEMENT_WEEKS = 2.0
 # A PMID label may head a list ("PMIDs: 1, 2, and 3"); a list item must end at punctuation, a
 # conjunction or the end, so "PMID 1 and 20000 doses" reads one PMID. A DOI runs to whitespace,
 # a comma or a semicolon, except the ";2-" inside a Wiley SICI DOI.
@@ -345,27 +344,10 @@ def solve_regimen(*, cl_l_h: float, vd_l: float, weight_kg: float, target: dict,
 # Engine-composed regimen
 # ---------------------------------------------------------------------------
 def _postnatal_days(case: dict) -> Optional[float]:
-    ga, pma = case.get("gestational_age_weeks"), case.get("pma_weeks")
-    if ga is not None and pma is not None and pma < ga:
-        raise ValueError(f"Conflicting ages: pma_weeks={pma} is below gestational_age_weeks={ga}.")
-    weeks = case.get("postnatal_age_weeks")
-    years = case.get("age_years")
-    if weeks is not None and years is not None:
-        # age_years is often whole years (the API sends 0 for the first year of life): the
-        # two agree when the weeks fall in that year of life, or within 2 weeks / 10%.
-        w, y = float(weeks), float(years)
-        same_year = math.floor(y) <= w / 52.0 < math.floor(y) + 1
-        if not same_year and abs(w - y * 52.0) > max(_AGE_AGREEMENT_WEEKS, 0.1 * w):
-            raise ValueError(f"Conflicting ages: postnatal_age_weeks={weeks} but age_years={years}.")
-    if weeks is not None:
-        return float(weeks) * 7.0
-    if years:
-        return float(years) * 365.25
-    # age_years=0 may be an age rounded down to whole years, so it gives no days here (the
-    # engine reads it as a term newborn when no PMA is given); PMA minus GA still does.
-    if ga is not None and pma is not None:
-        return (float(pma) - float(ga)) * 7.0
-    return None
+    """Postnatal age in days from engine.ages (the one resolver; compute_pediatric_dose has
+    already refused inconsistent ages). None when no postnatal age can be formed."""
+    weeks = resolve_case_ages(case).postnatal_age_weeks
+    return None if weeks is None else weeks * 7.0
 
 
 def _age_band(days: Optional[float], pma_weeks: float, *, max_days: float, max_pma: float,
@@ -546,14 +528,6 @@ def target_concentration_regimen(case: dict, target_id: Optional[str] = None, *,
         add_alert(flags, f"The engine's label-matched dose (not this regimen) is "
                          f"{engine_dose:.2f} mg/kg/day, BELOW the minimum effective dose "
                          f"({effective} mg/kg/day): check the adult reference and clearance.")
-    weeks = case.get("postnatal_age_weeks")
-    if weeks is not None and abs(pk.pma_weeks - (TERM_GA_WEEKS + weeks)) > _AGE_AGREEMENT_WEEKS and \
-            case.get("pma_weeks") is None and case.get("gestational_age_weeks") is None:
-        add_alert(flags, f"Clearance was computed at PMA {pk.pma_weeks:g} weeks: the engine "
-                         "uses postnatal_age_weeks only together with gestational_age_weeks, so "
-                         f"the {case['postnatal_age_weeks']:g} weeks given were not used. Give "
-                         "gestational_age_weeks (or pma_weeks) and recompute.")
-
     age_note = _age_note(target, bands)
     if age_note:
         warnings.append(age_note)
