@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any, NamedTuple, Optional
 
-from engine.ages import resolve_case_ages
+from engine.ages import ASSUMED_TERM_GA_WEEKS, resolve_case_ages
 
 
 def _bilirubin_points(bilirubin_mg_dl: float) -> int:
@@ -142,7 +142,7 @@ def compute_child_pugh(
 # would therefore inflate a healthy infant's class, so the calculator abstains under 26 weeks of
 # age, CORRECTED for prematurity (PMA < 66 wk), because neither source covers preterm infants.
 INFANT_LAB_SCORING_MIN_WEEKS = 26.0
-INFANT_LAB_SCORING_MIN_PMA_WEEKS = 40.0 + INFANT_LAB_SCORING_MIN_WEEKS
+INFANT_LAB_SCORING_MIN_PMA_WEEKS = ASSUMED_TERM_GA_WEEKS + INFANT_LAB_SCORING_MIN_WEEKS
 INFANT_CHILD_PUGH_FLAG = (
     "Child-Pugh labs NOT scored: under 6 months (corrected for prematurity), physiological "
     "jaundice and coagulation values that are still maturing make adult Child-Pugh points "

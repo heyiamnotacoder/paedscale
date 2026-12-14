@@ -21,7 +21,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Optional
 
-from engine.ages import resolve_ages
+from engine.ages import NEONATAL_PERIOD_WEEKS, non_negative, resolve_ages
 from engine.constants import CL_EXPONENT, MATURATION
 from engine.pk_engine import allometric_scale, maturation_factor
 
@@ -33,9 +33,8 @@ BEDSIDE_MIN_AGE_YEARS, BEDSIDE_MAX_AGE_YEARS = 1.0, 16.0
 # Smeets NJL et al., J Am Soc Nephrol 2022;33:1277-1292 (PMID 35474022): k = 0.31 for healthy
 # TERM-born neonates over the first 4 weeks; GFR roughly doubles over days 1-5.
 SCHWARTZ_K_TERM_NEONATE = 0.31
-NEONATAL_PERIOD_WEEKS = 4.0
 FIRST_DAYS_WEEKS = 5.0 / 7.0
-TERM_GA_WEEKS = 37.0
+PRETERM_BELOW_GA_WEEKS = 37.0   # born before 37 weeks = preterm (WHO)
 # Rhodin MM et al., Pediatr Nephrol 2009;24:67-76 (PMID 18846389): mature GFR 121.2 mL/min per
 # 70 kg with an allometric exponent of 3/4 — the exponent and curve the engine uses for renal_gfr.
 ADULT_GFR_ML_MIN_PER_70KG = 121.2
@@ -92,11 +91,8 @@ def expected_gfr_ml_min(weight_kg: float, pma_weeks: float) -> float:
 
 
 def _positive(x) -> Optional[float]:
-    try:
-        v = float(x)
-    except (TypeError, ValueError):
-        return None
-    return v if math.isfinite(v) and v > 0 else None
+    v = non_negative(x)
+    return v if v else None
 
 
 def assess_renal_function(
@@ -165,7 +161,7 @@ def assess_renal_function(
             "derived (Schwartz 2009); adolescent and adult equations are not implemented.",
             expected=expected,
         )
-    if ga is not None and ga < TERM_GA_WEEKS and pna < 52.0:
+    if ga is not None and ga < PRETERM_BELOW_GA_WEEKS and pna < 52.0:
         return abstain(
             f"PRETERM-born infant (GA {ga:.1f} wk, {pna:.1f} wk old): no cited creatinine-GFR "
             "coefficient (bedside Schwartz 2009 covers ages 1-16 y; Smeets 2022 covers "

@@ -26,6 +26,7 @@ from engine.uncertainty import INTERACTIVE_DRAWS, dose_uncertainty_interval
 from engine.target_concentration import TARGETS, add_alert, target_concentration_regimen
 from engine.pk_engine import compute_pediatric_dose, result_to_dict
 from engine.ages import age_refusal, non_negative, postnatal_weeks_from_case, resolve_case_ages
+from engine.concordance import CONCORDANCE_LABEL, within_concordance
 from engine.renal import OF_FLOOR, renal_assessment_for_case, renal_reduction_applied
 from skills import load_skill, list_skills
 
@@ -466,7 +467,6 @@ def attach_parameter_uncertainty(rec: dict, state: dict) -> dict:
 
 _TARGET_TOOL_KEYS = tuple(next(t for t in TOOLS if t["name"] == "compute_target_regimen")
                           ["input_schema"]["properties"])
-_CONCORDANCE_BAND = (0.67, 1.5)
 
 
 def _target_regimen_for(state: dict, args: dict) -> dict:
@@ -522,10 +522,10 @@ def attach_target_regimen(rec: dict, state: dict) -> dict:
         reg = dict(reg, **{k: [w for w in reg.get(k) or [] if not w.startswith("DISCORDANT")]
                            for k in ("warnings", "alerts")})
         ratio = reg["regimen"]["daily_dose_mg_per_kg"] / final
-        if not (_CONCORDANCE_BAND[0] <= ratio <= _CONCORDANCE_BAND[1]):
+        if not within_concordance(ratio):
             flag = (f"DISCORDANT with the recommended dose: the target regimen gives "
                     f"{reg['regimen']['daily_dose_mg_per_kg']:.1f} mg/kg/day, {ratio:.2f}× the "
-                    f"recommended {final:.3g} mg/kg/day (outside 0.67–1.5×). Check which one the "
+                    f"recommended {final:.3g} mg/kg/day (outside {CONCORDANCE_LABEL}). Check which one the "
                     "evidence supports.")
             add_alert(reg, flag, first=True)
     rec["target_regimen"] = reg

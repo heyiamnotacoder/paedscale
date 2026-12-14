@@ -17,7 +17,8 @@ GA_TOLERANCE_WEEKS = 2.0          # PMA - postnatal age may differ from the ente
 AGE_AGREEMENT_WEEKS = 4.0         # age_years vs postnatal_age_weeks: absolute tolerance ...
 AGE_AGREEMENT_FRACTION = 0.25     # ... or this share of the larger value, whichever is wider
 UNDER_TWO_WEEKS = 104.0
-NEONATAL_PERIOD_WEEKS = 4.0       # "age 0 y" with a PMA must still be a neonate
+NEONATAL_PERIOD_WEEKS = 4.0       # the first 4 weeks of life; "age 0 y" with a PMA must still be a neonate
+ASSUMED_TERM_GA_WEEKS = 40.0      # gestation assumed when neither PMA nor GA is given
 
 
 @dataclass
@@ -103,7 +104,7 @@ def resolve_ages(age_years, pma_weeks, gestational_age_weeks, postnatal_age_week
     if pma is None and pna is not None:
         if ga is None:
             assumed_term = pna < UNDER_TWO_WEEKS
-            pma = 40.0 + pna
+            pma = ASSUMED_TERM_GA_WEEKS + pna
         else:
             pma = ga + pna
     if pma is None:

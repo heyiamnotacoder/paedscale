@@ -11,8 +11,8 @@ import random
 from statistics import NormalDist
 from typing import Callable
 
+from engine.concordance import CONCORDANCE_BAND  # CLAUDE.md / PROTOCOL.md; Amendment 2 §8
 
-CONCORDANCE_BAND = (0.67, 1.5)  # CLAUDE.md / PROTOCOL.md; Amendment 2 §8
 TWOFOLD_BAND = (0.5, 2.0)
 _EPS = 1e-12
 
