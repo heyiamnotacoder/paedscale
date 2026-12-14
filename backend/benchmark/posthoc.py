@@ -10,9 +10,10 @@ unchanged; only the inputs named below differ.
 * Small-sample checks: a Student-t interval and an exact sign-flip test on the drug-level
   differences behind each hypothesis (and the clearance strata with a bootstrap interval).
 * The label benchmark's original co-primary comparisons (PROTOCOL.md "Endpoints", replaced by
-  Amendment 1): PaedScale against each size-only method under 2 years and at all ages.
+  Amendment 1), as first written: pair-weighted, PaedScale against each size-only method under
+  2 years and at all ages, with a pair-level Wilcoxon test.
 * Clearance: PaedScale against weight-linear scaling under 2 years.
-* Clearance: fe = 1 for gentamicin and vancomycin, whose label fe is 24-hour urinary recovery.
+* Clearance: fe = 1 for every drug whose label fe is a 24-hour urinary recovery.
 * Clearance: every eligible observation, without the two-studies-per-stratum screening cap.
 """
 from __future__ import annotations
@@ -21,14 +22,15 @@ import copy
 import json
 import math
 import os
+import re
 
 from benchmark import run
 from benchmark.external import score
 from benchmark.methods import NEWBORN_STRATA, UNDER2_STRATA
-from benchmark.metrics import by_drug, sign_flip_p, t_interval
+from benchmark.metrics import by_drug, cluster_bootstrap_ci, sign_flip_p, t_interval
 
 OUT = os.path.join(run.OUT, "posthoc")
-FE_ONE = ("gentamicin", "vancomycin")
+TIMED_24H = re.compile(r"\b24[- ]hours?\b", re.I)    # label fe stated as urinary recovery over 24 h
 UNCAPPED = 999
 TIE = 1e-12
 MAX_EXACT_DRUGS = 21     # 2^21 sign assignments: every analysis here has at most 21 drugs
@@ -57,12 +59,40 @@ def with_fe(ds: dict, overrides: dict[str, float]) -> dict:
     return out
 
 
+def fe_one_drugs(ds: dict) -> list[str]:
+    """Drugs whose label fe is a 24-hour urinary recovery, which understates the renal fraction."""
+    return sorted(d for d, rec in ds.items() if TIMED_24H.search(rec["drug"]["fe"]["quote"]))
+
+
+def pair_weighted_compare(rows: list[dict], a: str, b: str, n_boot: int) -> dict:
+    """The label protocol's original co-primary inference: mean paired difference in |log10 FE|
+    over pairs (not drugs), a drug-clustered bootstrap interval and a pair-level Wilcoxon test."""
+    prs = run._paired(rows, a, b)
+    ci = cluster_bootstrap_ci(prs, lambda ps: sum(p["d"] for p in ps) / len(ps), n_boot=n_boot, seed=run.SEED)
+    diffs = [p["d"] for p in prs if abs(p["d"]) > TIE]
+    from scipy.stats import wilcoxon
+    return {"comparator": b, "weight": "pair", "n_pairs": len(prs), "n_clusters": ci["n_clusters"],
+            "mean_abs_log10_diff": ci["estimate"], "ci95": [ci["lo"], ci["hi"]], "ci_method": ci["method"],
+            "aafe_ratio": 10 ** ci["estimate"],
+            "wilcoxon_p_pair_level": float(wilcoxon(diffs).pvalue) if len(diffs) >= 2 else None}
+
+
 def newborn_bias(rows: list[dict]) -> dict:
     """PaedScale's AFE in newborns (both strata), per drug and drug-weighted."""
     nb = [r for r in rows if r["method"] == "paedscale" and r["stratum"] in NEWBORN_STRATA]
     per = {d: sum(math.log10(r["fe"]) for r in rs) / len(rs) for d, rs in sorted(by_drug(nb).items())}
     return {"all": 10 ** (sum(per.values()) / len(per)) if per else None,
             "by_drug": {d: 10 ** v for d, v in per.items()}, "n_obs": len(nb), "n_drugs": len(per)}
+
+
+def newborn_bias_by_illness(rows: list[dict]) -> dict:
+    """Newborn bias with and without critically ill groups, and with them on the drugs that keep a
+    newborn observation once they are removed, so the comparison is like for like."""
+    well = [r for r in rows if "critically_ill" not in r["flags"]]
+    without = newborn_bias(well)
+    kept = set(without["by_drug"])
+    return {"with_ill": newborn_bias(rows), "without_ill": without,
+            "with_ill_same_drugs": newborn_bias([r for r in rows if r["drug"] in kept])}
 
 
 def _with_small_sample(h: dict) -> dict:
@@ -75,7 +105,7 @@ def label_analyses(n_boot: int) -> dict:
             "under2": [r for r in rows if r["stratum"] in UNDER2_STRATA], "all": rows}
     hyp = {k: _with_small_sample(run.compare(pops[p], "paedscale", run.PRIMARY_COMPARATOR, n_boot))
            for k, p in (("H1", "newborn"), ("H2", "under2"), ("H3", "all"))}
-    original = {p: {c: _with_small_sample(run.compare(pops[p], "paedscale", c, n_boot)) for c in SIZE_METHODS}
+    original = {p: {c: pair_weighted_compare(pops[p], "paedscale", c, n_boot) for c in SIZE_METHODS}
                 for p in ("under2", "all")}
     return {"hypotheses": hyp, "original_coprimary": original}
 
@@ -95,7 +125,8 @@ def clearance_analyses(n_boot: int) -> dict:
         if len(by_drug(rs)) >= score.MIN_DRUGS_STRATUM_CI:
             strata[st] = _with_small_sample(score.compare(rs, "paedscale", score.PRIMARY, n_boot))
 
-    fe_rows, _ = score.rows_for(with_fe(ds, {d: 1.0 for d in FE_ONE}))
+    fe_one = fe_one_drugs(ds)
+    fe_rows, _ = score.rows_for(with_fe(ds, {d: 1.0 for d in fe_one}))
     capped_rows = rows
     uncapped_rows, _ = score.rows_for(ds, per_stratum=UNCAPPED)
     return {
@@ -103,18 +134,18 @@ def clearance_analyses(n_boot: int) -> dict:
         "strata": strata,
         "vs_weight_linear_under2": _with_small_sample(score.compare(under2, "paedscale", "weight_linear", n_boot)),
         "fe_one": {
-            "drugs": list(FE_ONE),
+            "drugs": fe_one,
             "hypotheses": score.two_hypotheses(fe_rows, n_boot, descriptive=True),
             "vs_weight_linear_under2": score.compare([r for r in fe_rows if r["under2"]], "paedscale",
                                                      "weight_linear", n_boot),
             "newborn_bias": newborn_bias(fe_rows), "newborn_bias_primary": newborn_bias(rows),
-            "newborn_bias_primary_not_critically_ill": newborn_bias(
-                [r for r in rows if "critically_ill" not in r["flags"]]),
         },
+        "newborn_illness": newborn_bias_by_illness(rows),
         "uncapped": {
             "hypotheses": score.two_hypotheses(uncapped_rows, n_boot, descriptive=True),
             "vs_weight_linear_all": score.compare(uncapped_rows, "paedscale", "weight_linear", n_boot),
             "n_obs": len(uncapped_rows) // len(score.METHODS),
+            "n_obs_under2": len([r for r in uncapped_rows if r["under2"]]) // len(score.METHODS),
             "obs_by_drug": _counts(uncapped_rows), "obs_by_drug_capped": _counts(capped_rows),
         },
     }

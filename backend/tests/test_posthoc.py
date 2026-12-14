@@ -83,3 +83,32 @@ def test_h1_small_sample_on_the_committed_label_results():
     assert s["n_drugs"] == 9 and s["n_tied_drugs"] == 3
     assert s["sign_flip_p"] == pytest.approx(0.125)
     assert s["t_ci95_ratio"][0] < 1 < s["t_ci95_ratio"][1]
+
+
+def test_fe_one_applies_to_every_drug_whose_label_fe_is_a_24_hour_recovery():
+    ds = {d: {"drug": {"fe": {"value": 0.7, "quote": q, "flags": []}}} for d, q in {
+        "gentamicin": "about 70% is recoverable in the urine in 24 hours",
+        "ceftazidime": "excreted unchanged by the kidneys over a 24-hour period",
+        "cefoxitin": "excreted unchanged by the kidneys over a 6-hour period",
+        "famotidine": "recovered in the urine as unchanged compound"}.items()}
+    assert posthoc.fe_one_drugs(ds) == ["ceftazidime", "gentamicin"]
+
+
+def test_the_original_coprimary_is_pair_weighted_as_first_written():
+    rows = [{"drug": d, "band": b, "stratum": "child", "method": m, "fe": fe}
+            for d, b, m, fe in [("a", 1, "paedscale", 1.0), ("a", 1, "allometry", 2.0),
+                                ("a", 2, "paedscale", 1.0), ("a", 2, "allometry", 2.0),
+                                ("b", 1, "paedscale", 2.0), ("b", 1, "allometry", 2.0)]]
+    h = posthoc.pair_weighted_compare(rows, "paedscale", "allometry", n_boot=200)
+    # three pairs: two favour PaedScale by log10(2), one tie -> mean over pairs, not over drugs
+    assert h["mean_abs_log10_diff"] == pytest.approx(-2 * math.log10(2) / 3)
+    assert h["n_pairs"] == 3 and h["n_clusters"] == 2 and h["weight"] == "pair"
+
+
+def test_newborn_bias_without_ill_groups_is_also_given_on_the_same_drugs():
+    rows = [{"drug": d, "method": "paedscale", "stratum": "term_newborn", "fe": fe, "flags": f}
+            for d, fe, f in [("a", 2.0, ""), ("b", 4.0, "critically_ill")]]
+    nb = posthoc.newborn_bias_by_illness(rows)
+    assert nb["with_ill"]["all"] == pytest.approx(8 ** 0.5)                                   # (2·4)^(1/2)
+    assert nb["without_ill"]["all"] == pytest.approx(2.0)
+    assert nb["with_ill_same_drugs"]["all"] == pytest.approx(2.0)                             # drug b gone
