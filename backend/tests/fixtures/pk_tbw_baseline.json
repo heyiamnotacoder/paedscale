@@ -1,0 +1,2781 @@
+[
+ {
+  "body": {
+   "block_reason": "",
+   "blocked": false,
+   "cl_child_l_h": 0.242,
+   "cl_fraction_of_adult": 0.045,
+   "dose_basis": "Peak-driven (Cmax) drug: dose matched on volume-of-distribution ratio (0.05\u00d7 adult Vd).",
+   "half_life_h": 2.58,
+   "parameter_uncertainty": {
+    "cl_child_l_h": {
+     "p05": 0.22039001678818212,
+     "p50": 0.2420001571205022,
+     "p95": 0.26298109269582565
+    },
+    "dominant_parameter": {
+     "ci95": [
+      45.1,
+      50.5
+     ],
+     "citation": "Rhodin 2009",
+     "key": "renal_gfr.tm50_weeks",
+     "parameter": "tm50_weeks",
+     "pathway": "renal_gfr",
+     "share": 0.94060636773511,
+     "source": "Rhodin MM et al., Pediatr Nephrol 2009;24:67-76. PMID 18846389. TM50 47.7 weeks PMA (95% CI 45.1\u201350.5), Hill 3.40 (95% CI 3.03\u20133.80).",
+     "value": 47.7
+    },
+    "dose_mg_per_day": {
+     "p05": 52.5,
+     "p50": 52.5,
+     "p95": 52.5
+    },
+    "dose_mg_per_kg_per_day": {
+     "p05": 15.0,
+     "p50": 15.0,
+     "p95": 15.0
+    },
+    "effective_dose_mg_per_kg_per_day": 15.0,
+    "engine_dose_mg_per_kg_per_day": 15.0,
+    "fold_width_90": 1.0,
+    "half_life_h": {
+     "p05": 2.372157086258738,
+     "p50": 2.5778184247163294,
+     "p95": 2.830584059528349
+    },
+    "kind": "parameter-uncertainty interval around the engine dose (maturation TM50/Hill only)",
+    "level": 0.9,
+    "method": "Monte Carlo, 1000 draws (seed 20261127); TM50 and Hill sampled independently from split log-normals matching the published 95% CIs; allometric exponent fixed at 0.75. Variance of log clearance attributed one parameter at a time (first order). Not a between-subject variability interval.",
+    "n_draws": 1000,
+    "n_valid": 1000,
+    "parameter_share": {
+     "renal_gfr.hill": 0.05939363226489,
+     "renal_gfr.tm50_weeks": 0.94060636773511
+    },
+    "parameters_without_uncertainty": [],
+    "pathways_without_uncertainty": [],
+    "seed": 20261127,
+    "share_above_toxic": 0.0,
+    "share_below_effective": 0.0,
+    "toxic_dose_mg_per_kg_per_day": 30.0,
+    "variance_share": {
+     "renal_gfr": 1.0
+    }
+   },
+   "pathways": [
+    {
+     "cl_child_l_h": 0.213,
+     "fraction": 0.95,
+     "label": "Renal (glomerular filtration)",
+     "maturation_factor": 0.393,
+     "organ_function_modifier": 1.0,
+     "pathway": "renal_gfr",
+     "source": "Rhodin MM et al., Pediatr Nephrol 2009;24:67-76. PMID 18846389. TM50 47.7 weeks PMA (95% CI 45.1\u201350.5), Hill 3.40 (95% CI 3.03\u20133.80)."
+    }
+   ],
+   "pma_weeks": 42.0,
+   "recommended_dose_mg_per_day": 52.5,
+   "recommended_dose_mg_per_kg_per_day": 15.0,
+   "renal_assessment": null,
+   "suggested_interval_h": null,
+   "target_metric": "cmax",
+   "vd_child_l": 0.9,
+   "warnings": [
+    "5% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young."
+   ],
+   "weight_kg": 3.5
+  },
+  "case": {
+   "age_years": 0.02,
+   "drug": "amikacin",
+   "pma_weeks": 42,
+   "weight_kg": 3.5
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "",
+   "blocked": false,
+   "cl_child_l_h": 1.779,
+   "cl_fraction_of_adult": 0.329,
+   "dose_basis": "Peak-driven (Cmax) drug: dose matched on volume-of-distribution ratio (0.23\u00d7 adult Vd).",
+   "half_life_h": 1.6,
+   "parameter_uncertainty": {
+    "cl_child_l_h": {
+     "p05": 1.7747374616725466,
+     "p50": 1.7788408305754273,
+     "p95": 1.7815973911516052
+    },
+    "dominant_parameter": {
+     "ci95": [
+      3.03,
+      3.8
+     ],
+     "citation": "Rhodin 2009",
+     "key": "renal_gfr.hill",
+     "parameter": "hill",
+     "pathway": "renal_gfr",
+     "share": 0.9141411631223539,
+     "source": "Rhodin MM et al., Pediatr Nephrol 2009;24:67-76. PMID 18846389. TM50 47.7 weeks PMA (95% CI 45.1\u201350.5), Hill 3.40 (95% CI 3.03\u20133.80).",
+     "value": 3.4
+    },
+    "dose_mg_per_day": {
+     "p05": 239.99999999999997,
+     "p50": 239.99999999999997,
+     "p95": 239.99999999999997
+    },
+    "dose_mg_per_kg_per_day": {
+     "p05": 14.999999999999998,
+     "p50": 14.999999999999998,
+     "p95": 14.999999999999998
+    },
+    "effective_dose_mg_per_kg_per_day": 15.0,
+    "engine_dose_mg_per_kg_per_day": 14.999999999999998,
+    "fold_width_90": 1.0,
+    "half_life_h": {
+     "p05": 1.600701458740128,
+     "p50": 1.6031819676376788,
+     "p95": 1.6068886832371296
+    },
+    "kind": "parameter-uncertainty interval around the engine dose (maturation TM50/Hill only)",
+    "level": 0.9,
+    "method": "Monte Carlo, 1000 draws (seed 20261127); TM50 and Hill sampled independently from split log-normals matching the published 95% CIs; allometric exponent fixed at 0.75. Variance of log clearance attributed one parameter at a time (first order). Not a between-subject variability interval.",
+    "n_draws": 1000,
+    "n_valid": 1000,
+    "parameter_share": {
+     "renal_gfr.hill": 0.9141411631223539,
+     "renal_gfr.tm50_weeks": 0.08585883687764605
+    },
+    "parameters_without_uncertainty": [],
+    "pathways_without_uncertainty": [],
+    "seed": 20261127,
+    "share_above_toxic": 0.0,
+    "share_below_effective": 1.0,
+    "toxic_dose_mg_per_kg_per_day": 30.0,
+    "variance_share": {
+     "renal_gfr": 1.0
+    }
+   },
+   "pathways": [
+    {
+     "cl_child_l_h": 1.69,
+     "fraction": 0.95,
+     "label": "Renal (glomerular filtration)",
+     "maturation_factor": 0.996,
+     "organ_function_modifier": 1.0,
+     "pathway": "renal_gfr",
+     "source": "Rhodin MM et al., Pediatr Nephrol 2009;24:67-76. PMID 18846389. TM50 47.7 weeks PMA (95% CI 45.1\u201350.5), Hill 3.40 (95% CI 3.03\u20133.80)."
+    }
+   ],
+   "pma_weeks": 248.0,
+   "recommended_dose_mg_per_day": 240.0,
+   "recommended_dose_mg_per_kg_per_day": 15.0,
+   "renal_assessment": null,
+   "suggested_interval_h": null,
+   "target_metric": "cmax",
+   "vd_child_l": 4.11,
+   "warnings": [
+    "5% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young.",
+    "CALCULATED DOSE 15.00 mg/kg/day is BELOW the minimum effective dose (15.0 mg/kg/day) \u2014 likely sub-therapeutic."
+   ],
+   "weight_kg": 16.0
+  },
+  "case": {
+   "age_years": 4,
+   "drug": "amikacin",
+   "weight_kg": 16
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "",
+   "blocked": false,
+   "cl_child_l_h": 4.506,
+   "cl_fraction_of_adult": 0.834,
+   "dose_basis": "Peak-driven (Cmax) drug: dose matched on volume-of-distribution ratio (0.79\u00d7 adult Vd).",
+   "half_life_h": 2.18,
+   "parameter_uncertainty": {
+    "cl_child_l_h": {
+     "p05": 4.504469722563453,
+     "p50": 4.5055435310472465,
+     "p95": 4.506114761720341
+    },
+    "dominant_parameter": {
+     "ci95": [
+      3.03,
+      3.8
+     ],
+     "citation": "Rhodin 2009",
+     "key": "renal_gfr.hill",
+     "parameter": "hill",
+     "pathway": "renal_gfr",
+     "share": 0.96317950469836,
+     "source": "Rhodin MM et al., Pediatr Nephrol 2009;24:67-76. PMID 18846389. TM50 47.7 weeks PMA (95% CI 45.1\u201350.5), Hill 3.40 (95% CI 3.03\u20133.80).",
+     "value": 3.4
+    },
+    "dose_mg_per_day": {
+     "p05": 825.0,
+     "p50": 825.0,
+     "p95": 825.0
+    },
+    "dose_mg_per_kg_per_day": {
+     "p05": 15.0,
+     "p50": 15.0,
+     "p95": 15.0
+    },
+    "effective_dose_mg_per_kg_per_day": 15.0,
+    "engine_dose_mg_per_kg_per_day": 15.0,
+    "fold_width_90": 1.0,
+    "half_life_h": {
+     "p05": 2.175506411179777,
+     "p50": 2.175782230508143,
+     "p95": 2.1763009094124897
+    },
+    "kind": "parameter-uncertainty interval around the engine dose (maturation TM50/Hill only)",
+    "level": 0.9,
+    "method": "Monte Carlo, 1000 draws (seed 20261127); TM50 and Hill sampled independently from split log-normals matching the published 95% CIs; allometric exponent fixed at 0.75. Variance of log clearance attributed one parameter at a time (first order). Not a between-subject variability interval.",
+    "n_draws": 1000,
+    "n_valid": 1000,
+    "parameter_share": {
+     "renal_gfr.hill": 0.96317950469836,
+     "renal_gfr.tm50_weeks": 0.036820495301640055
+    },
+    "parameters_without_uncertainty": [],
+    "pathways_without_uncertainty": [],
+    "seed": 20261127,
+    "share_above_toxic": 0.0,
+    "share_below_effective": 0.0,
+    "toxic_dose_mg_per_kg_per_day": 30.0,
+    "variance_share": {
+     "renal_gfr": 1.0
+    }
+   },
+   "pathways": [
+    {
+     "cl_child_l_h": 4.28,
+     "fraction": 0.95,
+     "label": "Renal (glomerular filtration)",
+     "maturation_factor": 1.0,
+     "organ_function_modifier": 1.0,
+     "pathway": "renal_gfr",
+     "source": "Rhodin MM et al., Pediatr Nephrol 2009;24:67-76. PMID 18846389. TM50 47.7 weeks PMA (95% CI 45.1\u201350.5), Hill 3.40 (95% CI 3.03\u20133.80)."
+    }
+   ],
+   "pma_weeks": 560.0,
+   "recommended_dose_mg_per_day": 825.0,
+   "recommended_dose_mg_per_kg_per_day": 15.0,
+   "renal_assessment": null,
+   "suggested_interval_h": null,
+   "target_metric": "cmax",
+   "vd_child_l": 14.14,
+   "warnings": [
+    "5% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young."
+   ],
+   "weight_kg": 55.0
+  },
+  "case": {
+   "age_years": 10,
+   "drug": "amikacin",
+   "height_cm": 140,
+   "sex": "male",
+   "weight_kg": 55
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "SAFETY STOP \u2014 ROUTE NOT VIABLE: amikacin is not systemically absorbed via the oral route (F=0.0); a systemic-exposure-matched dose cannot be delivered this way. IV/IM required.",
+   "blocked": true,
+   "cl_child_l_h": 6.79,
+   "cl_fraction_of_adult": 1.257,
+   "dose_basis": "SAFETY STOP \u2014 ROUTE NOT VIABLE: amikacin is not systemically absorbed via the oral route (F=0.0); a systemic-exposure-matched dose cannot be delivered this way. IV/IM required.",
+   "half_life_h": 2.49,
+   "pathways": [
+    {
+     "cl_child_l_h": 6.45,
+     "fraction": 0.95,
+     "label": "Renal (glomerular filtration)",
+     "maturation_factor": 1.0,
+     "organ_function_modifier": 1.0,
+     "pathway": "renal_gfr",
+     "source": "Rhodin MM et al., Pediatr Nephrol 2009;24:67-76. PMID 18846389. TM50 47.7 weeks PMA (95% CI 45.1\u201350.5), Hill 3.40 (95% CI 3.03\u20133.80)."
+    }
+   ],
+   "pma_weeks": 820.0,
+   "recommended_dose_mg_per_day": null,
+   "recommended_dose_mg_per_kg_per_day": null,
+   "renal_assessment": null,
+   "suggested_interval_h": null,
+   "target_metric": "cmax",
+   "vd_child_l": 24.43,
+   "warnings": [
+    "5% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young.",
+    "SAFETY STOP \u2014 ROUTE NOT VIABLE: amikacin is not systemically absorbed via the oral route (F=0.0); a systemic-exposure-matched dose cannot be delivered this way. IV/IM required."
+   ],
+   "weight_kg": 95.0
+  },
+  "case": {
+   "age_years": 15,
+   "drug": "amikacin",
+   "height_cm": 165,
+   "route": "oral",
+   "sex": "female",
+   "weight_kg": 95
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "",
+   "blocked": false,
+   "cl_child_l_h": 0.72,
+   "cl_fraction_of_adult": 0.048,
+   "dose_basis": "Maintenance dose-rate matched on TIME_MIC: child clearance is 5% of the adult total, so the daily dose is scaled by that same clearance ratio. Interval anchored to one child half-life (~1.0 h) as a frequent-dosing placeholder; the fT>MIC target sets the real interval.",
+   "half_life_h": 1.01,
+   "parameter_uncertainty": {
+    "cl_child_l_h": {
+     "p05": 0.6634504070826289,
+     "p50": 0.7203191974308396,
+     "p95": 0.7755321857869539
+    },
+    "dominant_parameter": {
+     "ci95": [
+      45.1,
+      50.5
+     ],
+     "citation": "Rhodin 2009",
+     "key": "renal_gfr.tm50_weeks",
+     "parameter": "tm50_weeks",
+     "pathway": "renal_gfr",
+     "share": 0.9405518931945853,
+     "source": "Rhodin MM et al., Pediatr Nephrol 2009;24:67-76. PMID 18846389. TM50 47.7 weeks PMA (95% CI 45.1\u201350.5), Hill 3.40 (95% CI 3.03\u20133.80).",
+     "value": 47.7
+    },
+    "dose_mg_per_day": {
+     "p05": 353.8402171107354,
+     "p50": 384.1702386297811,
+     "p95": 413.6171657530421
+    },
+    "dose_mg_per_kg_per_day": {
+     "p05": 101.09720488878155,
+     "p50": 109.76292532279462,
+     "p95": 118.17633307229774
+    },
+    "effective_dose_mg_per_kg_per_day": 25.0,
+    "engine_dose_mg_per_kg_per_day": 109.75796086414832,
+    "fold_width_90": 1.1689376892497194,
+    "half_life_h": {
+     "p05": 0.9384582007125821,
+     "p50": 1.0103917032537075,
+     "p95": 1.0969991683997855
+    },
+    "kind": "parameter-uncertainty interval around the engine dose (maturation TM50/Hill only)",
+    "level": 0.9,
+    "method": "Monte Carlo, 1000 draws (seed 20261127); TM50 and Hill sampled independently from split log-normals matching the published 95% CIs; allometric exponent fixed at 0.75. Variance of log clearance attributed one parameter at a time (first order). Not a between-subject variability interval.",
+    "n_draws": 1000,
+    "n_valid": 1000,
+    "parameter_share": {
+     "renal_gfr.hill": 0.0594481068054146,
+     "renal_gfr.tm50_weeks": 0.9405518931945853
+    },
+    "parameters_without_uncertainty": [],
+    "pathways_without_uncertainty": [],
+    "seed": 20261127,
+    "share_above_toxic": 0.0,
+    "share_below_effective": 0.0,
+    "toxic_dose_mg_per_kg_per_day": 400.0,
+    "variance_share": {
+     "renal_gfr": 1.0
+    }
+   },
+   "pathways": [
+    {
+     "cl_child_l_h": 0.562,
+     "fraction": 0.9,
+     "label": "Renal (glomerular filtration)",
+     "maturation_factor": 0.393,
+     "organ_function_modifier": 1.0,
+     "pathway": "renal_gfr",
+     "source": "Rhodin MM et al., Pediatr Nephrol 2009;24:67-76. PMID 18846389. TM50 47.7 weeks PMA (95% CI 45.1\u201350.5), Hill 3.40 (95% CI 3.03\u20133.80)."
+    }
+   ],
+   "pma_weeks": 42.0,
+   "recommended_dose_mg_per_day": 384.15,
+   "recommended_dose_mg_per_kg_per_day": 109.758,
+   "renal_assessment": null,
+   "suggested_interval_h": 1.0,
+   "target_metric": "time_mic",
+   "vd_child_l": 1.05,
+   "warnings": [
+    "10% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young.",
+    "TIME>MIC (fT>MIC) drug: the total-daily-dose match is a PROXY only \u2014 efficacy is governed by the FRACTION of the dosing interval above MIC, not by total exposure. Give frequently (e.g. q4\u20136h) or by extended/continuous infusion; treat concordance as DIRECTIONAL (grade ceiling B)."
+   ],
+   "weight_kg": 3.5
+  },
+  "case": {
+   "age_years": 0.02,
+   "drug": "ampicillin",
+   "pma_weeks": 42,
+   "weight_kg": 3.5
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "",
+   "blocked": false,
+   "cl_child_l_h": 4.942,
+   "cl_fraction_of_adult": 0.329,
+   "dose_basis": "Maintenance dose-rate matched on TIME_MIC: child clearance is 33% of the adult total, so the daily dose is scaled by that same clearance ratio. Interval anchored to one child half-life (~0.7 h) as a frequent-dosing placeholder; the fT>MIC target sets the real interval.",
+   "half_life_h": 0.67,
+   "parameter_uncertainty": {
+    "cl_child_l_h": {
+     "p05": 4.93133987133549,
+     "p50": 4.942138210553598,
+     "p95": 4.949392317333013
+    },
+    "dominant_parameter": {
+     "ci95": [
+      3.03,
+      3.8
+     ],
+     "citation": "Rhodin 2009",
+     "key": "renal_gfr.hill",
+     "parameter": "hill",
+     "pathway": "renal_gfr",
+     "share": 0.9141380927525802,
+     "source": "Rhodin MM et al., Pediatr Nephrol 2009;24:67-76. PMID 18846389. TM50 47.7 weeks PMA (95% CI 45.1\u201350.5), Hill 3.40 (95% CI 3.03\u20133.80).",
+     "value": 3.4
+    },
+    "dose_mg_per_day": {
+     "p05": 2630.0479313789283,
+     "p50": 2635.807045628586,
+     "p95": 2639.675902577607
+    },
+    "dose_mg_per_kg_per_day": {
+     "p05": 164.37799571118302,
+     "p50": 164.73794035178662,
+     "p95": 164.97974391110043
+    },
+    "effective_dose_mg_per_kg_per_day": 25.0,
+    "engine_dose_mg_per_kg_per_day": 164.74114966125583,
+    "fold_width_90": 1.0036607588340152,
+    "half_life_h": {
+     "p05": 0.6722252457268694,
+     "p50": 0.6732119428760465,
+     "p95": 0.6746861002282245
+    },
+    "kind": "parameter-uncertainty interval around the engine dose (maturation TM50/Hill only)",
+    "level": 0.9,
+    "method": "Monte Carlo, 1000 draws (seed 20261127); TM50 and Hill sampled independently from split log-normals matching the published 95% CIs; allometric exponent fixed at 0.75. Variance of log clearance attributed one parameter at a time (first order). Not a between-subject variability interval.",
+    "n_draws": 1000,
+    "n_valid": 1000,
+    "parameter_share": {
+     "renal_gfr.hill": 0.9141380927525802,
+     "renal_gfr.tm50_weeks": 0.08586190724741985
+    },
+    "parameters_without_uncertainty": [],
+    "pathways_without_uncertainty": [],
+    "seed": 20261127,
+    "share_above_toxic": 0.0,
+    "share_below_effective": 0.0,
+    "toxic_dose_mg_per_kg_per_day": 400.0,
+    "variance_share": {
+     "renal_gfr": 1.0
+    }
+   },
+   "pathways": [
+    {
+     "cl_child_l_h": 4.446,
+     "fraction": 0.9,
+     "label": "Renal (glomerular filtration)",
+     "maturation_factor": 0.996,
+     "organ_function_modifier": 1.0,
+     "pathway": "renal_gfr",
+     "source": "Rhodin MM et al., Pediatr Nephrol 2009;24:67-76. PMID 18846389. TM50 47.7 weeks PMA (95% CI 45.1\u201350.5), Hill 3.40 (95% CI 3.03\u20133.80)."
+    }
+   ],
+   "pma_weeks": 248.0,
+   "recommended_dose_mg_per_day": 2635.86,
+   "recommended_dose_mg_per_kg_per_day": 164.741,
+   "renal_assessment": null,
+   "suggested_interval_h": 0.7,
+   "target_metric": "time_mic",
+   "vd_child_l": 4.8,
+   "warnings": [
+    "10% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young.",
+    "TIME>MIC (fT>MIC) drug: the total-daily-dose match is a PROXY only \u2014 efficacy is governed by the FRACTION of the dosing interval above MIC, not by total exposure. Give frequently (e.g. q4\u20136h) or by extended/continuous infusion; treat concordance as DIRECTIONAL (grade ceiling B)."
+   ],
+   "weight_kg": 16.0
+  },
+  "case": {
+   "age_years": 4,
+   "drug": "ampicillin",
+   "weight_kg": 16
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "",
+   "blocked": false,
+   "cl_child_l_h": 12.516,
+   "cl_fraction_of_adult": 0.834,
+   "dose_basis": "Maintenance dose-rate matched on TIME_MIC: child clearance is 83% of the adult total, so the daily dose is scaled by that same clearance ratio. Interval anchored to one child half-life (~0.9 h) as a frequent-dosing placeholder; the fT>MIC target sets the real interval.",
+   "half_life_h": 0.91,
+   "parameter_uncertainty": {
+    "cl_child_l_h": {
+     "p05": 12.512717076456557,
+     "p50": 12.515542888256011,
+     "p95": 12.51704612686942
+    },
+    "dominant_parameter": {
+     "ci95": [
+      3.03,
+      3.8
+     ],
+     "citation": "Rhodin 2009",
+     "key": "renal_gfr.hill",
+     "parameter": "hill",
+     "pathway": "renal_gfr",
+     "share": 0.963179245674755,
+     "source": "Rhodin MM et al., Pediatr Nephrol 2009;24:67-76. PMID 18846389. TM50 47.7 weeks PMA (95% CI 45.1\u201350.5), Hill 3.40 (95% CI 3.03\u20133.80).",
+     "value": 3.4
+    },
+    "dose_mg_per_day": {
+     "p05": 6673.449107443496,
+     "p50": 6674.956207069872,
+     "p95": 6675.757934330358
+    },
+    "dose_mg_per_kg_per_day": {
+     "p05": 121.33543831715448,
+     "p50": 121.36284012854314,
+     "p95": 121.37741698782469
+    },
+    "effective_dose_mg_per_kg_per_day": 25.0,
+    "engine_dose_mg_per_kg_per_day": 121.36309661179769,
+    "fold_width_90": 1.0003459720527854,
+    "half_life_h": {
+     "p05": 0.9137082633808671,
+     "p50": 0.9138180086435537,
+     "p95": 0.9140243809045154
+    },
+    "kind": "parameter-uncertainty interval around the engine dose (maturation TM50/Hill only)",
+    "level": 0.9,
+    "method": "Monte Carlo, 1000 draws (seed 20261127); TM50 and Hill sampled independently from split log-normals matching the published 95% CIs; allometric exponent fixed at 0.75. Variance of log clearance attributed one parameter at a time (first order). Not a between-subject variability interval.",
+    "n_draws": 1000,
+    "n_valid": 1000,
+    "parameter_share": {
+     "renal_gfr.hill": 0.963179245674755,
+     "renal_gfr.tm50_weeks": 0.036820754325245064
+    },
+    "parameters_without_uncertainty": [],
+    "pathways_without_uncertainty": [],
+    "seed": 20261127,
+    "share_above_toxic": 0.0,
+    "share_below_effective": 0.0,
+    "toxic_dose_mg_per_kg_per_day": 400.0,
+    "variance_share": {
+     "renal_gfr": 1.0
+    }
+   },
+   "pathways": [
+    {
+     "cl_child_l_h": 11.264,
+     "fraction": 0.9,
+     "label": "Renal (glomerular filtration)",
+     "maturation_factor": 1.0,
+     "organ_function_modifier": 1.0,
+     "pathway": "renal_gfr",
+     "source": "Rhodin MM et al., Pediatr Nephrol 2009;24:67-76. PMID 18846389. TM50 47.7 weeks PMA (95% CI 45.1\u201350.5), Hill 3.40 (95% CI 3.03\u20133.80)."
+    }
+   ],
+   "pma_weeks": 560.0,
+   "recommended_dose_mg_per_day": 6674.97,
+   "recommended_dose_mg_per_kg_per_day": 121.363,
+   "renal_assessment": null,
+   "suggested_interval_h": 0.9,
+   "target_metric": "time_mic",
+   "vd_child_l": 16.5,
+   "warnings": [
+    "10% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young.",
+    "TIME>MIC (fT>MIC) drug: the total-daily-dose match is a PROXY only \u2014 efficacy is governed by the FRACTION of the dosing interval above MIC, not by total exposure. Give frequently (e.g. q4\u20136h) or by extended/continuous infusion; treat concordance as DIRECTIONAL (grade ceiling B)."
+   ],
+   "weight_kg": 55.0
+  },
+  "case": {
+   "age_years": 10,
+   "drug": "ampicillin",
+   "height_cm": 140,
+   "sex": "male",
+   "weight_kg": 55
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "",
+   "blocked": false,
+   "cl_child_l_h": 18.86,
+   "cl_fraction_of_adult": 1.257,
+   "dose_basis": "Maintenance dose-rate matched on TIME_MIC: child clearance is 126% of the adult total, so the daily dose is scaled by that same clearance ratio. Interval anchored to one child half-life (~1.0 h) as a frequent-dosing placeholder; the fT>MIC target sets the real interval. Oral route: administered dose = systemic-matched dose / F (F=0.40).",
+   "half_life_h": 1.05,
+   "parameter_uncertainty": {
+    "cl_child_l_h": {
+     "p05": 18.858384951779062,
+     "p50": 18.859781323878067,
+     "p95": 18.8604294020732
+    },
+    "dominant_parameter": {
+     "ci95": [
+      3.03,
+      3.8
+     ],
+     "citation": "Rhodin 2009",
+     "key": "renal_gfr.hill",
+     "parameter": "hill",
+     "pathway": "renal_gfr",
+     "share": 0.9733961949904799,
+     "source": "Rhodin MM et al., Pediatr Nephrol 2009;24:67-76. PMID 18846389. TM50 47.7 weeks PMA (95% CI 45.1\u201350.5), Hill 3.40 (95% CI 3.03\u20133.80).",
+     "value": 3.4
+    },
+    "dose_mg_per_day": {
+     "p05": 25144.513269038744,
+     "p50": 25146.37509850409,
+     "p95": 25147.239202764267
+    },
+    "dose_mg_per_kg_per_day": {
+     "p05": 264.6790870425131,
+     "p50": 264.6986852474115,
+     "p95": 264.70778108172914
+    },
+    "effective_dose_mg_per_kg_per_day": 25.0,
+    "engine_dose_mg_per_kg_per_day": 264.6987831587628,
+    "fold_width_90": 1.0001084106777631,
+    "half_life_h": {
+     "p05": 1.0474148930981888,
+     "p50": 1.0474508853900306,
+     "p95": 1.0475284440566677
+    },
+    "kind": "parameter-uncertainty interval around the engine dose (maturation TM50/Hill only)",
+    "level": 0.9,
+    "method": "Monte Carlo, 1000 draws (seed 20261127); TM50 and Hill sampled independently from split log-normals matching the published 95% CIs; allometric exponent fixed at 0.75. Variance of log clearance attributed one parameter at a time (first order). Not a between-subject variability interval.",
+    "n_draws": 1000,
+    "n_valid": 1000,
+    "parameter_share": {
+     "renal_gfr.hill": 0.9733961949904799,
+     "renal_gfr.tm50_weeks": 0.026603805009520178
+    },
+    "parameters_without_uncertainty": [],
+    "pathways_without_uncertainty": [],
+    "seed": 20261127,
+    "share_above_toxic": 0.0,
+    "share_below_effective": 0.0,
+    "toxic_dose_mg_per_kg_per_day": 400.0,
+    "variance_share": {
+     "renal_gfr": 1.0
+    }
+   },
+   "pathways": [
+    {
+     "cl_child_l_h": 16.974,
+     "fraction": 0.9,
+     "label": "Renal (glomerular filtration)",
+     "maturation_factor": 1.0,
+     "organ_function_modifier": 1.0,
+     "pathway": "renal_gfr",
+     "source": "Rhodin MM et al., Pediatr Nephrol 2009;24:67-76. PMID 18846389. TM50 47.7 weeks PMA (95% CI 45.1\u201350.5), Hill 3.40 (95% CI 3.03\u20133.80)."
+    }
+   ],
+   "pma_weeks": 820.0,
+   "recommended_dose_mg_per_day": 25146.38,
+   "recommended_dose_mg_per_kg_per_day": 264.699,
+   "renal_assessment": null,
+   "suggested_interval_h": 1.0,
+   "target_metric": "time_mic",
+   "vd_child_l": 28.5,
+   "warnings": [
+    "10% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young.",
+    "TIME>MIC (fT>MIC) drug: the total-daily-dose match is a PROXY only \u2014 efficacy is governed by the FRACTION of the dosing interval above MIC, not by total exposure. Give frequently (e.g. q4\u20136h) or by extended/continuous infusion; treat concordance as DIRECTIONAL (grade ceiling B).",
+    "Oral bioavailability F applied as the ADULT value \u2014 pediatric absorption (F) can differ (immature gut, first-pass, formulation); this is a data-gap assumption that shifts the oral dose if pediatric F is not adult-like."
+   ],
+   "weight_kg": 95.0
+  },
+  "case": {
+   "age_years": 15,
+   "drug": "ampicillin",
+   "height_cm": 165,
+   "route": "oral",
+   "sex": "female",
+   "weight_kg": 95
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "",
+   "blocked": false,
+   "cl_child_l_h": 0.382,
+   "cl_fraction_of_adult": 0.025,
+   "dose_basis": "Maintenance dose-rate matched on CSS: child clearance is 3% of the adult total, so the daily dose is scaled by that same clearance ratio.",
+   "half_life_h": 5.44,
+   "parameter_uncertainty": {
+    "cl_child_l_h": {
+     "p05": 0.29948935846994273,
+     "p50": 0.3952411289467959,
+     "p95": 0.5231198438846698
+    },
+    "dominant_parameter": null,
+    "dose_mg_per_day": {
+     "p05": 35.938723016393126,
+     "p50": 47.42893547361551,
+     "p95": 62.774381266160376
+    },
+    "dose_mg_per_kg_per_day": {
+     "p05": 10.268206576112322,
+     "p50": 13.551124421033002,
+     "p95": 17.93553750461725
+    },
+    "effective_dose_mg_per_kg_per_day": 8.0,
+    "engine_dose_mg_per_kg_per_day": 13.107742712546246,
+    "fold_width_90": 1.7467059482755247,
+    "half_life_h": {
+     "p05": 3.9750776641707977,
+     "p50": 5.261197303320472,
+     "p95": 6.943290251151129
+    },
+    "kind": "parameter-uncertainty interval around the engine dose (maturation TM50/Hill only)",
+    "level": 0.9,
+    "method": "Monte Carlo, 1000 draws (seed 20261127); TM50 and Hill sampled independently from split log-normals matching the published 95% CIs; allometric exponent fixed at 0.75. Variance of log clearance attributed one parameter at a time (first order). Not a between-subject variability interval.",
+    "n_draws": 1000,
+    "n_valid": 1000,
+    "parameter_share": {
+     "cyp3a4.hill": 0.5531487308386043,
+     "cyp3a4.tm50_weeks": 0.4468512691613957
+    },
+    "parameters_without_uncertainty": [],
+    "pathways_without_uncertainty": [],
+    "seed": 20261127,
+    "share_above_toxic": 0.0,
+    "share_below_effective": 0.0,
+    "toxic_dose_mg_per_kg_per_day": 60.0,
+    "variance_share": {
+     "cyp3a4": 1.0
+    }
+   },
+   "pathways": [
+    {
+     "cl_child_l_h": 0.224,
+     "fraction": 0.9,
+     "label": "Hepatic CYP3A4",
+     "maturation_factor": 0.157,
+     "organ_function_modifier": 1.0,
+     "pathway": "cyp3a4",
+     "source": "Anderson BJ, Larsson P. Paediatr Anaesth 2011;21:302-308. PMID 20704661. Midazolam IV CL: TM50 73.6 weeks PMA (95% CI 59.4\u201380.0), Hill 3 (95% CI 2.2\u20134.1)."
+    }
+   ],
+   "pma_weeks": 42.0,
+   "recommended_dose_mg_per_day": 45.88,
+   "recommended_dose_mg_per_kg_per_day": 13.108,
+   "renal_assessment": null,
+   "suggested_interval_h": null,
+   "target_metric": "css",
+   "vd_child_l": 3.0,
+   "warnings": [
+    "SURROGATE maturation curve for cyp3a4: estimated from midazolam; applying it to clindamycin assumes the same age course for this pathway.",
+    "A maturation curve estimated from clindamycin itself exists (clindamycin: Clindamycin hepatic clearance (CYP3A4)) but was not used; prefer it over a surrogate.",
+    "10% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young."
+   ],
+   "weight_kg": 3.5
+  },
+  "case": {
+   "age_years": 0.02,
+   "drug": "clindamycin",
+   "pma_weeks": 42,
+   "weight_kg": 3.5
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "",
+   "blocked": false,
+   "cl_child_l_h": 4.845,
+   "cl_fraction_of_adult": 0.323,
+   "dose_basis": "Maintenance dose-rate matched on CSS: child clearance is 32% of the adult total, so the daily dose is scaled by that same clearance ratio.",
+   "half_life_h": 1.96,
+   "parameter_uncertainty": {
+    "cl_child_l_h": {
+     "p05": 4.720699658725045,
+     "p50": 4.851681994088809,
+     "p95": 4.9274948212117495
+    },
+    "dominant_parameter": {
+     "ci95": [
+      2.2,
+      4.1
+     ],
+     "citation": "Anderson & Larsson 2011",
+     "key": "cyp3a4.hill",
+     "parameter": "hill",
+     "pathway": "cyp3a4",
+     "share": 0.8922005235707858,
+     "source": "Anderson BJ, Larsson P. Paediatr Anaesth 2011;21:302-308. PMID 20704661. Midazolam IV CL: TM50 73.6 weeks PMA (95% CI 59.4\u201380.0), Hill 3 (95% CI 2.2\u20134.1).",
+     "value": 3.0
+    },
+    "dose_mg_per_day": {
+     "p05": 566.4839590470053,
+     "p50": 582.2018392906571,
+     "p95": 591.2993785454099
+    },
+    "dose_mg_per_kg_per_day": {
+     "p05": 35.40524744043783,
+     "p50": 36.387614955666066,
+     "p95": 36.95621115908812
+    },
+    "effective_dose_mg_per_kg_per_day": 8.0,
+    "engine_dose_mg_per_kg_per_day": 36.33825095043837,
+    "fold_width_90": 1.043806040933889,
+    "half_life_h": {
+     "p05": 1.929178785806031,
+     "p50": 1.9593243105487077,
+     "p95": 2.013688544215054
+    },
+    "kind": "parameter-uncertainty interval around the engine dose (maturation TM50/Hill only)",
+    "level": 0.9,
+    "method": "Monte Carlo, 1000 draws (seed 20261127); TM50 and Hill sampled independently from split log-normals matching the published 95% CIs; allometric exponent fixed at 0.75. Variance of log clearance attributed one parameter at a time (first order). Not a between-subject variability interval.",
+    "n_draws": 1000,
+    "n_valid": 1000,
+    "parameter_share": {
+     "cyp3a4.hill": 0.8922005235707858,
+     "cyp3a4.tm50_weeks": 0.1077994764292142
+    },
+    "parameters_without_uncertainty": [],
+    "pathways_without_uncertainty": [],
+    "seed": 20261127,
+    "share_above_toxic": 0.0,
+    "share_below_effective": 0.0,
+    "toxic_dose_mg_per_kg_per_day": 60.0,
+    "variance_share": {
+     "cyp3a4": 1.0
+    }
+   },
+   "pathways": [
+    {
+     "cl_child_l_h": 4.349,
+     "fraction": 0.9,
+     "label": "Hepatic CYP3A4",
+     "maturation_factor": 0.975,
+     "organ_function_modifier": 1.0,
+     "pathway": "cyp3a4",
+     "source": "Anderson BJ, Larsson P. Paediatr Anaesth 2011;21:302-308. PMID 20704661. Midazolam IV CL: TM50 73.6 weeks PMA (95% CI 59.4\u201380.0), Hill 3 (95% CI 2.2\u20134.1)."
+    }
+   ],
+   "pma_weeks": 248.0,
+   "recommended_dose_mg_per_day": 581.41,
+   "recommended_dose_mg_per_kg_per_day": 36.338,
+   "renal_assessment": null,
+   "suggested_interval_h": null,
+   "target_metric": "css",
+   "vd_child_l": 13.71,
+   "warnings": [
+    "SURROGATE maturation curve for cyp3a4: estimated from midazolam; applying it to clindamycin assumes the same age course for this pathway.",
+    "A maturation curve estimated from clindamycin itself exists (clindamycin: Clindamycin hepatic clearance (CYP3A4)) but was not used; prefer it over a surrogate.",
+    "10% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young."
+   ],
+   "weight_kg": 16.0
+  },
+  "case": {
+   "age_years": 4,
+   "drug": "clindamycin",
+   "weight_kg": 16
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "",
+   "blocked": false,
+   "cl_child_l_h": 12.493,
+   "cl_fraction_of_adult": 0.833,
+   "dose_basis": "Maintenance dose-rate matched on CSS: child clearance is 83% of the adult total, so the daily dose is scaled by that same clearance ratio.",
+   "half_life_h": 2.62,
+   "parameter_uncertainty": {
+    "cl_child_l_h": {
+     "p05": 12.42843252123412,
+     "p50": 12.494801413188219,
+     "p95": 12.514952521430326
+    },
+    "dominant_parameter": {
+     "ci95": [
+      2.2,
+      4.1
+     ],
+     "citation": "Anderson & Larsson 2011",
+     "key": "cyp3a4.hill",
+     "parameter": "hill",
+     "pathway": "cyp3a4",
+     "share": 0.9706657999529242,
+     "source": "Anderson BJ, Larsson P. Paediatr Anaesth 2011;21:302-308. PMID 20704661. Midazolam IV CL: TM50 73.6 weeks PMA (95% CI 59.4\u201380.0), Hill 3 (95% CI 2.2\u20134.1).",
+     "value": 3.0
+    },
+    "dose_mg_per_day": {
+     "p05": 1491.4119025480943,
+     "p50": 1499.3761695825863,
+     "p95": 1501.794302571639
+    },
+    "dose_mg_per_kg_per_day": {
+     "p05": 27.116580046328988,
+     "p50": 27.261384901501568,
+     "p95": 27.30535095584798
+    },
+    "effective_dose_mg_per_kg_per_day": 8.0,
+    "engine_dose_mg_per_kg_per_day": 27.257710152974276,
+    "fold_width_90": 1.0069614571305259,
+    "half_life_h": {
+     "p05": 2.6110317603009645,
+     "p50": 2.6152427262791487,
+     "p95": 2.629208345976869
+    },
+    "kind": "parameter-uncertainty interval around the engine dose (maturation TM50/Hill only)",
+    "level": 0.9,
+    "method": "Monte Carlo, 1000 draws (seed 20261127); TM50 and Hill sampled independently from split log-normals matching the published 95% CIs; allometric exponent fixed at 0.75. Variance of log clearance attributed one parameter at a time (first order). Not a between-subject variability interval.",
+    "n_draws": 1000,
+    "n_valid": 1000,
+    "parameter_share": {
+     "cyp3a4.hill": 0.9706657999529242,
+     "cyp3a4.tm50_weeks": 0.02933420004707583
+    },
+    "parameters_without_uncertainty": [],
+    "pathways_without_uncertainty": [],
+    "seed": 20261127,
+    "share_above_toxic": 0.0,
+    "share_below_effective": 0.0,
+    "toxic_dose_mg_per_kg_per_day": 60.0,
+    "variance_share": {
+     "cyp3a4": 1.0
+    }
+   },
+   "pathways": [
+    {
+     "cl_child_l_h": 11.241,
+     "fraction": 0.9,
+     "label": "Hepatic CYP3A4",
+     "maturation_factor": 0.998,
+     "organ_function_modifier": 1.0,
+     "pathway": "cyp3a4",
+     "source": "Anderson BJ, Larsson P. Paediatr Anaesth 2011;21:302-308. PMID 20704661. Midazolam IV CL: TM50 73.6 weeks PMA (95% CI 59.4\u201380.0), Hill 3 (95% CI 2.2\u20134.1)."
+    }
+   ],
+   "pma_weeks": 560.0,
+   "recommended_dose_mg_per_day": 1499.17,
+   "recommended_dose_mg_per_kg_per_day": 27.258,
+   "renal_assessment": null,
+   "suggested_interval_h": null,
+   "target_metric": "css",
+   "vd_child_l": 47.14,
+   "warnings": [
+    "SURROGATE maturation curve for cyp3a4: estimated from midazolam; applying it to clindamycin assumes the same age course for this pathway.",
+    "A maturation curve estimated from clindamycin itself exists (clindamycin: Clindamycin hepatic clearance (CYP3A4)) but was not used; prefer it over a surrogate.",
+    "10% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young."
+   ],
+   "weight_kg": 55.0
+  },
+  "case": {
+   "age_years": 10,
+   "drug": "clindamycin",
+   "height_cm": 140,
+   "sex": "male",
+   "weight_kg": 55
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "",
+   "blocked": false,
+   "cl_child_l_h": 18.849,
+   "cl_fraction_of_adult": 1.257,
+   "dose_basis": "Maintenance dose-rate matched on CSS: child clearance is 126% of the adult total, so the daily dose is scaled by that same clearance ratio. Oral route: administered dose = systemic-matched dose / F (F=0.90).",
+   "half_life_h": 2.99,
+   "parameter_uncertainty": {
+    "cl_child_l_h": {
+     "p05": 18.81000773328371,
+     "p50": 18.850052196533788,
+     "p95": 18.859767183429806
+    },
+    "dominant_parameter": {
+     "ci95": [
+      2.2,
+      4.1
+     ],
+     "citation": "Anderson & Larsson 2011",
+     "key": "cyp3a4.hill",
+     "parameter": "hill",
+     "pathway": "cyp3a4",
+     "share": 0.9828680047849138,
+     "source": "Anderson BJ, Larsson P. Paediatr Anaesth 2011;21:302-308. PMID 20704661. Midazolam IV CL: TM50 73.6 weeks PMA (95% CI 59.4\u201380.0), Hill 3 (95% CI 2.2\u20134.1).",
+     "value": 3.0
+    },
+    "dose_mg_per_day": {
+     "p05": 2508.001031104495,
+     "p50": 2513.340292871171,
+     "p95": 2514.6356244573076
+    },
+    "dose_mg_per_kg_per_day": {
+     "p05": 26.400010853731526,
+     "p50": 26.456213609170227,
+     "p95": 26.46984867849798
+    },
+    "effective_dose_mg_per_kg_per_day": 8.0,
+    "engine_dose_mg_per_kg_per_day": 26.45515812490416,
+    "fold_width_90": 1.002645371062663,
+    "half_life_h": {
+     "p05": 2.9927190592431936,
+     "p50": 2.994261454253213,
+     "p95": 3.0006359121799107
+    },
+    "kind": "parameter-uncertainty interval around the engine dose (maturation TM50/Hill only)",
+    "level": 0.9,
+    "method": "Monte Carlo, 1000 draws (seed 20261127); TM50 and Hill sampled independently from split log-normals matching the published 95% CIs; allometric exponent fixed at 0.75. Variance of log clearance attributed one parameter at a time (first order). Not a between-subject variability interval.",
+    "n_draws": 1000,
+    "n_valid": 1000,
+    "parameter_share": {
+     "cyp3a4.hill": 0.9828680047849138,
+     "cyp3a4.tm50_weeks": 0.01713199521508627
+    },
+    "parameters_without_uncertainty": [],
+    "pathways_without_uncertainty": [],
+    "seed": 20261127,
+    "share_above_toxic": 0.0,
+    "share_below_effective": 0.0,
+    "toxic_dose_mg_per_kg_per_day": 60.0,
+    "variance_share": {
+     "cyp3a4": 1.0
+    }
+   },
+   "pathways": [
+    {
+     "cl_child_l_h": 16.963,
+     "fraction": 0.9,
+     "label": "Hepatic CYP3A4",
+     "maturation_factor": 0.999,
+     "organ_function_modifier": 1.0,
+     "pathway": "cyp3a4",
+     "source": "Anderson BJ, Larsson P. Paediatr Anaesth 2011;21:302-308. PMID 20704661. Midazolam IV CL: TM50 73.6 weeks PMA (95% CI 59.4\u201380.0), Hill 3 (95% CI 2.2\u20134.1)."
+    }
+   ],
+   "pma_weeks": 820.0,
+   "recommended_dose_mg_per_day": 2513.24,
+   "recommended_dose_mg_per_kg_per_day": 26.455,
+   "renal_assessment": null,
+   "suggested_interval_h": null,
+   "target_metric": "css",
+   "vd_child_l": 81.43,
+   "warnings": [
+    "SURROGATE maturation curve for cyp3a4: estimated from midazolam; applying it to clindamycin assumes the same age course for this pathway.",
+    "A maturation curve estimated from clindamycin itself exists (clindamycin: Clindamycin hepatic clearance (CYP3A4)) but was not used; prefer it over a surrogate.",
+    "10% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young.",
+    "Oral bioavailability F applied as the ADULT value \u2014 pediatric absorption (F) can differ (immature gut, first-pass, formulation); this is a data-gap assumption that shifts the oral dose if pediatric F is not adult-like."
+   ],
+   "weight_kg": 95.0
+  },
+  "case": {
+   "age_years": 15,
+   "drug": "clindamycin",
+   "height_cm": 165,
+   "route": "oral",
+   "sex": "female",
+   "weight_kg": 95
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "",
+   "blocked": false,
+   "cl_child_l_h": 1.274,
+   "cl_fraction_of_adult": 0.025,
+   "dose_basis": "CSS-driven drug, but no adult daily dose supplied \u2014 cannot solve an absolute dose; clearance/volume returned for downstream use.",
+   "half_life_h": 7.61,
+   "parameter_uncertainty": {
+    "cl_child_l_h": {
+     "p05": 0.9982978615664759,
+     "p50": 1.3174704298226532,
+     "p95": 1.7437328129488998
+    },
+    "dominant_parameter": null,
+    "dose_mg_per_day": null,
+    "dose_mg_per_kg_per_day": null,
+    "effective_dose_mg_per_kg_per_day": 0.01,
+    "engine_dose_mg_per_kg_per_day": null,
+    "fold_width_90": null,
+    "half_life_h": {
+     "p05": 5.565108729839117,
+     "p50": 7.36567622464866,
+     "p95": 9.72060635161158
+    },
+    "kind": "parameter-uncertainty interval around the engine dose (maturation TM50/Hill only)",
+    "level": 0.9,
+    "method": "Monte Carlo, 1000 draws (seed 20261127); TM50 and Hill sampled independently from split log-normals matching the published 95% CIs; allometric exponent fixed at 0.75. Variance of log clearance attributed one parameter at a time (first order). Not a between-subject variability interval.",
+    "n_draws": 1000,
+    "n_valid": 0,
+    "parameter_share": {
+     "cyp3a4.hill": 0.5531487308386043,
+     "cyp3a4.tm50_weeks": 0.4468512691613957
+    },
+    "parameters_without_uncertainty": [],
+    "pathways_without_uncertainty": [],
+    "seed": 20261127,
+    "share_above_toxic": null,
+    "share_below_effective": null,
+    "toxic_dose_mg_per_kg_per_day": 0.2,
+    "variance_share": {
+     "cyp3a4": 1.0
+    }
+   },
+   "pathways": [
+    {
+     "cl_child_l_h": 0.746,
+     "fraction": 0.9,
+     "label": "Hepatic CYP3A4",
+     "maturation_factor": 0.157,
+     "organ_function_modifier": 1.0,
+     "pathway": "cyp3a4",
+     "source": "Anderson BJ, Larsson P. Paediatr Anaesth 2011;21:302-308. PMID 20704661. Midazolam IV CL: TM50 73.6 weeks PMA (95% CI 59.4\u201380.0), Hill 3 (95% CI 2.2\u20134.1)."
+    }
+   ],
+   "pma_weeks": 42.0,
+   "recommended_dose_mg_per_day": null,
+   "recommended_dose_mg_per_kg_per_day": null,
+   "renal_assessment": null,
+   "suggested_interval_h": null,
+   "target_metric": "css",
+   "vd_child_l": 14.0,
+   "warnings": [
+    "SURROGATE maturation curve for cyp3a4: estimated from midazolam; applying it to fentanyl assumes the same age course for this pathway.",
+    "10% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young."
+   ],
+   "weight_kg": 3.5
+  },
+  "case": {
+   "age_years": 0.02,
+   "drug": "fentanyl",
+   "pma_weeks": 42,
+   "weight_kg": 3.5
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "",
+   "blocked": false,
+   "cl_child_l_h": 16.15,
+   "cl_fraction_of_adult": 0.323,
+   "dose_basis": "CSS-driven drug, but no adult daily dose supplied \u2014 cannot solve an absolute dose; clearance/volume returned for downstream use.",
+   "half_life_h": 2.75,
+   "parameter_uncertainty": {
+    "cl_child_l_h": {
+     "p05": 15.73566552908348,
+     "p50": 16.17227331362936,
+     "p95": 16.4249827373725
+    },
+    "dominant_parameter": {
+     "ci95": [
+      2.2,
+      4.1
+     ],
+     "citation": "Anderson & Larsson 2011",
+     "key": "cyp3a4.hill",
+     "parameter": "hill",
+     "pathway": "cyp3a4",
+     "share": 0.8922005235707859,
+     "source": "Anderson BJ, Larsson P. Paediatr Anaesth 2011;21:302-308. PMID 20704661. Midazolam IV CL: TM50 73.6 weeks PMA (95% CI 59.4\u201380.0), Hill 3 (95% CI 2.2\u20134.1).",
+     "value": 3.0
+    },
+    "dose_mg_per_day": null,
+    "dose_mg_per_kg_per_day": null,
+    "effective_dose_mg_per_kg_per_day": 0.01,
+    "engine_dose_mg_per_kg_per_day": null,
+    "fold_width_90": null,
+    "half_life_h": {
+     "p05": 2.700850300128444,
+     "p50": 2.7430540347681918,
+     "p95": 2.8191639619010767
+    },
+    "kind": "parameter-uncertainty interval around the engine dose (maturation TM50/Hill only)",
+    "level": 0.9,
+    "method": "Monte Carlo, 1000 draws (seed 20261127); TM50 and Hill sampled independently from split log-normals matching the published 95% CIs; allometric exponent fixed at 0.75. Variance of log clearance attributed one parameter at a time (first order). Not a between-subject variability interval.",
+    "n_draws": 1000,
+    "n_valid": 0,
+    "parameter_share": {
+     "cyp3a4.hill": 0.8922005235707859,
+     "cyp3a4.tm50_weeks": 0.10779947642921413
+    },
+    "parameters_without_uncertainty": [],
+    "pathways_without_uncertainty": [],
+    "seed": 20261127,
+    "share_above_toxic": null,
+    "share_below_effective": null,
+    "toxic_dose_mg_per_kg_per_day": 0.2,
+    "variance_share": {
+     "cyp3a4": 1.0
+    }
+   },
+   "pathways": [
+    {
+     "cl_child_l_h": 14.497,
+     "fraction": 0.9,
+     "label": "Hepatic CYP3A4",
+     "maturation_factor": 0.975,
+     "organ_function_modifier": 1.0,
+     "pathway": "cyp3a4",
+     "source": "Anderson BJ, Larsson P. Paediatr Anaesth 2011;21:302-308. PMID 20704661. Midazolam IV CL: TM50 73.6 weeks PMA (95% CI 59.4\u201380.0), Hill 3 (95% CI 2.2\u20134.1)."
+    }
+   ],
+   "pma_weeks": 248.0,
+   "recommended_dose_mg_per_day": null,
+   "recommended_dose_mg_per_kg_per_day": null,
+   "renal_assessment": null,
+   "suggested_interval_h": null,
+   "target_metric": "css",
+   "vd_child_l": 64.0,
+   "warnings": [
+    "SURROGATE maturation curve for cyp3a4: estimated from midazolam; applying it to fentanyl assumes the same age course for this pathway.",
+    "10% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young."
+   ],
+   "weight_kg": 16.0
+  },
+  "case": {
+   "age_years": 4,
+   "drug": "fentanyl",
+   "weight_kg": 16
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "",
+   "blocked": false,
+   "cl_child_l_h": 41.644,
+   "cl_fraction_of_adult": 0.833,
+   "dose_basis": "CSS-driven drug, but no adult daily dose supplied \u2014 cannot solve an absolute dose; clearance/volume returned for downstream use.",
+   "half_life_h": 3.66,
+   "parameter_uncertainty": {
+    "cl_child_l_h": {
+     "p05": 41.428108404113736,
+     "p50": 41.64933804396073,
+     "p95": 41.71650840476776
+    },
+    "dominant_parameter": {
+     "ci95": [
+      2.2,
+      4.1
+     ],
+     "citation": "Anderson & Larsson 2011",
+     "key": "cyp3a4.hill",
+     "parameter": "hill",
+     "pathway": "cyp3a4",
+     "share": 0.9706657999529232,
+     "source": "Anderson BJ, Larsson P. Paediatr Anaesth 2011;21:302-308. PMID 20704661. Midazolam IV CL: TM50 73.6 weeks PMA (95% CI 59.4\u201380.0), Hill 3 (95% CI 2.2\u20134.1).",
+     "value": 3.0
+    },
+    "dose_mg_per_day": null,
+    "dose_mg_per_kg_per_day": null,
+    "effective_dose_mg_per_kg_per_day": 0.01,
+    "engine_dose_mg_per_kg_per_day": null,
+    "fold_width_90": null,
+    "half_life_h": {
+     "p05": 3.65544446442135,
+     "p50": 3.6613398167908078,
+     "p95": 3.6808916843676167
+    },
+    "kind": "parameter-uncertainty interval around the engine dose (maturation TM50/Hill only)",
+    "level": 0.9,
+    "method": "Monte Carlo, 1000 draws (seed 20261127); TM50 and Hill sampled independently from split log-normals matching the published 95% CIs; allometric exponent fixed at 0.75. Variance of log clearance attributed one parameter at a time (first order). Not a between-subject variability interval.",
+    "n_draws": 1000,
+    "n_valid": 0,
+    "parameter_share": {
+     "cyp3a4.hill": 0.9706657999529232,
+     "cyp3a4.tm50_weeks": 0.029334200047076816
+    },
+    "parameters_without_uncertainty": [],
+    "pathways_without_uncertainty": [],
+    "seed": 20261127,
+    "share_above_toxic": null,
+    "share_below_effective": null,
+    "toxic_dose_mg_per_kg_per_day": 0.2,
+    "variance_share": {
+     "cyp3a4": 1.0
+    }
+   },
+   "pathways": [
+    {
+     "cl_child_l_h": 37.471,
+     "fraction": 0.9,
+     "label": "Hepatic CYP3A4",
+     "maturation_factor": 0.998,
+     "organ_function_modifier": 1.0,
+     "pathway": "cyp3a4",
+     "source": "Anderson BJ, Larsson P. Paediatr Anaesth 2011;21:302-308. PMID 20704661. Midazolam IV CL: TM50 73.6 weeks PMA (95% CI 59.4\u201380.0), Hill 3 (95% CI 2.2\u20134.1)."
+    }
+   ],
+   "pma_weeks": 560.0,
+   "recommended_dose_mg_per_day": null,
+   "recommended_dose_mg_per_kg_per_day": null,
+   "renal_assessment": null,
+   "suggested_interval_h": null,
+   "target_metric": "css",
+   "vd_child_l": 220.0,
+   "warnings": [
+    "SURROGATE maturation curve for cyp3a4: estimated from midazolam; applying it to fentanyl assumes the same age course for this pathway.",
+    "10% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young."
+   ],
+   "weight_kg": 55.0
+  },
+  "case": {
+   "age_years": 10,
+   "drug": "fentanyl",
+   "height_cm": 140,
+   "sex": "male",
+   "weight_kg": 55
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "",
+   "blocked": false,
+   "cl_child_l_h": 62.831,
+   "cl_fraction_of_adult": 1.257,
+   "dose_basis": "CSS-driven drug, but no adult daily dose supplied \u2014 cannot solve an absolute dose; clearance/volume returned for downstream use.",
+   "half_life_h": 4.19,
+   "parameter_uncertainty": {
+    "cl_child_l_h": {
+     "p05": 62.70002577761239,
+     "p50": 62.8335073217793,
+     "p95": 62.8658906114327
+    },
+    "dominant_parameter": {
+     "ci95": [
+      2.2,
+      4.1
+     ],
+     "citation": "Anderson & Larsson 2011",
+     "key": "cyp3a4.hill",
+     "parameter": "hill",
+     "pathway": "cyp3a4",
+     "share": 0.9828680047849128,
+     "source": "Anderson BJ, Larsson P. Paediatr Anaesth 2011;21:302-308. PMID 20704661. Midazolam IV CL: TM50 73.6 weeks PMA (95% CI 59.4\u201380.0), Hill 3 (95% CI 2.2\u20134.1).",
+     "value": 3.0
+    },
+    "dose_mg_per_day": null,
+    "dose_mg_per_kg_per_day": null,
+    "effective_dose_mg_per_kg_per_day": 0.01,
+    "engine_dose_mg_per_kg_per_day": null,
+    "fold_width_90": null,
+    "half_life_h": {
+     "p05": 4.18980668294047,
+     "p50": 4.191966035954497,
+     "p95": 4.200890277051874
+    },
+    "kind": "parameter-uncertainty interval around the engine dose (maturation TM50/Hill only)",
+    "level": 0.9,
+    "method": "Monte Carlo, 1000 draws (seed 20261127); TM50 and Hill sampled independently from split log-normals matching the published 95% CIs; allometric exponent fixed at 0.75. Variance of log clearance attributed one parameter at a time (first order). Not a between-subject variability interval.",
+    "n_draws": 1000,
+    "n_valid": 0,
+    "parameter_share": {
+     "cyp3a4.hill": 0.9828680047849128,
+     "cyp3a4.tm50_weeks": 0.0171319952150873
+    },
+    "parameters_without_uncertainty": [],
+    "pathways_without_uncertainty": [],
+    "seed": 20261127,
+    "share_above_toxic": null,
+    "share_below_effective": null,
+    "toxic_dose_mg_per_kg_per_day": 0.2,
+    "variance_share": {
+     "cyp3a4": 1.0
+    }
+   },
+   "pathways": [
+    {
+     "cl_child_l_h": 56.544,
+     "fraction": 0.9,
+     "label": "Hepatic CYP3A4",
+     "maturation_factor": 0.999,
+     "organ_function_modifier": 1.0,
+     "pathway": "cyp3a4",
+     "source": "Anderson BJ, Larsson P. Paediatr Anaesth 2011;21:302-308. PMID 20704661. Midazolam IV CL: TM50 73.6 weeks PMA (95% CI 59.4\u201380.0), Hill 3 (95% CI 2.2\u20134.1)."
+    }
+   ],
+   "pma_weeks": 820.0,
+   "recommended_dose_mg_per_day": null,
+   "recommended_dose_mg_per_kg_per_day": null,
+   "renal_assessment": null,
+   "suggested_interval_h": null,
+   "target_metric": "css",
+   "vd_child_l": 380.0,
+   "warnings": [
+    "SURROGATE maturation curve for cyp3a4: estimated from midazolam; applying it to fentanyl assumes the same age course for this pathway.",
+    "10% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young."
+   ],
+   "weight_kg": 95.0
+  },
+  "case": {
+   "age_years": 15,
+   "drug": "fentanyl",
+   "height_cm": 165,
+   "route": "oral",
+   "sex": "female",
+   "weight_kg": 95
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "",
+   "blocked": false,
+   "cl_child_l_h": 0.242,
+   "cl_fraction_of_adult": 0.045,
+   "dose_basis": "Peak-driven (Cmax) drug: dose matched on volume-of-distribution ratio (0.05\u00d7 adult Vd).",
+   "half_life_h": 2.58,
+   "parameter_uncertainty": {
+    "cl_child_l_h": {
+     "p05": 0.22039001678818212,
+     "p50": 0.2420001571205022,
+     "p95": 0.26298109269582565
+    },
+    "dominant_parameter": {
+     "ci95": [
+      45.1,
+      50.5
+     ],
+     "citation": "Rhodin 2009",
+     "key": "renal_gfr.tm50_weeks",
+     "parameter": "tm50_weeks",
+     "pathway": "renal_gfr",
+     "share": 0.94060636773511,
+     "source": "Rhodin MM et al., Pediatr Nephrol 2009;24:67-76. PMID 18846389. TM50 47.7 weeks PMA (95% CI 45.1\u201350.5), Hill 3.40 (95% CI 3.03\u20133.80).",
+     "value": 47.7
+    },
+    "dose_mg_per_day": {
+     "p05": 17.5,
+     "p50": 17.5,
+     "p95": 17.5
+    },
+    "dose_mg_per_kg_per_day": {
+     "p05": 5.0,
+     "p50": 5.0,
+     "p95": 5.0
+    },
+    "effective_dose_mg_per_kg_per_day": 4.0,
+    "engine_dose_mg_per_kg_per_day": 5.0,
+    "fold_width_90": 1.0,
+    "half_life_h": {
+     "p05": 2.372157086258738,
+     "p50": 2.5778184247163294,
+     "p95": 2.830584059528349
+    },
+    "kind": "parameter-uncertainty interval around the engine dose (maturation TM50/Hill only)",
+    "level": 0.9,
+    "method": "Monte Carlo, 1000 draws (seed 20261127); TM50 and Hill sampled independently from split log-normals matching the published 95% CIs; allometric exponent fixed at 0.75. Variance of log clearance attributed one parameter at a time (first order). Not a between-subject variability interval.",
+    "n_draws": 1000,
+    "n_valid": 1000,
+    "parameter_share": {
+     "renal_gfr.hill": 0.05939363226489,
+     "renal_gfr.tm50_weeks": 0.94060636773511
+    },
+    "parameters_without_uncertainty": [],
+    "pathways_without_uncertainty": [],
+    "seed": 20261127,
+    "share_above_toxic": 0.0,
+    "share_below_effective": 0.0,
+    "toxic_dose_mg_per_kg_per_day": 12.0,
+    "variance_share": {
+     "renal_gfr": 1.0
+    }
+   },
+   "pathways": [
+    {
+     "cl_child_l_h": 0.213,
+     "fraction": 0.95,
+     "label": "Renal (glomerular filtration)",
+     "maturation_factor": 0.393,
+     "organ_function_modifier": 1.0,
+     "pathway": "renal_gfr",
+     "source": "Rhodin MM et al., Pediatr Nephrol 2009;24:67-76. PMID 18846389. TM50 47.7 weeks PMA (95% CI 45.1\u201350.5), Hill 3.40 (95% CI 3.03\u20133.80)."
+    }
+   ],
+   "pma_weeks": 42.0,
+   "recommended_dose_mg_per_day": 17.5,
+   "recommended_dose_mg_per_kg_per_day": 5.0,
+   "renal_assessment": null,
+   "suggested_interval_h": null,
+   "target_metric": "cmax",
+   "vd_child_l": 0.9,
+   "warnings": [
+    "5% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young."
+   ],
+   "weight_kg": 3.5
+  },
+  "case": {
+   "age_years": 0.02,
+   "drug": "gentamicin",
+   "pma_weeks": 42,
+   "weight_kg": 3.5
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "",
+   "blocked": false,
+   "cl_child_l_h": 1.779,
+   "cl_fraction_of_adult": 0.329,
+   "dose_basis": "Peak-driven (Cmax) drug: dose matched on volume-of-distribution ratio (0.23\u00d7 adult Vd).",
+   "half_life_h": 1.6,
+   "parameter_uncertainty": {
+    "cl_child_l_h": {
+     "p05": 1.7747374616725466,
+     "p50": 1.7788408305754273,
+     "p95": 1.7815973911516052
+    },
+    "dominant_parameter": {
+     "ci95": [
+      3.03,
+      3.8
+     ],
+     "citation": "Rhodin 2009",
+     "key": "renal_gfr.hill",
+     "parameter": "hill",
+     "pathway": "renal_gfr",
+     "share": 0.9141411631223539,
+     "source": "Rhodin MM et al., Pediatr Nephrol 2009;24:67-76. PMID 18846389. TM50 47.7 weeks PMA (95% CI 45.1\u201350.5), Hill 3.40 (95% CI 3.03\u20133.80).",
+     "value": 3.4
+    },
+    "dose_mg_per_day": {
+     "p05": 79.99999999999999,
+     "p50": 79.99999999999999,
+     "p95": 79.99999999999999
+    },
+    "dose_mg_per_kg_per_day": {
+     "p05": 4.999999999999999,
+     "p50": 4.999999999999999,
+     "p95": 4.999999999999999
+    },
+    "effective_dose_mg_per_kg_per_day": 4.0,
+    "engine_dose_mg_per_kg_per_day": 4.999999999999999,
+    "fold_width_90": 1.0,
+    "half_life_h": {
+     "p05": 1.600701458740128,
+     "p50": 1.6031819676376788,
+     "p95": 1.6068886832371296
+    },
+    "kind": "parameter-uncertainty interval around the engine dose (maturation TM50/Hill only)",
+    "level": 0.9,
+    "method": "Monte Carlo, 1000 draws (seed 20261127); TM50 and Hill sampled independently from split log-normals matching the published 95% CIs; allometric exponent fixed at 0.75. Variance of log clearance attributed one parameter at a time (first order). Not a between-subject variability interval.",
+    "n_draws": 1000,
+    "n_valid": 1000,
+    "parameter_share": {
+     "renal_gfr.hill": 0.9141411631223539,
+     "renal_gfr.tm50_weeks": 0.08585883687764605
+    },
+    "parameters_without_uncertainty": [],
+    "pathways_without_uncertainty": [],
+    "seed": 20261127,
+    "share_above_toxic": 0.0,
+    "share_below_effective": 0.0,
+    "toxic_dose_mg_per_kg_per_day": 12.0,
+    "variance_share": {
+     "renal_gfr": 1.0
+    }
+   },
+   "pathways": [
+    {
+     "cl_child_l_h": 1.69,
+     "fraction": 0.95,
+     "label": "Renal (glomerular filtration)",
+     "maturation_factor": 0.996,
+     "organ_function_modifier": 1.0,
+     "pathway": "renal_gfr",
+     "source": "Rhodin MM et al., Pediatr Nephrol 2009;24:67-76. PMID 18846389. TM50 47.7 weeks PMA (95% CI 45.1\u201350.5), Hill 3.40 (95% CI 3.03\u20133.80)."
+    }
+   ],
+   "pma_weeks": 248.0,
+   "recommended_dose_mg_per_day": 80.0,
+   "recommended_dose_mg_per_kg_per_day": 5.0,
+   "renal_assessment": null,
+   "suggested_interval_h": null,
+   "target_metric": "cmax",
+   "vd_child_l": 4.11,
+   "warnings": [
+    "5% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young."
+   ],
+   "weight_kg": 16.0
+  },
+  "case": {
+   "age_years": 4,
+   "drug": "gentamicin",
+   "weight_kg": 16
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "",
+   "blocked": false,
+   "cl_child_l_h": 4.506,
+   "cl_fraction_of_adult": 0.834,
+   "dose_basis": "Peak-driven (Cmax) drug: dose matched on volume-of-distribution ratio (0.79\u00d7 adult Vd).",
+   "half_life_h": 2.18,
+   "parameter_uncertainty": {
+    "cl_child_l_h": {
+     "p05": 4.504469722563453,
+     "p50": 4.5055435310472465,
+     "p95": 4.506114761720341
+    },
+    "dominant_parameter": {
+     "ci95": [
+      3.03,
+      3.8
+     ],
+     "citation": "Rhodin 2009",
+     "key": "renal_gfr.hill",
+     "parameter": "hill",
+     "pathway": "renal_gfr",
+     "share": 0.96317950469836,
+     "source": "Rhodin MM et al., Pediatr Nephrol 2009;24:67-76. PMID 18846389. TM50 47.7 weeks PMA (95% CI 45.1\u201350.5), Hill 3.40 (95% CI 3.03\u20133.80).",
+     "value": 3.4
+    },
+    "dose_mg_per_day": {
+     "p05": 275.0,
+     "p50": 275.0,
+     "p95": 275.0
+    },
+    "dose_mg_per_kg_per_day": {
+     "p05": 5.0,
+     "p50": 5.0,
+     "p95": 5.0
+    },
+    "effective_dose_mg_per_kg_per_day": 4.0,
+    "engine_dose_mg_per_kg_per_day": 5.0,
+    "fold_width_90": 1.0,
+    "half_life_h": {
+     "p05": 2.175506411179777,
+     "p50": 2.175782230508143,
+     "p95": 2.1763009094124897
+    },
+    "kind": "parameter-uncertainty interval around the engine dose (maturation TM50/Hill only)",
+    "level": 0.9,
+    "method": "Monte Carlo, 1000 draws (seed 20261127); TM50 and Hill sampled independently from split log-normals matching the published 95% CIs; allometric exponent fixed at 0.75. Variance of log clearance attributed one parameter at a time (first order). Not a between-subject variability interval.",
+    "n_draws": 1000,
+    "n_valid": 1000,
+    "parameter_share": {
+     "renal_gfr.hill": 0.96317950469836,
+     "renal_gfr.tm50_weeks": 0.036820495301640055
+    },
+    "parameters_without_uncertainty": [],
+    "pathways_without_uncertainty": [],
+    "seed": 20261127,
+    "share_above_toxic": 0.0,
+    "share_below_effective": 0.0,
+    "toxic_dose_mg_per_kg_per_day": 12.0,
+    "variance_share": {
+     "renal_gfr": 1.0
+    }
+   },
+   "pathways": [
+    {
+     "cl_child_l_h": 4.28,
+     "fraction": 0.95,
+     "label": "Renal (glomerular filtration)",
+     "maturation_factor": 1.0,
+     "organ_function_modifier": 1.0,
+     "pathway": "renal_gfr",
+     "source": "Rhodin MM et al., Pediatr Nephrol 2009;24:67-76. PMID 18846389. TM50 47.7 weeks PMA (95% CI 45.1\u201350.5), Hill 3.40 (95% CI 3.03\u20133.80)."
+    }
+   ],
+   "pma_weeks": 560.0,
+   "recommended_dose_mg_per_day": 275.0,
+   "recommended_dose_mg_per_kg_per_day": 5.0,
+   "renal_assessment": null,
+   "suggested_interval_h": null,
+   "target_metric": "cmax",
+   "vd_child_l": 14.14,
+   "warnings": [
+    "5% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young."
+   ],
+   "weight_kg": 55.0
+  },
+  "case": {
+   "age_years": 10,
+   "drug": "gentamicin",
+   "height_cm": 140,
+   "sex": "male",
+   "weight_kg": 55
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "SAFETY STOP \u2014 ROUTE NOT VIABLE: gentamicin is not systemically absorbed via the oral route (F=0.0); a systemic-exposure-matched dose cannot be delivered this way. IV/IM required.",
+   "blocked": true,
+   "cl_child_l_h": 6.79,
+   "cl_fraction_of_adult": 1.257,
+   "dose_basis": "SAFETY STOP \u2014 ROUTE NOT VIABLE: gentamicin is not systemically absorbed via the oral route (F=0.0); a systemic-exposure-matched dose cannot be delivered this way. IV/IM required.",
+   "half_life_h": 2.49,
+   "pathways": [
+    {
+     "cl_child_l_h": 6.45,
+     "fraction": 0.95,
+     "label": "Renal (glomerular filtration)",
+     "maturation_factor": 1.0,
+     "organ_function_modifier": 1.0,
+     "pathway": "renal_gfr",
+     "source": "Rhodin MM et al., Pediatr Nephrol 2009;24:67-76. PMID 18846389. TM50 47.7 weeks PMA (95% CI 45.1\u201350.5), Hill 3.40 (95% CI 3.03\u20133.80)."
+    }
+   ],
+   "pma_weeks": 820.0,
+   "recommended_dose_mg_per_day": null,
+   "recommended_dose_mg_per_kg_per_day": null,
+   "renal_assessment": null,
+   "suggested_interval_h": null,
+   "target_metric": "cmax",
+   "vd_child_l": 24.43,
+   "warnings": [
+    "5% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young.",
+    "SAFETY STOP \u2014 ROUTE NOT VIABLE: gentamicin is not systemically absorbed via the oral route (F=0.0); a systemic-exposure-matched dose cannot be delivered this way. IV/IM required."
+   ],
+   "weight_kg": 95.0
+  },
+  "case": {
+   "age_years": 15,
+   "drug": "gentamicin",
+   "height_cm": 165,
+   "route": "oral",
+   "sex": "female",
+   "weight_kg": 95
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "",
+   "blocked": false,
+   "cl_child_l_h": 0.505,
+   "cl_fraction_of_adult": 0.021,
+   "dose_basis": "CSS-driven drug, but no adult daily dose supplied \u2014 cannot solve an absolute dose; clearance/volume returned for downstream use.",
+   "half_life_h": 4.81,
+   "parameter_uncertainty": {
+    "cl_child_l_h": {
+     "p05": 0.36482141473493934,
+     "p50": 0.5265355159847358,
+     "p95": 0.7425084567687007
+    },
+    "dominant_parameter": null,
+    "dose_mg_per_day": null,
+    "dose_mg_per_kg_per_day": null,
+    "effective_dose_mg_per_kg_per_day": 0.5,
+    "engine_dose_mg_per_kg_per_day": null,
+    "fold_width_90": null,
+    "half_life_h": {
+     "p05": 3.267324268622187,
+     "p50": 4.607505279306367,
+     "p95": 6.6498704212742386
+    },
+    "kind": "parameter-uncertainty interval around the engine dose (maturation TM50/Hill only)",
+    "level": 0.9,
+    "method": "Monte Carlo, 1000 draws (seed 20261127); TM50 and Hill sampled independently from split log-normals matching the published 95% CIs; allometric exponent fixed at 0.75. Variance of log clearance attributed one parameter at a time (first order). Not a between-subject variability interval.",
+    "n_draws": 1000,
+    "n_valid": 0,
+    "parameter_share": {
+     "cyp3a4.hill": 0.571362459212284,
+     "cyp3a4.tm50_weeks": 0.4286375407877161
+    },
+    "parameters_without_uncertainty": [],
+    "pathways_without_uncertainty": [],
+    "seed": 20261127,
+    "share_above_toxic": null,
+    "share_below_effective": null,
+    "toxic_dose_mg_per_kg_per_day": 6.0,
+    "variance_share": {
+     "cyp3a4": 1.0
+    }
+   },
+   "pathways": [
+    {
+     "cl_child_l_h": 0.378,
+     "fraction": 0.95,
+     "label": "Hepatic CYP3A4",
+     "maturation_factor": 0.157,
+     "organ_function_modifier": 1.0,
+     "pathway": "cyp3a4",
+     "source": "Anderson BJ, Larsson P. Paediatr Anaesth 2011;21:302-308. PMID 20704661. Midazolam IV CL: TM50 73.6 weeks PMA (95% CI 59.4\u201380.0), Hill 3 (95% CI 2.2\u20134.1)."
+    }
+   ],
+   "pma_weeks": 42.0,
+   "recommended_dose_mg_per_day": null,
+   "recommended_dose_mg_per_kg_per_day": null,
+   "renal_assessment": null,
+   "suggested_interval_h": null,
+   "target_metric": "css",
+   "vd_child_l": 3.5,
+   "warnings": [
+    "5% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young."
+   ],
+   "weight_kg": 3.5
+  },
+  "case": {
+   "age_years": 0.02,
+   "drug": "midazolam",
+   "pma_weeks": 42,
+   "weight_kg": 3.5
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "",
+   "blocked": false,
+   "cl_child_l_h": 7.742,
+   "cl_fraction_of_adult": 0.323,
+   "dose_basis": "CSS-driven drug, but no adult daily dose supplied \u2014 cannot solve an absolute dose; clearance/volume returned for downstream use.",
+   "half_life_h": 1.43,
+   "parameter_uncertainty": {
+    "cl_child_l_h": {
+     "p05": 7.531974137247008,
+     "p50": 7.753188748083588,
+     "p95": 7.8812281894467775
+    },
+    "dominant_parameter": {
+     "ci95": [
+      2.2,
+      4.1
+     ],
+     "citation": "Anderson & Larsson 2011",
+     "key": "cyp3a4.hill",
+     "parameter": "hill",
+     "pathway": "cyp3a4",
+     "share": 0.8923038486221502,
+     "source": "Anderson BJ, Larsson P. Paediatr Anaesth 2011;21:302-308. PMID 20704661. Midazolam IV CL: TM50 73.6 weeks PMA (95% CI 59.4\u201380.0), Hill 3 (95% CI 2.2\u20134.1).",
+     "value": 3.0
+    },
+    "dose_mg_per_day": null,
+    "dose_mg_per_kg_per_day": null,
+    "effective_dose_mg_per_kg_per_day": 0.5,
+    "engine_dose_mg_per_kg_per_day": null,
+    "fold_width_90": null,
+    "half_life_h": {
+     "p05": 1.4071861164747927,
+     "p50": 1.4304249840519705,
+     "p95": 1.472436726515459
+    },
+    "kind": "parameter-uncertainty interval around the engine dose (maturation TM50/Hill only)",
+    "level": 0.9,
+    "method": "Monte Carlo, 1000 draws (seed 20261127); TM50 and Hill sampled independently from split log-normals matching the published 95% CIs; allometric exponent fixed at 0.75. Variance of log clearance attributed one parameter at a time (first order). Not a between-subject variability interval.",
+    "n_draws": 1000,
+    "n_valid": 0,
+    "parameter_share": {
+     "cyp3a4.hill": 0.8923038486221502,
+     "cyp3a4.tm50_weeks": 0.10769615137784988
+    },
+    "parameters_without_uncertainty": [],
+    "pathways_without_uncertainty": [],
+    "seed": 20261127,
+    "share_above_toxic": null,
+    "share_below_effective": null,
+    "toxic_dose_mg_per_kg_per_day": 6.0,
+    "variance_share": {
+     "cyp3a4": 1.0
+    }
+   },
+   "pathways": [
+    {
+     "cl_child_l_h": 7.345,
+     "fraction": 0.95,
+     "label": "Hepatic CYP3A4",
+     "maturation_factor": 0.975,
+     "organ_function_modifier": 1.0,
+     "pathway": "cyp3a4",
+     "source": "Anderson BJ, Larsson P. Paediatr Anaesth 2011;21:302-308. PMID 20704661. Midazolam IV CL: TM50 73.6 weeks PMA (95% CI 59.4\u201380.0), Hill 3 (95% CI 2.2\u20134.1)."
+    }
+   ],
+   "pma_weeks": 248.0,
+   "recommended_dose_mg_per_day": null,
+   "recommended_dose_mg_per_kg_per_day": null,
+   "renal_assessment": null,
+   "suggested_interval_h": null,
+   "target_metric": "css",
+   "vd_child_l": 16.0,
+   "warnings": [
+    "5% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young."
+   ],
+   "weight_kg": 16.0
+  },
+  "case": {
+   "age_years": 4,
+   "drug": "midazolam",
+   "weight_kg": 16
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "",
+   "blocked": false,
+   "cl_child_l_h": 19.987,
+   "cl_fraction_of_adult": 0.833,
+   "dose_basis": "CSS-driven drug, but no adult daily dose supplied \u2014 cannot solve an absolute dose; clearance/volume returned for downstream use.",
+   "half_life_h": 1.91,
+   "parameter_uncertainty": {
+    "cl_child_l_h": {
+     "p05": 19.877518184795232,
+     "p50": 19.98960786898438,
+     "p95": 20.02364085179327
+    },
+    "dominant_parameter": {
+     "ci95": [
+      2.2,
+      4.1
+     ],
+     "citation": "Anderson & Larsson 2011",
+     "key": "cyp3a4.hill",
+     "parameter": "hill",
+     "pathway": "cyp3a4",
+     "share": 0.9706748184197198,
+     "source": "Anderson BJ, Larsson P. Paediatr Anaesth 2011;21:302-308. PMID 20704661. Midazolam IV CL: TM50 73.6 weeks PMA (95% CI 59.4\u201380.0), Hill 3 (95% CI 2.2\u20134.1).",
+     "value": 3.0
+    },
+    "dose_mg_per_day": null,
+    "dose_mg_per_kg_per_day": null,
+    "effective_dose_mg_per_kg_per_day": 0.5,
+    "engine_dose_mg_per_kg_per_day": null,
+    "fold_width_90": null,
+    "half_life_h": {
+     "p05": 1.9039042506290629,
+     "p50": 1.9071457119471003,
+     "p95": 1.9179001410811907
+    },
+    "kind": "parameter-uncertainty interval around the engine dose (maturation TM50/Hill only)",
+    "level": 0.9,
+    "method": "Monte Carlo, 1000 draws (seed 20261127); TM50 and Hill sampled independently from split log-normals matching the published 95% CIs; allometric exponent fixed at 0.75. Variance of log clearance attributed one parameter at a time (first order). Not a between-subject variability interval.",
+    "n_draws": 1000,
+    "n_valid": 0,
+    "parameter_share": {
+     "cyp3a4.hill": 0.9706748184197198,
+     "cyp3a4.tm50_weeks": 0.02932518158028013
+    },
+    "parameters_without_uncertainty": [],
+    "pathways_without_uncertainty": [],
+    "seed": 20261127,
+    "share_above_toxic": null,
+    "share_below_effective": null,
+    "toxic_dose_mg_per_kg_per_day": 6.0,
+    "variance_share": {
+     "cyp3a4": 1.0
+    }
+   },
+   "pathways": [
+    {
+     "cl_child_l_h": 18.985,
+     "fraction": 0.95,
+     "label": "Hepatic CYP3A4",
+     "maturation_factor": 0.998,
+     "organ_function_modifier": 1.0,
+     "pathway": "cyp3a4",
+     "source": "Anderson BJ, Larsson P. Paediatr Anaesth 2011;21:302-308. PMID 20704661. Midazolam IV CL: TM50 73.6 weeks PMA (95% CI 59.4\u201380.0), Hill 3 (95% CI 2.2\u20134.1)."
+    }
+   ],
+   "pma_weeks": 560.0,
+   "recommended_dose_mg_per_day": null,
+   "recommended_dose_mg_per_kg_per_day": null,
+   "renal_assessment": null,
+   "suggested_interval_h": null,
+   "target_metric": "css",
+   "vd_child_l": 55.0,
+   "warnings": [
+    "5% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young."
+   ],
+   "weight_kg": 55.0
+  },
+  "case": {
+   "age_years": 10,
+   "drug": "midazolam",
+   "height_cm": 140,
+   "sex": "male",
+   "weight_kg": 55
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "",
+   "blocked": false,
+   "cl_child_l_h": 30.158,
+   "cl_fraction_of_adult": 1.257,
+   "dose_basis": "CSS-driven drug, but no adult daily dose supplied \u2014 cannot solve an absolute dose; clearance/volume returned for downstream use.",
+   "half_life_h": 2.18,
+   "parameter_uncertainty": {
+    "cl_child_l_h": {
+     "p05": 30.091496257531237,
+     "p50": 30.159126906575807,
+     "p95": 30.175534440000195
+    },
+    "dominant_parameter": {
+     "ci95": [
+      2.2,
+      4.1
+     ],
+     "citation": "Anderson & Larsson 2011",
+     "key": "cyp3a4.hill",
+     "parameter": "hill",
+     "pathway": "cyp3a4",
+     "share": 0.9828705449929037,
+     "source": "Anderson BJ, Larsson P. Paediatr Anaesth 2011;21:302-308. PMID 20704661. Midazolam IV CL: TM50 73.6 weeks PMA (95% CI 59.4\u201380.0), Hill 3 (95% CI 2.2\u20134.1).",
+     "value": 3.0
+    },
+    "dose_mg_per_day": null,
+    "dose_mg_per_kg_per_day": null,
+    "effective_dose_mg_per_kg_per_day": 0.5,
+    "engine_dose_mg_per_kg_per_day": null,
+    "fold_width_90": null,
+    "half_life_h": {
+     "p05": 2.182197710006692,
+     "p50": 2.1833848956297954,
+     "p95": 2.1882920544335547
+    },
+    "kind": "parameter-uncertainty interval around the engine dose (maturation TM50/Hill only)",
+    "level": 0.9,
+    "method": "Monte Carlo, 1000 draws (seed 20261127); TM50 and Hill sampled independently from split log-normals matching the published 95% CIs; allometric exponent fixed at 0.75. Variance of log clearance attributed one parameter at a time (first order). Not a between-subject variability interval.",
+    "n_draws": 1000,
+    "n_valid": 0,
+    "parameter_share": {
+     "cyp3a4.hill": 0.9828705449929037,
+     "cyp3a4.tm50_weeks": 0.017129455007096343
+    },
+    "parameters_without_uncertainty": [],
+    "pathways_without_uncertainty": [],
+    "seed": 20261127,
+    "share_above_toxic": null,
+    "share_below_effective": null,
+    "toxic_dose_mg_per_kg_per_day": 6.0,
+    "variance_share": {
+     "cyp3a4": 1.0
+    }
+   },
+   "pathways": [
+    {
+     "cl_child_l_h": 28.649,
+     "fraction": 0.95,
+     "label": "Hepatic CYP3A4",
+     "maturation_factor": 0.999,
+     "organ_function_modifier": 1.0,
+     "pathway": "cyp3a4",
+     "source": "Anderson BJ, Larsson P. Paediatr Anaesth 2011;21:302-308. PMID 20704661. Midazolam IV CL: TM50 73.6 weeks PMA (95% CI 59.4\u201380.0), Hill 3 (95% CI 2.2\u20134.1)."
+    }
+   ],
+   "pma_weeks": 820.0,
+   "recommended_dose_mg_per_day": null,
+   "recommended_dose_mg_per_kg_per_day": null,
+   "renal_assessment": null,
+   "suggested_interval_h": null,
+   "target_metric": "css",
+   "vd_child_l": 95.0,
+   "warnings": [
+    "5% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young."
+   ],
+   "weight_kg": 95.0
+  },
+  "case": {
+   "age_years": 15,
+   "drug": "midazolam",
+   "height_cm": 165,
+   "route": "oral",
+   "sex": "female",
+   "weight_kg": 95
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "",
+   "blocked": false,
+   "cl_child_l_h": 4.647,
+   "cl_fraction_of_adult": 0.052,
+   "dose_basis": "CSS-driven drug, but no adult daily dose supplied \u2014 cannot solve an absolute dose; clearance/volume returned for downstream use.",
+   "half_life_h": 1.72,
+   "parameter_uncertainty": {
+    "cl_child_l_h": {
+     "p05": 4.195216341536497,
+     "p50": 4.65144914729272,
+     "p95": 5.0276237019376575
+    },
+    "dominant_parameter": {
+     "ci95": [
+      50.3,
+      60.5
+     ],
+     "citation": "Anand 2008",
+     "key": "ugt2b7.tm50_weeks",
+     "parameter": "tm50_weeks",
+     "pathway": "ugt2b7",
+     "share": 0.8611828814862926,
+     "source": "Anand KJS et al., Br J Anaesth 2008;101:680-689. PMID 18723857. Morphine (UGT2B7) CLmat50 54.2 weeks PMA (95% CI 50.3\u201360.5), Hill 3.92 (95% CI 3.25\u20134.40).",
+     "value": 54.2
+    },
+    "dose_mg_per_day": null,
+    "dose_mg_per_kg_per_day": null,
+    "effective_dose_mg_per_kg_per_day": 0.1,
+    "engine_dose_mg_per_kg_per_day": null,
+    "fold_width_90": null,
+    "half_life_h": {
+     "p05": 1.5854791742933505,
+     "p50": 1.71370090633144,
+     "p95": 1.9000674785117992
+    },
+    "kind": "parameter-uncertainty interval around the engine dose (maturation TM50/Hill only)",
+    "level": 0.9,
+    "method": "Monte Carlo, 1000 draws (seed 20261127); TM50 and Hill sampled independently from split log-normals matching the published 95% CIs; allometric exponent fixed at 0.75. Variance of log clearance attributed one parameter at a time (first order). Not a between-subject variability interval.",
+    "n_draws": 1000,
+    "n_valid": 0,
+    "parameter_share": {
+     "ugt2b7.hill": 0.13881711851370743,
+     "ugt2b7.tm50_weeks": 0.8611828814862926
+    },
+    "parameters_without_uncertainty": [],
+    "pathways_without_uncertainty": [],
+    "seed": 20261127,
+    "share_above_toxic": null,
+    "share_below_effective": null,
+    "toxic_dose_mg_per_kg_per_day": 2.0,
+    "variance_share": {
+     "ugt2b7": 1.0
+    }
+   },
+   "pathways": [
+    {
+     "cl_child_l_h": 1.792,
+     "fraction": 0.7,
+     "label": "Hepatic UGT2B7 (glucuronidation)",
+     "maturation_factor": 0.269,
+     "organ_function_modifier": 1.0,
+     "pathway": "ugt2b7",
+     "source": "Anand KJS et al., Br J Anaesth 2008;101:680-689. PMID 18723857. Morphine (UGT2B7) CLmat50 54.2 weeks PMA (95% CI 50.3\u201360.5), Hill 3.92 (95% CI 3.25\u20134.40)."
+    }
+   ],
+   "pma_weeks": 42.0,
+   "recommended_dose_mg_per_day": null,
+   "recommended_dose_mg_per_kg_per_day": null,
+   "renal_assessment": null,
+   "suggested_interval_h": null,
+   "target_metric": "css",
+   "vd_child_l": 11.5,
+   "warnings": [
+    "30% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young."
+   ],
+   "weight_kg": 3.5
+  },
+  "case": {
+   "age_years": 0.02,
+   "drug": "morphine",
+   "pma_weeks": 42,
+   "weight_kg": 3.5
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "",
+   "blocked": false,
+   "cl_child_l_h": 29.698,
+   "cl_fraction_of_adult": 0.33,
+   "dose_basis": "CSS-driven drug, but no adult daily dose supplied \u2014 cannot solve an absolute dose; clearance/volume returned for downstream use.",
+   "half_life_h": 1.23,
+   "parameter_uncertainty": {
+    "cl_child_l_h": {
+     "p05": 29.621147871820547,
+     "p50": 29.694849073163276,
+     "p95": 29.72373151557654
+    },
+    "dominant_parameter": {
+     "ci95": [
+      3.25,
+      4.4
+     ],
+     "citation": "Anand 2008",
+     "key": "ugt2b7.hill",
+     "parameter": "hill",
+     "pathway": "ugt2b7",
+     "share": 0.8758290136571544,
+     "source": "Anand KJS et al., Br J Anaesth 2008;101:680-689. PMID 18723857. Morphine (UGT2B7) CLmat50 54.2 weeks PMA (95% CI 50.3\u201360.5), Hill 3.92 (95% CI 3.25\u20134.40).",
+     "value": 3.92
+    },
+    "dose_mg_per_day": null,
+    "dose_mg_per_kg_per_day": null,
+    "effective_dose_mg_per_kg_per_day": 0.1,
+    "engine_dose_mg_per_kg_per_day": null,
+    "fold_width_90": null,
+    "half_life_h": {
+     "p05": 1.2259476059794143,
+     "p50": 1.2271400134938433,
+     "p95": 1.2301932952990053
+    },
+    "kind": "parameter-uncertainty interval around the engine dose (maturation TM50/Hill only)",
+    "level": 0.9,
+    "method": "Monte Carlo, 1000 draws (seed 20261127); TM50 and Hill sampled independently from split log-normals matching the published 95% CIs; allometric exponent fixed at 0.75. Variance of log clearance attributed one parameter at a time (first order). Not a between-subject variability interval.",
+    "n_draws": 1000,
+    "n_valid": 0,
+    "parameter_share": {
+     "ugt2b7.hill": 0.8758290136571544,
+     "ugt2b7.tm50_weeks": 0.12417098634284568
+    },
+    "parameters_without_uncertainty": [],
+    "pathways_without_uncertainty": [],
+    "seed": 20261127,
+    "share_above_toxic": null,
+    "share_below_effective": null,
+    "toxic_dose_mg_per_kg_per_day": 2.0,
+    "variance_share": {
+     "ugt2b7": 1.0
+    }
+   },
+   "pathways": [
+    {
+     "cl_child_l_h": 20.773,
+     "fraction": 0.7,
+     "label": "Hepatic UGT2B7 (glucuronidation)",
+     "maturation_factor": 0.997,
+     "organ_function_modifier": 1.0,
+     "pathway": "ugt2b7",
+     "source": "Anand KJS et al., Br J Anaesth 2008;101:680-689. PMID 18723857. Morphine (UGT2B7) CLmat50 54.2 weeks PMA (95% CI 50.3\u201360.5), Hill 3.92 (95% CI 3.25\u20134.40)."
+    }
+   ],
+   "pma_weeks": 248.0,
+   "recommended_dose_mg_per_day": null,
+   "recommended_dose_mg_per_kg_per_day": null,
+   "renal_assessment": null,
+   "suggested_interval_h": null,
+   "target_metric": "css",
+   "vd_child_l": 52.57,
+   "warnings": [
+    "30% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young."
+   ],
+   "weight_kg": 16.0
+  },
+  "case": {
+   "age_years": 4,
+   "drug": "morphine",
+   "weight_kg": 16
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "",
+   "blocked": false,
+   "cl_child_l_h": 75.103,
+   "cl_fraction_of_adult": 0.834,
+   "dose_basis": "CSS-driven drug, but no adult daily dose supplied \u2014 cannot solve an absolute dose; clearance/volume returned for downstream use.",
+   "half_life_h": 1.67,
+   "parameter_uncertainty": {
+    "cl_child_l_h": {
+     "p05": 75.08818062052659,
+     "p50": 75.1028690581908,
+     "p95": 75.10669063675756
+    },
+    "dominant_parameter": {
+     "ci95": [
+      3.25,
+      4.4
+     ],
+     "citation": "Anand 2008",
+     "key": "ugt2b7.hill",
+     "parameter": "hill",
+     "pathway": "ugt2b7",
+     "share": 0.9625442734346819,
+     "source": "Anand KJS et al., Br J Anaesth 2008;101:680-689. PMID 18723857. Morphine (UGT2B7) CLmat50 54.2 weeks PMA (95% CI 50.3\u201360.5), Hill 3.92 (95% CI 3.25\u20134.40).",
+     "value": 3.92
+    },
+    "dose_mg_per_day": null,
+    "dose_mg_per_kg_per_day": null,
+    "effective_dose_mg_per_kg_per_day": 0.1,
+    "engine_dose_mg_per_kg_per_day": null,
+    "fold_width_90": null,
+    "half_life_h": {
+     "p05": 1.6677821452095531,
+     "p50": 1.667867009617263,
+     "p95": 1.668193270826424
+    },
+    "kind": "parameter-uncertainty interval around the engine dose (maturation TM50/Hill only)",
+    "level": 0.9,
+    "method": "Monte Carlo, 1000 draws (seed 20261127); TM50 and Hill sampled independently from split log-normals matching the published 95% CIs; allometric exponent fixed at 0.75. Variance of log clearance attributed one parameter at a time (first order). Not a between-subject variability interval.",
+    "n_draws": 1000,
+    "n_valid": 0,
+    "parameter_share": {
+     "ugt2b7.hill": 0.9625442734346819,
+     "ugt2b7.tm50_weeks": 0.03745572656531812
+    },
+    "parameters_without_uncertainty": [],
+    "pathways_without_uncertainty": [],
+    "seed": 20261127,
+    "share_above_toxic": null,
+    "share_below_effective": null,
+    "toxic_dose_mg_per_kg_per_day": 2.0,
+    "variance_share": {
+     "ugt2b7": 1.0
+    }
+   },
+   "pathways": [
+    {
+     "cl_child_l_h": 52.571,
+     "fraction": 0.7,
+     "label": "Hepatic UGT2B7 (glucuronidation)",
+     "maturation_factor": 1.0,
+     "organ_function_modifier": 1.0,
+     "pathway": "ugt2b7",
+     "source": "Anand KJS et al., Br J Anaesth 2008;101:680-689. PMID 18723857. Morphine (UGT2B7) CLmat50 54.2 weeks PMA (95% CI 50.3\u201360.5), Hill 3.92 (95% CI 3.25\u20134.40)."
+    }
+   ],
+   "pma_weeks": 560.0,
+   "recommended_dose_mg_per_day": null,
+   "recommended_dose_mg_per_kg_per_day": null,
+   "renal_assessment": null,
+   "suggested_interval_h": null,
+   "target_metric": "css",
+   "vd_child_l": 180.71,
+   "warnings": [
+    "30% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young."
+   ],
+   "weight_kg": 55.0
+  },
+  "case": {
+   "age_years": 10,
+   "drug": "morphine",
+   "height_cm": 140,
+   "sex": "male",
+   "weight_kg": 55
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "",
+   "blocked": false,
+   "cl_child_l_h": 113.163,
+   "cl_fraction_of_adult": 1.257,
+   "dose_basis": "CSS-driven drug, but no adult daily dose supplied \u2014 cannot solve an absolute dose; clearance/volume returned for downstream use.",
+   "half_life_h": 1.91,
+   "parameter_uncertainty": {
+    "cl_child_l_h": {
+     "p05": 113.15656669379449,
+     "p50": 113.16288633066372,
+     "p95": 113.16427620815148
+    },
+    "dominant_parameter": {
+     "ci95": [
+      3.25,
+      4.4
+     ],
+     "citation": "Anand 2008",
+     "key": "ugt2b7.hill",
+     "parameter": "hill",
+     "pathway": "ugt2b7",
+     "share": 0.9775799421467833,
+     "source": "Anand KJS et al., Br J Anaesth 2008;101:680-689. PMID 18723857. Morphine (UGT2B7) CLmat50 54.2 weeks PMA (95% CI 50.3\u201360.5), Hill 3.92 (95% CI 3.25\u20134.40).",
+     "value": 3.92
+    },
+    "dose_mg_per_day": null,
+    "dose_mg_per_kg_per_day": null,
+    "effective_dose_mg_per_kg_per_day": 0.1,
+    "engine_dose_mg_per_kg_per_day": null,
+    "fold_width_90": null,
+    "half_life_h": {
+     "p05": 1.9119191021248483,
+     "p50": 1.9119425844997262,
+     "p95": 1.9120493638340985
+    },
+    "kind": "parameter-uncertainty interval around the engine dose (maturation TM50/Hill only)",
+    "level": 0.9,
+    "method": "Monte Carlo, 1000 draws (seed 20261127); TM50 and Hill sampled independently from split log-normals matching the published 95% CIs; allometric exponent fixed at 0.75. Variance of log clearance attributed one parameter at a time (first order). Not a between-subject variability interval.",
+    "n_draws": 1000,
+    "n_valid": 0,
+    "parameter_share": {
+     "ugt2b7.hill": 0.9775799421467833,
+     "ugt2b7.tm50_weeks": 0.022420057853216605
+    },
+    "parameters_without_uncertainty": [],
+    "pathways_without_uncertainty": [],
+    "seed": 20261127,
+    "share_above_toxic": null,
+    "share_below_effective": null,
+    "toxic_dose_mg_per_kg_per_day": 2.0,
+    "variance_share": {
+     "ugt2b7": 1.0
+    }
+   },
+   "pathways": [
+    {
+     "cl_child_l_h": 79.214,
+     "fraction": 0.7,
+     "label": "Hepatic UGT2B7 (glucuronidation)",
+     "maturation_factor": 1.0,
+     "organ_function_modifier": 1.0,
+     "pathway": "ugt2b7",
+     "source": "Anand KJS et al., Br J Anaesth 2008;101:680-689. PMID 18723857. Morphine (UGT2B7) CLmat50 54.2 weeks PMA (95% CI 50.3\u201360.5), Hill 3.92 (95% CI 3.25\u20134.40)."
+    }
+   ],
+   "pma_weeks": 820.0,
+   "recommended_dose_mg_per_day": null,
+   "recommended_dose_mg_per_kg_per_day": null,
+   "renal_assessment": null,
+   "suggested_interval_h": null,
+   "target_metric": "css",
+   "vd_child_l": 312.14,
+   "warnings": [
+    "30% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young."
+   ],
+   "weight_kg": 95.0
+  },
+  "case": {
+   "age_years": 15,
+   "drug": "morphine",
+   "height_cm": 165,
+   "route": "oral",
+   "sex": "female",
+   "weight_kg": 95
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "",
+   "blocked": false,
+   "cl_child_l_h": 0.202,
+   "cl_fraction_of_adult": 0.048,
+   "dose_basis": "Maintenance dose-rate matched on AUC: child clearance is 5% of the adult total, so the daily dose is scaled by that same clearance ratio.",
+   "half_life_h": 8.42,
+   "parameter_uncertainty": {
+    "cl_child_l_h": {
+     "p05": 0.1857661139831361,
+     "p50": 0.20168937528063513,
+     "p95": 0.21714901202034712
+    },
+    "dominant_parameter": {
+     "ci95": [
+      45.1,
+      50.5
+     ],
+     "citation": "Rhodin 2009",
+     "key": "renal_gfr.tm50_weeks",
+     "parameter": "tm50_weeks",
+     "pathway": "renal_gfr",
+     "share": 0.9405518931945855,
+     "source": "Rhodin MM et al., Pediatr Nephrol 2009;24:67-76. PMID 18846389. TM50 47.7 weeks PMA (95% CI 45.1\u201350.5), Hill 3.40 (95% CI 3.03\u20133.80).",
+     "value": 47.7
+    },
+    "dose_mg_per_day": {
+     "p05": 88.46005427768385,
+     "p50": 96.04255965744531,
+     "p95": 103.40429143826053
+    },
+    "dose_mg_per_kg_per_day": {
+     "p05": 25.274301222195387,
+     "p50": 27.440731330698657,
+     "p95": 29.544083268074434
+    },
+    "effective_dose_mg_per_kg_per_day": 30.0,
+    "engine_dose_mg_per_kg_per_day": 27.439490216037083,
+    "fold_width_90": 1.1689376892497194,
+    "half_life_h": {
+     "p05": 7.820485005938184,
+     "p50": 8.419930860447561,
+     "p95": 9.141659736664879
+    },
+    "kind": "parameter-uncertainty interval around the engine dose (maturation TM50/Hill only)",
+    "level": 0.9,
+    "method": "Monte Carlo, 1000 draws (seed 20261127); TM50 and Hill sampled independently from split log-normals matching the published 95% CIs; allometric exponent fixed at 0.75. Variance of log clearance attributed one parameter at a time (first order). Not a between-subject variability interval.",
+    "n_draws": 1000,
+    "n_valid": 1000,
+    "parameter_share": {
+     "renal_gfr.hill": 0.05944810680541451,
+     "renal_gfr.tm50_weeks": 0.9405518931945855
+    },
+    "parameters_without_uncertainty": [],
+    "pathways_without_uncertainty": [],
+    "seed": 20261127,
+    "share_above_toxic": 0.0,
+    "share_below_effective": 0.974,
+    "toxic_dose_mg_per_kg_per_day": 80.0,
+    "variance_share": {
+     "renal_gfr": 1.0
+    }
+   },
+   "pathways": [
+    {
+     "cl_child_l_h": 0.157,
+     "fraction": 0.9,
+     "label": "Renal (glomerular filtration)",
+     "maturation_factor": 0.393,
+     "organ_function_modifier": 1.0,
+     "pathway": "renal_gfr",
+     "source": "Rhodin MM et al., Pediatr Nephrol 2009;24:67-76. PMID 18846389. TM50 47.7 weeks PMA (95% CI 45.1\u201350.5), Hill 3.40 (95% CI 3.03\u20133.80)."
+    }
+   ],
+   "pma_weeks": 42.0,
+   "recommended_dose_mg_per_day": 96.04,
+   "recommended_dose_mg_per_kg_per_day": 27.439,
+   "renal_assessment": null,
+   "suggested_interval_h": null,
+   "target_metric": "auc",
+   "vd_child_l": 2.45,
+   "warnings": [
+    "10% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young.",
+    "CALCULATED DOSE 27.44 mg/kg/day is BELOW the minimum effective dose (30.0 mg/kg/day) \u2014 likely sub-therapeutic."
+   ],
+   "weight_kg": 3.5
+  },
+  "case": {
+   "age_years": 0.02,
+   "drug": "vancomycin",
+   "pma_weeks": 42,
+   "weight_kg": 3.5
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "",
+   "blocked": false,
+   "cl_child_l_h": 1.384,
+   "cl_fraction_of_adult": 0.329,
+   "dose_basis": "Maintenance dose-rate matched on AUC: child clearance is 33% of the adult total, so the daily dose is scaled by that same clearance ratio.",
+   "half_life_h": 5.61,
+   "parameter_uncertainty": {
+    "cl_child_l_h": {
+     "p05": 1.3807751639739374,
+     "p50": 1.3837986989550073,
+     "p95": 1.3858298488532437
+    },
+    "dominant_parameter": {
+     "ci95": [
+      3.03,
+      3.8
+     ],
+     "citation": "Rhodin 2009",
+     "key": "renal_gfr.hill",
+     "parameter": "hill",
+     "pathway": "renal_gfr",
+     "share": 0.9141380927525824,
+     "source": "Rhodin MM et al., Pediatr Nephrol 2009;24:67-76. PMID 18846389. TM50 47.7 weeks PMA (95% CI 45.1\u201350.5), Hill 3.40 (95% CI 3.03\u20133.80).",
+     "value": 3.4
+    },
+    "dose_mg_per_day": {
+     "p05": 657.511982844732,
+     "p50": 658.9517614071463,
+     "p95": 659.9189756444017
+    },
+    "dose_mg_per_kg_per_day": {
+     "p05": 41.09449892779575,
+     "p50": 41.18448508794664,
+     "p95": 41.24493597777511
+    },
+    "effective_dose_mg_per_kg_per_day": 30.0,
+    "engine_dose_mg_per_kg_per_day": 41.18528741531396,
+    "fold_width_90": 1.0036607588340152,
+    "half_life_h": {
+     "p05": 5.601877047723911,
+     "p50": 5.610099523967054,
+     "p95": 5.622384168568537
+    },
+    "kind": "parameter-uncertainty interval around the engine dose (maturation TM50/Hill only)",
+    "level": 0.9,
+    "method": "Monte Carlo, 1000 draws (seed 20261127); TM50 and Hill sampled independently from split log-normals matching the published 95% CIs; allometric exponent fixed at 0.75. Variance of log clearance attributed one parameter at a time (first order). Not a between-subject variability interval.",
+    "n_draws": 1000,
+    "n_valid": 1000,
+    "parameter_share": {
+     "renal_gfr.hill": 0.9141380927525824,
+     "renal_gfr.tm50_weeks": 0.08586190724741766
+    },
+    "parameters_without_uncertainty": [],
+    "pathways_without_uncertainty": [],
+    "seed": 20261127,
+    "share_above_toxic": 0.0,
+    "share_below_effective": 0.0,
+    "toxic_dose_mg_per_kg_per_day": 80.0,
+    "variance_share": {
+     "renal_gfr": 1.0
+    }
+   },
+   "pathways": [
+    {
+     "cl_child_l_h": 1.245,
+     "fraction": 0.9,
+     "label": "Renal (glomerular filtration)",
+     "maturation_factor": 0.996,
+     "organ_function_modifier": 1.0,
+     "pathway": "renal_gfr",
+     "source": "Rhodin MM et al., Pediatr Nephrol 2009;24:67-76. PMID 18846389. TM50 47.7 weeks PMA (95% CI 45.1\u201350.5), Hill 3.40 (95% CI 3.03\u20133.80)."
+    }
+   ],
+   "pma_weeks": 248.0,
+   "recommended_dose_mg_per_day": 658.96,
+   "recommended_dose_mg_per_kg_per_day": 41.185,
+   "renal_assessment": null,
+   "suggested_interval_h": null,
+   "target_metric": "auc",
+   "vd_child_l": 11.2,
+   "warnings": [
+    "10% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young."
+   ],
+   "weight_kg": 16.0
+  },
+  "case": {
+   "age_years": 4,
+   "drug": "vancomycin",
+   "weight_kg": 16
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "",
+   "blocked": false,
+   "cl_child_l_h": 3.504,
+   "cl_fraction_of_adult": 0.834,
+   "dose_basis": "Maintenance dose-rate matched on AUC: child clearance is 83% of the adult total, so the daily dose is scaled by that same clearance ratio.",
+   "half_life_h": 7.62,
+   "parameter_uncertainty": {
+    "cl_child_l_h": {
+     "p05": 3.5035607814078356,
+     "p50": 3.5043520087116837,
+     "p95": 3.504772915523438
+    },
+    "dominant_parameter": {
+     "ci95": [
+      3.03,
+      3.8
+     ],
+     "citation": "Rhodin 2009",
+     "key": "renal_gfr.hill",
+     "parameter": "hill",
+     "pathway": "renal_gfr",
+     "share": 0.9631792456747111,
+     "source": "Rhodin MM et al., Pediatr Nephrol 2009;24:67-76. PMID 18846389. TM50 47.7 weeks PMA (95% CI 45.1\u201350.5), Hill 3.40 (95% CI 3.03\u20133.80).",
+     "value": 3.4
+    },
+    "dose_mg_per_day": {
+     "p05": 1668.362276860874,
+     "p50": 1668.739051767468,
+     "p95": 1668.9394835825894
+    },
+    "dose_mg_per_kg_per_day": {
+     "p05": 30.33385957928862,
+     "p50": 30.340710032135785,
+     "p95": 30.344354246956172
+    },
+    "effective_dose_mg_per_kg_per_day": 30.0,
+    "engine_dose_mg_per_kg_per_day": 30.34077415294942,
+    "fold_width_90": 1.0003459720527854,
+    "half_life_h": {
+     "p05": 7.614235528173892,
+     "p50": 7.615150072029614,
+     "p95": 7.616869840870963
+    },
+    "kind": "parameter-uncertainty interval around the engine dose (maturation TM50/Hill only)",
+    "level": 0.9,
+    "method": "Monte Carlo, 1000 draws (seed 20261127); TM50 and Hill sampled independently from split log-normals matching the published 95% CIs; allometric exponent fixed at 0.75. Variance of log clearance attributed one parameter at a time (first order). Not a between-subject variability interval.",
+    "n_draws": 1000,
+    "n_valid": 1000,
+    "parameter_share": {
+     "renal_gfr.hill": 0.9631792456747111,
+     "renal_gfr.tm50_weeks": 0.036820754325288835
+    },
+    "parameters_without_uncertainty": [],
+    "pathways_without_uncertainty": [],
+    "seed": 20261127,
+    "share_above_toxic": 0.0,
+    "share_below_effective": 0.0,
+    "toxic_dose_mg_per_kg_per_day": 80.0,
+    "variance_share": {
+     "renal_gfr": 1.0
+    }
+   },
+   "pathways": [
+    {
+     "cl_child_l_h": 3.154,
+     "fraction": 0.9,
+     "label": "Renal (glomerular filtration)",
+     "maturation_factor": 1.0,
+     "organ_function_modifier": 1.0,
+     "pathway": "renal_gfr",
+     "source": "Rhodin MM et al., Pediatr Nephrol 2009;24:67-76. PMID 18846389. TM50 47.7 weeks PMA (95% CI 45.1\u201350.5), Hill 3.40 (95% CI 3.03\u20133.80)."
+    }
+   ],
+   "pma_weeks": 560.0,
+   "recommended_dose_mg_per_day": 1668.74,
+   "recommended_dose_mg_per_kg_per_day": 30.341,
+   "renal_assessment": null,
+   "suggested_interval_h": null,
+   "target_metric": "auc",
+   "vd_child_l": 38.5,
+   "warnings": [
+    "10% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young."
+   ],
+   "weight_kg": 55.0
+  },
+  "case": {
+   "age_years": 10,
+   "drug": "vancomycin",
+   "height_cm": 140,
+   "sex": "male",
+   "weight_kg": 55
+  },
+  "status": 200
+ },
+ {
+  "body": {
+   "block_reason": "SAFETY STOP \u2014 ROUTE NOT VIABLE: vancomycin is not systemically absorbed via the oral route (F=0.0); a systemic-exposure-matched dose cannot be delivered this way. IV/IM required.",
+   "blocked": true,
+   "cl_child_l_h": 5.281,
+   "cl_fraction_of_adult": 1.257,
+   "dose_basis": "SAFETY STOP \u2014 ROUTE NOT VIABLE: vancomycin is not systemically absorbed via the oral route (F=0.0); a systemic-exposure-matched dose cannot be delivered this way. IV/IM required.",
+   "half_life_h": 8.73,
+   "pathways": [
+    {
+     "cl_child_l_h": 4.753,
+     "fraction": 0.9,
+     "label": "Renal (glomerular filtration)",
+     "maturation_factor": 1.0,
+     "organ_function_modifier": 1.0,
+     "pathway": "renal_gfr",
+     "source": "Rhodin MM et al., Pediatr Nephrol 2009;24:67-76. PMID 18846389. TM50 47.7 weeks PMA (95% CI 45.1\u201350.5), Hill 3.40 (95% CI 3.03\u20133.80)."
+    }
+   ],
+   "pma_weeks": 820.0,
+   "recommended_dose_mg_per_day": null,
+   "recommended_dose_mg_per_kg_per_day": null,
+   "renal_assessment": null,
+   "suggested_interval_h": null,
+   "target_metric": "auc",
+   "vd_child_l": 66.5,
+   "warnings": [
+    "10% of clearance is unattributed to a maturing pathway and was scaled by size only (assumed adult-like) \u2014 a source of error in the young.",
+    "SAFETY STOP \u2014 ROUTE NOT VIABLE: vancomycin is not systemically absorbed via the oral route (F=0.0); a systemic-exposure-matched dose cannot be delivered this way. IV/IM required."
+   ],
+   "weight_kg": 95.0
+  },
+  "case": {
+   "age_years": 15,
+   "drug": "vancomycin",
+   "height_cm": 165,
+   "route": "oral",
+   "sex": "female",
+   "weight_kg": 95
+  },
+  "status": 200
+ }
+]

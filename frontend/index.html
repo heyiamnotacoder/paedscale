@@ -339,6 +339,14 @@
     font-size:.92rem;font-weight:500;color:var(--ink-2);cursor:pointer;transition:.12s;background:#fff}
   .seg input:checked + .opt{border-color:var(--teal);background:var(--teal-wash);color:var(--teal-deep)}
   .seg input:disabled + .opt{opacity:.38;cursor:not-allowed;background:var(--line);color:var(--ink-3)}
+  .size-seg .opt{padding:11px 4px;font-size:.88rem}
+  .size-table{width:100%;border-collapse:collapse;font-size:.88rem;margin-top:8px}
+  .size-table th,.size-table td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line-2)}
+  .size-table th{font-family:var(--mono);font-size:.66rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
+  .size-table td{font-family:var(--mono);color:var(--ink-2)}
+  .size-table td:first-child{font-family:var(--sans);color:var(--ink)}
+  .size-table tr.chosen td{background:var(--teal-wash);color:var(--teal-deep);font-weight:600}
+  .size-table td.na{font-family:var(--sans);font-size:.8rem;color:var(--ink-3);white-space:normal}
   .toggles{display:flex;gap:12px;flex-wrap:wrap}
   .toggle{flex:1;min-width:180px;display:flex;align-items:center;gap:11px;padding:12px 14px;border:1px solid var(--line);
     border-radius:12px;cursor:pointer;background:#fff;font-size:.92rem;color:var(--ink-2);font-weight:500;transition:.12s}
@@ -531,7 +539,7 @@
   .mech .m .v.empty{color:var(--ink-3);font-weight:400;font-style:italic}
   ul.plain{margin:6px 0;padding-left:20px}ul.plain li{margin:5px 0;font-size:.93rem;color:var(--ink)}
   .cites{list-style:none;margin:0;padding:0}
-  .cites li{font-size:.86rem;color:var(--ink-2);margin:9px 0;padding-left:16px;position:relative}
+  .cites li{font-size:.86rem;color:var(--ink-2);margin:9px 0;padding-left:16px;position:relative;overflow-wrap:anywhere}
   .cites li::before{content:"›";position:absolute;left:0;color:var(--teal)}
   .cites b{color:var(--ink)}
   .usage{font-family:var(--mono);font-size:.72rem;color:var(--ink-3);margin-top:18px;border-top:1px solid var(--line-2);padding-top:14px}
@@ -1086,6 +1094,27 @@
         <div class="field"><label for="weight">Weight (kg)</label><input id="weight" type="number" step="0.1" value="20"></div>
       </div>
 
+      <div class="field">
+        <label>Dosing weight</label>
+        <div class="seg size-seg" role="group" aria-label="Weight the dose is built on">
+          <label><input type="radio" name="size" value="tbw" checked><span class="opt">Total</span></label>
+          <label><input type="radio" name="size" value="ibw"><span class="opt">Ideal</span></label>
+          <label><input type="radio" name="size" value="lbw"><span class="opt">Lean</span></label>
+          <label><input type="radio" name="size" value="adjbw"><span class="opt">Adjusted</span></label>
+        </div>
+        <div class="grid2" style="margin-top:10px">
+          <div>
+            <label for="size-height">Height (cm) <span style="font-weight:400;color:var(--ink-3)">(optional)</span></label>
+            <input id="size-height" type="number" step="0.5" min="0" placeholder="e.g. 140">
+          </div>
+          <div>
+            <label for="sex">Sex <span style="font-weight:400;color:var(--ink-3)">(optional)</span></label>
+            <select id="sex"><option value="">Not given</option><option value="female">Female</option><option value="male">Male</option></select>
+          </div>
+        </div>
+        <div class="hint" id="size-hint">Total body weight is the default. Ideal, lean and adjusted weight need height (ideal and adjusted also sex) and are offered from 2 to under 20 years. Height and sex also give a BMI-for-age obesity check.</div>
+      </div>
+
       <div class="neo" id="neo">
         <strong>Under 2 yr — maturation needs postmenstrual age.</strong>
         <div class="grid2" style="margin-top:8px">
@@ -1401,6 +1430,19 @@ function scrollToId(id){
 const age = $("age");
 function checkNeo(){ $("neo").classList.toggle("show", parseFloat(age.value) < 2); }
 age.addEventListener("input", checkNeo); checkNeo();
+// Ideal / lean / adjusted weight: offered from 2 to under 20 years only (CDC BMI-for-age range).
+const SIZE_HINT = $("size-hint").textContent;
+function checkSizeAge(){
+  const a = parseFloat(age.value), ok = Number.isFinite(a) && a >= 2 && a < 20;
+  document.querySelectorAll('input[name="size"]').forEach(r=>{
+    if(r.value === "tbw") return;
+    r.disabled = !ok;
+    if(!ok && r.checked){ r.checked = false; document.querySelector('input[name="size"][value="tbw"]').checked = true; }
+  });
+  $("size-hint").textContent = ok ? SIZE_HINT
+    : "Total body weight only: ideal, lean and adjusted weight are offered from 2 to under 20 years (the obesity scalars and the CDC BMI-for-age table do not cover this age).";
+}
+age.addEventListener("input", checkSizeAge); checkSizeAge();
 
 function calculatorMode(){
   return (document.querySelector('input[name="calculator-mode"]:checked')||{}).value || "pediatric";
@@ -1661,6 +1703,14 @@ $("form").addEventListener("submit", async (e)=>{
       }
     }
   }
+  const sizeDesc = (document.querySelector('input[name="size"]:checked')||{}).value || "tbw";
+  const sizeHt = parseFloat($("size-height").value), sex = $("sex").value;
+  if(sizeDesc !== "tbw"){
+    const nm = {ibw:"Ideal", lbw:"Lean", adjbw:"Adjusted"}[sizeDesc];
+    if(!(ageY >= 2 && ageY < 20)){ formError(`${nm} body weight is offered from 2 to under 20 years. Use total body weight.`); return; }
+    if(!(Number.isFinite(sizeHt) && sizeHt > 0)){ formError(`${nm} body weight needs the child's height.`); return; }
+    if(sizeDesc !== "lbw" && !sex){ formError(`${nm} body weight needs the child's sex.`); return; }
+  }
   $("keyhint").classList.remove("warn");
   fetch("/health").then(r=>r.json()).then(h=>{
     if(h.has_api_key) $("keyhint").textContent = "Ready";
@@ -1676,6 +1726,12 @@ $("form").addEventListener("submit", async (e)=>{
     hepatic_impairment: hepaticOn,
     route: document.querySelector('input[name="route"]:checked').value,
   };
+  // Named when the clinician picks a weight other than total, or gives sex (a body-size-only
+  // input) so the four-weight comparison shows on the default too. A renal case with only a
+  // height stays exactly as before.
+  if(sizeDesc !== "tbw" || sex) payload.size_descriptor = sizeDesc;
+  if(Number.isFinite(sizeHt) && sizeHt > 0) payload.height_cm = sizeHt;
+  if(sex) payload.sex = sex;
   const conc = parseFloat($("formulation").value);
   if(Number.isFinite(conc) && conc > 0) payload.formulation_mg_per_ml = conc;
   const ga = $("ga").value;
@@ -1907,6 +1963,32 @@ function targetRegimenHtml(tr){
   return h;
 }
 
+function bodySizeHtml(bs){
+  if(!bs) return "";
+  const fmt = (x,d)=> x==null ? "—" : Number(x).toFixed(d);
+  const short = l => String(l).replace(/ body weight$/i, "");
+  let h = `<div class="sec" id="body-size"><h3>Dosing weight</h3>`;
+  h += `<div class="md" style="font-size:.92rem">Engine dose built on <b>${esc(bs.label.toLowerCase())} ${fmt(bs.dosing_weight_kg,1)} kg</b>`
+     + (bs.descriptor==="tbw" ? " (the default)." : ` (total body weight ${fmt(bs.total_body_weight_kg,1)} kg), as you chose.`)
+     + ` mg/kg figures are per kg total body weight.`
+     + (bs.formula && bs.descriptor!=="tbw" ? `<br><span style="font-size:.82rem;color:var(--ink-3)">${esc(bs.formula)}</span>` : "")
+     + `</div>`;
+  const rows = bs.comparison || [];
+  if(rows.length){
+    h += `<div class="table-scroll" style="margin-top:8px"><table class="size-table"><thead><tr><th>Weight</th><th>kg</th><th>mg/day</th><th>mg/kg/day*</th></tr></thead><tbody>`;
+    rows.forEach(w=>{
+      const cls = w.descriptor===bs.descriptor ? "chosen" : "";
+      if(!w.available || w.blocked){
+        h += `<tr class="${cls}"><td>${esc(short(w.label))}</td><td class="na" colspan="3">${esc(w.reason||"not available")}</td></tr>`;
+      } else {
+        h += `<tr class="${cls}"><td>${esc(short(w.label))}</td><td>${fmt(w.dosing_weight_kg,1)}</td><td>${fmt(w.dose_mg_per_day,0)}</td><td>${fmt(w.dose_mg_per_kg_per_day,2)}</td></tr>`;
+      }
+    });
+    h += `</tbody></table></div><div class="hint">Engine dose on each weight for this child. *per kg total body weight. The choice is yours; the agent does not change it.</div>`;
+  }
+  return h + `</div>`;
+}
+
 function renderResult(data){
   currentRec = data.recommendation || {};
   const r = currentRec;
@@ -1924,7 +2006,8 @@ function renderResult(data){
     + (c.renal_impairment?` · renal impairment`:"") + (c.hepatic_impairment?` · hepatic impairment`:"")
     + (c.allergies&&c.allergies.length?` · allergies: ${esc(c.allergies.join(", "))}`:"")
     + (c.conditions&&c.conditions.length?` · conditions: ${esc(c.conditions.join(", "))}`:"")
-    + (c.formulation_mg_per_ml?` · ${esc(String(c.formulation_mg_per_ml))} mg/mL`:"");
+    + (c.formulation_mg_per_ml?` · ${esc(String(c.formulation_mg_per_ml))} mg/mL`:"")
+    + (r.body_size?` · dosed on ${esc(r.body_size.label.toLowerCase())} ${esc(String(r.body_size.dosing_weight_kg))} kg`:"");
 
   let h = `<div class="print-banner">PaedScale case card · decision support, not a prescription · ${new Date().toISOString().slice(0,10)}</div>`;
   h += `<div class="panel">`;
@@ -2001,6 +2084,7 @@ function renderResult(data){
   // parameter uncertainty (engine dose; prescribable cases only)
   if(!blocked && !adultHi) h += paramUncertaintyHtml(r.parameter_uncertainty, dpk);
   if(!blocked && !adultHi) h += targetRegimenHtml(r.target_regimen);
+  if(!blocked && !adultHi) h += bodySizeHtml(r.body_size);
 
   // concordance
   if(r.concordance && (r.concordance.ratio!=null || r.concordance.verdict)){
@@ -2019,7 +2103,7 @@ function renderResult(data){
   const flags = r.flags||[];
   if(flags.length){
     h += `<div class="sec"><h3>Flags &amp; warnings</h3>`;
-    flags.forEach(f=>{ const stop=/exceed|toxic|do not|below|sub-therapeutic|safety (stop|bound)|contraindicat/i.test(f);
+    flags.forEach(f=>{ const stop=/exceed|toxic|do not|below|sub-therapeutic|safety (stop|bound)|contraindicat|above the total-body-weight/i.test(f);
       h += `<div class="flag ${stop?"stop":""}">${esc(f)}</div>`; });
     h += `</div>`;
   }
@@ -2177,6 +2261,12 @@ $("chat-form").addEventListener("submit", e=>{ e.preventDefault(); askChat($("ch
 function printCaseCard(){
   window.print();
 }
+
+// One height for the child: the dosing-weight and renal height boxes mirror each other.
+["size-height","height"].forEach((id,i,ids)=>{
+  const el = document.getElementById(id), other = document.getElementById(ids[1-i]);
+  if(el && other) el.addEventListener("input", ()=>{ other.value = el.value; });
+});
 </script>
 </body>
 </html>

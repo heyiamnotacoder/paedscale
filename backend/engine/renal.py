@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from engine.ages import resolve_ages
+from engine.body_size import MAX_BMI, MIN_BMI  # input sanity limits, shared
 from engine.constants import CL_EXPONENT, MATURATION
 from engine.pk_engine import allometric_scale, maturation_factor
 
@@ -50,7 +51,6 @@ OF_FLOOR = 0.1
 # Input sanity limits (not PK values): outside these the entry is almost certainly an error.
 MIN_SCR_MG_DL = 0.1
 SAFETY_STOP_SCR_MG_DL = 10.0       # a µmol/L value typed as mg/dL, or kidney failure
-MIN_BMI, MAX_BMI = 5.0, 80.0       # weight / height^2, kg/m^2
 
 
 @dataclass
