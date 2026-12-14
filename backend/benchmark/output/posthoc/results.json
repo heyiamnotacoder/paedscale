@@ -1,0 +1,771 @@
+{
+ "clearance": {
+  "fe_one": {
+   "drugs": [
+    "amikacin",
+    "ceftazidime",
+    "gentamicin",
+    "tobramycin",
+    "vancomycin"
+   ],
+   "hypotheses": {
+    "HE1_under2": {
+     "aafe_ratio": 0.5506092802267453,
+     "ci95": [
+      -0.3748641984907884,
+      -0.1323327503892653
+     ],
+     "ci_method": "bca",
+     "comparator": "allometry",
+     "confirmatory": false,
+     "evidence_against": false,
+     "mean_abs_log10_diff": -0.25915647307835626,
+     "n_drugs": 11,
+     "n_obs": 40,
+     "per_drug_mean_d": {
+      "ampicillin": -0.426093892119326,
+      "cefepime": 0.06173095311768975,
+      "ceftazidime": -0.6234692875922596,
+      "clindamycin": -0.29168891316054274,
+      "daptomycin": 0.09179628616665701,
+      "famotidine": -0.23326005825431362,
+      "fluconazole": -0.2783195057733706,
+      "gentamicin": -0.4299033011651519,
+      "meropenem": -0.07746140356247756,
+      "piperacillin_tazobactam": -0.2575982567548394,
+      "vancomycin": -0.38645382476398443
+     },
+     "sign_flip_p": 0.005859375,
+     "success": false,
+     "wilcoxon_p_drug_level": 0.0068359375
+    },
+    "HE2_all_ages": {
+     "aafe_ratio": 0.6765434379275589,
+     "ci95": [
+      -0.2896946229386907,
+      -0.07495634039973191
+     ],
+     "ci_method": "bca",
+     "comparator": "allometry",
+     "confirmatory": false,
+     "evidence_against": false,
+     "mean_abs_log10_diff": -0.16970431400114624,
+     "n_drugs": 12,
+     "n_obs": 54,
+     "per_drug_mean_d": {
+      "ampicillin": -0.2177478758202221,
+      "cefepime": 0.06173095311768975,
+      "cefoxitin": 0.05006807495256818,
+      "ceftazidime": -0.6234692875922596,
+      "clindamycin": -0.29168891316054274,
+      "daptomycin": 0.09179628616665701,
+      "famotidine": -0.07656619914836295,
+      "fluconazole": -0.24350253324405863,
+      "gentamicin": -0.284009408390376,
+      "meropenem": -0.07746140356247756,
+      "piperacillin_tazobactam": -0.18439051839903015,
+      "vancomycin": -0.24121094293334022
+     },
+     "sign_flip_p": 0.009765625,
+     "success": false,
+     "tested": false,
+     "wilcoxon_p_drug_level": 0.01220703125
+    }
+   },
+   "newborn_bias": {
+    "all": 1.39266104094976,
+    "by_drug": {
+     "ampicillin": 3.374049502229288,
+     "ceftazidime": 1.3557353106971124,
+     "clindamycin": 0.48862323570552624,
+     "daptomycin": 0.706740030953679,
+     "famotidine": 3.371608233765685,
+     "fluconazole": 0.9552433073995508,
+     "gentamicin": 1.1315095786266174,
+     "meropenem": 2.393916894212203,
+     "piperacillin_tazobactam": 1.9403017927322992,
+     "vancomycin": 1.0263757983184663
+    },
+    "n_drugs": 10,
+    "n_obs": 28
+   },
+   "newborn_bias_primary": {
+    "all": 1.6326290604634832,
+    "by_drug": {
+     "ampicillin": 3.374049502229288,
+     "ceftazidime": 2.0382895279144444,
+     "clindamycin": 0.48862323570552624,
+     "daptomycin": 0.706740030953679,
+     "famotidine": 3.371608233765685,
+     "fluconazole": 0.9552433073995508,
+     "gentamicin": 2.1453515012805795,
+     "meropenem": 2.393916894212203,
+     "piperacillin_tazobactam": 1.9403017927322992,
+     "vancomycin": 1.7652091648058539
+    },
+    "n_drugs": 10,
+    "n_obs": 28
+   },
+   "vs_weight_linear_under2": {
+    "aafe_ratio": 0.8735494053734739,
+    "ci95": [
+     -0.11536073845791367,
+     -0.003722987139766465
+    ],
+    "ci_method": "bca",
+    "comparator": "weight_linear",
+    "mean_abs_log10_diff": -0.0587125275736581,
+    "n_drugs": 11,
+    "n_obs": 40,
+    "per_drug_mean_d": {
+     "ampicillin": -0.07940328861374868,
+     "cefepime": -0.11706300656357321,
+     "ceftazidime": -0.2314877965366569,
+     "clindamycin": 0.03116891386562756,
+     "daptomycin": -0.15691969696739197,
+     "famotidine": 0.09057783053977675,
+     "fluconazole": -0.020488848823866757,
+     "gentamicin": -0.16265574110562556,
+     "meropenem": 0.008638251904764574,
+     "piperacillin_tazobactam": 0.04960572836830749,
+     "vancomycin": -0.05781014937785239
+    },
+    "sign_flip_p": 0.0869140625,
+    "wilcoxon_p_drug_level": 0.123046875
+   }
+  },
+  "hypotheses": {
+   "HE1_under2": {
+    "aafe_ratio": 0.6078534657105369,
+    "ci95": [
+     -0.30279999309781996,
+     -0.10334420857754827
+    ],
+    "ci_method": "bca",
+    "comparator": "allometry",
+    "confirmatory": true,
+    "evidence_against": false,
+    "mean_abs_log10_diff": -0.2162011028052067,
+    "n_drugs": 11,
+    "n_obs": 40,
+    "per_drug_mean_d": {
+     "ampicillin": -0.426093892119326,
+     "cefepime": 0.06173095311768975,
+     "ceftazidime": -0.4463783219576517,
+     "clindamycin": -0.29168891316054274,
+     "daptomycin": 0.09179628616665701,
+     "famotidine": -0.23326005825431362,
+     "fluconazole": -0.2783195057733706,
+     "gentamicin": -0.2371626265716764,
+     "meropenem": -0.07746140356247756,
+     "piperacillin_tazobactam": -0.2575982567548394,
+     "vancomycin": -0.2837763919874227
+    },
+    "sign_flip_p": 0.005859375,
+    "small_sample": {
+     "n_drugs": 11,
+     "n_tied_drugs": 0,
+     "ratio": 0.6078534657105369,
+     "sign_flip_p": 0.005859375,
+     "t_ci95_ratio": [
+      0.4639592947364532,
+      0.7963755440791267
+     ]
+    },
+    "success": true,
+    "wilcoxon_p_drug_level": 0.0068359375
+   },
+   "HE2_all_ages": {
+    "aafe_ratio": 0.7261655518143384,
+    "ci95": [
+     -0.2240117733749695,
+     -0.05481899161642672
+    ],
+    "ci_method": "bca",
+    "comparator": "allometry",
+    "confirmatory": true,
+    "evidence_against": false,
+    "mean_abs_log10_diff": -0.13896435720196723,
+    "n_drugs": 12,
+    "n_obs": 54,
+    "per_drug_mean_d": {
+     "ampicillin": -0.2177478758202221,
+     "cefepime": 0.06173095311768975,
+     "cefoxitin": 0.05006807495256818,
+     "ceftazidime": -0.4463783219576517,
+     "clindamycin": -0.29168891316054274,
+     "daptomycin": 0.09179628616665701,
+     "famotidine": -0.07656619914836295,
+     "fluconazole": -0.24350253324405863,
+     "gentamicin": -0.1563131580831956,
+     "meropenem": -0.07746140356247756,
+     "piperacillin_tazobactam": -0.18439051839903015,
+     "vancomycin": -0.1771186772849802
+    },
+    "sign_flip_p": 0.0107421875,
+    "small_sample": {
+     "n_drugs": 12,
+     "n_tied_drugs": 0,
+     "ratio": 0.7261655518143384,
+     "sign_flip_p": 0.0107421875,
+     "t_ci95_ratio": [
+      0.5760273307024366,
+      0.915436439446001
+     ]
+    },
+    "success": true,
+    "tested": true,
+    "wilcoxon_p_drug_level": 0.01220703125
+   }
+  },
+  "newborn_illness": {
+   "with_ill": {
+    "all": 1.6326290604634832,
+    "by_drug": {
+     "ampicillin": 3.374049502229288,
+     "ceftazidime": 2.0382895279144444,
+     "clindamycin": 0.48862323570552624,
+     "daptomycin": 0.706740030953679,
+     "famotidine": 3.371608233765685,
+     "fluconazole": 0.9552433073995508,
+     "gentamicin": 2.1453515012805795,
+     "meropenem": 2.393916894212203,
+     "piperacillin_tazobactam": 1.9403017927322992,
+     "vancomycin": 1.7652091648058539
+    },
+    "n_drugs": 10,
+    "n_obs": 28
+   },
+   "with_ill_same_drugs": {
+    "all": 1.5061152200674055,
+    "by_drug": {
+     "ceftazidime": 2.0382895279144444,
+     "clindamycin": 0.48862323570552624,
+     "daptomycin": 0.706740030953679,
+     "famotidine": 3.371608233765685,
+     "fluconazole": 0.9552433073995508,
+     "gentamicin": 2.1453515012805795,
+     "meropenem": 2.393916894212203,
+     "piperacillin_tazobactam": 1.9403017927322992,
+     "vancomycin": 1.7652091648058539
+    },
+    "n_drugs": 9,
+    "n_obs": 27
+   },
+   "without_ill": {
+    "all": 1.521223295409015,
+    "by_drug": {
+     "ceftazidime": 2.15267706197814,
+     "clindamycin": 0.48862323570552624,
+     "daptomycin": 0.706740030953679,
+     "famotidine": 3.371608233765685,
+     "fluconazole": 0.9552433073995508,
+     "gentamicin": 2.2285447113206485,
+     "meropenem": 2.393916894212203,
+     "piperacillin_tazobactam": 1.9348455928213366,
+     "vancomycin": 1.7652091648058539
+    },
+    "n_drugs": 9,
+    "n_obs": 23
+   }
+  },
+  "strata": {
+   "infant_toddler": {
+    "aafe_ratio": 0.8036006650876957,
+    "ci95": [
+     -0.165856208036459,
+     -0.011542551798784476
+    ],
+    "ci_method": "bca",
+    "comparator": "allometry",
+    "mean_abs_log10_diff": -0.09495971248651032,
+    "n_drugs": 7,
+    "n_obs": 12,
+    "per_drug_mean_d": {
+     "cefepime": 0.06173095311768975,
+     "clindamycin": -0.2229513057409566,
+     "fluconazole": -0.16276335678181506,
+     "gentamicin": -0.014677902730682448,
+     "meropenem": 0.018939561765750568,
+     "piperacillin_tazobactam": -0.15193492273803086,
+     "vancomycin": -0.1930610142975276
+    },
+    "sign_flip_p": 0.109375,
+    "small_sample": {
+     "n_drugs": 7,
+     "n_tied_drugs": 0,
+     "ratio": 0.8036006650876957,
+     "sign_flip_p": 0.109375,
+     "t_ci95_ratio": [
+      0.6305416742704392,
+      1.0241575700393986
+     ]
+    },
+    "wilcoxon_p_drug_level": 0.15625
+   },
+   "preterm_newborn": {
+    "aafe_ratio": 0.483407942278344,
+    "ci95": [
+     -0.39613832617457767,
+     -0.14124106190001248
+    ],
+    "ci_method": "bca",
+    "comparator": "allometry",
+    "mean_abs_log10_diff": -0.31568621851396444,
+    "n_drugs": 8,
+    "n_obs": 17,
+    "per_drug_mean_d": {
+     "ceftazidime": -0.5182252916535491,
+     "clindamycin": -0.3940621743464459,
+     "daptomycin": 0.09179628616665701,
+     "fluconazole": -0.3649866175170373,
+     "gentamicin": -0.3665904220941813,
+     "meropenem": -0.27026333421893384,
+     "piperacillin_tazobactam": -0.3316837685391617,
+     "vancomycin": -0.3714744259090633
+    },
+    "sign_flip_p": 0.015625,
+    "small_sample": {
+     "n_drugs": 8,
+     "n_tied_drugs": 0,
+     "ratio": 0.483407942278344,
+     "sign_flip_p": 0.015625,
+     "t_ci95_ratio": [
+      0.3426693954061128,
+      0.6819495460948134
+     ]
+    },
+    "wilcoxon_p_drug_level": 0.015625
+   },
+   "term_newborn": {
+    "aafe_ratio": 0.511475096561315,
+    "ci95": [
+     -0.3566329047739723,
+     -0.25509182142584214
+    ],
+    "ci_method": "bca",
+    "comparator": "allometry",
+    "mean_abs_log10_diff": -0.2911755069944322,
+    "n_drugs": 7,
+    "n_obs": 11,
+    "per_drug_mean_d": {
+     "ampicillin": -0.426093892119326,
+     "ceftazidime": -0.33860786741380555,
+     "clindamycin": -0.2580532593942258,
+     "famotidine": -0.23326005825431362,
+     "gentamicin": -0.2560579802765008,
+     "piperacillin_tazobactam": -0.23634441197892136,
+     "vancomycin": -0.28981107952393187
+    },
+    "sign_flip_p": 0.015625,
+    "small_sample": {
+     "n_drugs": 7,
+     "n_tied_drugs": 0,
+     "ratio": 0.511475096561315,
+     "sign_flip_p": 0.015625,
+     "t_ci95_ratio": [
+      0.4409262538029561,
+      0.5933118569059282
+     ]
+    },
+    "wilcoxon_p_drug_level": 0.015625
+   }
+  },
+  "uncapped": {
+   "hypotheses": {
+    "HE1_under2": {
+     "aafe_ratio": 0.5987611425903477,
+     "ci95": [
+      -0.3094393157171728,
+      -0.10595746471996863
+     ],
+     "ci_method": "bca",
+     "comparator": "allometry",
+     "confirmatory": false,
+     "evidence_against": false,
+     "mean_abs_log10_diff": -0.22274639153900902,
+     "n_drugs": 11,
+     "n_obs": 51,
+     "per_drug_mean_d": {
+      "ampicillin": -0.426093892119326,
+      "cefepime": 0.06173095311768975,
+      "ceftazidime": -0.4463783219576517,
+      "clindamycin": -0.29168891316054274,
+      "daptomycin": 0.09179628616665701,
+      "famotidine": -0.23326005825431362,
+      "fluconazole": -0.3283474323538067,
+      "gentamicin": -0.2627833006865645,
+      "meropenem": -0.07746140356247756,
+      "piperacillin_tazobactam": -0.2575982567548394,
+      "vancomycin": -0.2801259673639238
+     },
+     "sign_flip_p": 0.005859375,
+     "success": false,
+     "wilcoxon_p_drug_level": 0.0068359375
+    },
+    "HE2_all_ages": {
+     "aafe_ratio": 0.7249332170450723,
+     "ci95": [
+      -0.22708993474933656,
+      -0.05391061683555392
+     ],
+     "ci_method": "bca",
+     "comparator": "allometry",
+     "confirmatory": false,
+     "evidence_against": false,
+     "mean_abs_log10_diff": -0.13970200005619413,
+     "n_drugs": 12,
+     "n_obs": 74,
+     "per_drug_mean_d": {
+      "ampicillin": -0.2177478758202221,
+      "cefepime": 0.06173095311768975,
+      "cefoxitin": 0.05006807495256818,
+      "ceftazidime": -0.4463783219576517,
+      "clindamycin": -0.29168891316054274,
+      "daptomycin": 0.09179628616665701,
+      "famotidine": -0.07656619914836295,
+      "fluconazole": -0.29549106167231354,
+      "gentamicin": -0.1912715461318097,
+      "meropenem": -0.07746140356247756,
+      "piperacillin_tazobactam": -0.12248785181128242,
+      "vancomycin": -0.1609261416465818
+     },
+     "sign_flip_p": 0.0126953125,
+     "success": false,
+     "tested": false,
+     "wilcoxon_p_drug_level": 0.01220703125
+    }
+   },
+   "n_obs": 74,
+   "n_obs_under2": 51,
+   "obs_by_drug": {
+    "ampicillin": 2,
+    "cefepime": 1,
+    "cefoxitin": 1,
+    "ceftazidime": 5,
+    "clindamycin": 3,
+    "daptomycin": 1,
+    "famotidine": 3,
+    "fluconazole": 10,
+    "gentamicin": 15,
+    "meropenem": 3,
+    "piperacillin_tazobactam": 11,
+    "vancomycin": 19
+   },
+   "obs_by_drug_capped": {
+    "ampicillin": 2,
+    "cefepime": 1,
+    "cefoxitin": 1,
+    "ceftazidime": 5,
+    "clindamycin": 3,
+    "daptomycin": 1,
+    "famotidine": 3,
+    "fluconazole": 8,
+    "gentamicin": 12,
+    "meropenem": 3,
+    "piperacillin_tazobactam": 7,
+    "vancomycin": 8
+   },
+   "vs_weight_linear_all": {
+    "aafe_ratio": 0.9213863238275196,
+    "ci95": [
+     -0.07750674587728772,
+     -0.0032548353754451795
+    ],
+    "ci_method": "bca",
+    "comparator": "weight_linear",
+    "mean_abs_log10_diff": -0.035558238285120745,
+    "n_drugs": 12,
+    "n_obs": 74,
+    "per_drug_mean_d": {
+     "ampicillin": 0.033357679106478966,
+     "cefepime": -0.11706300656357321,
+     "cefoxitin": -0.13168145713730095,
+     "ceftazidime": -0.05439683090204894,
+     "clindamycin": 0.03116891386562756,
+     "daptomycin": -0.15691969696739197,
+     "famotidine": 0.0439526363415589,
+     "fluconazole": -0.03384668069357112,
+     "gentamicin": -0.008974321049283642,
+     "meropenem": 0.008638251904764574,
+     "piperacillin_tazobactam": -0.01740893028984074,
+     "vancomycin": -0.023525417036868366
+    },
+    "sign_flip_p": 0.10498046875,
+    "wilcoxon_p_drug_level": 0.1513671875
+   }
+  },
+  "vs_weight_linear_under2": {
+   "aafe_ratio": 0.9643681147309738,
+   "ci95": [
+    -0.06353812574331535,
+    0.022846112012216712
+   ],
+   "ci_method": "bca",
+   "comparator": "weight_linear",
+   "mean_abs_log10_diff": -0.015757157300508542,
+   "n_drugs": 11,
+   "n_obs": 40,
+   "per_drug_mean_d": {
+    "ampicillin": -0.07940328861374868,
+    "cefepime": -0.11706300656357321,
+    "ceftazidime": -0.05439683090204894,
+    "clindamycin": 0.03116891386562756,
+    "daptomycin": -0.15691969696739197,
+    "famotidine": 0.09057783053977675,
+    "fluconazole": -0.020488848823866757,
+    "gentamicin": 0.03008493348784996,
+    "meropenem": 0.008638251904764574,
+    "piperacillin_tazobactam": 0.04960572836830749,
+    "vancomycin": 0.04486728339870928
+   },
+   "sign_flip_p": 0.515625,
+   "small_sample": {
+    "n_drugs": 11,
+    "n_tied_drugs": 0,
+    "ratio": 0.9643681147309738,
+    "sign_flip_p": 0.515625,
+    "t_ci95_ratio": [
+     0.8555472922297807,
+     1.0870303362026121
+    ]
+   },
+   "wilcoxon_p_drug_level": 0.7001953125
+  }
+ },
+ "label": {
+  "hypotheses": {
+   "H1": {
+    "aafe_ratio": 0.77213249281764,
+    "ci95": [
+     -0.23529672727039497,
+     -0.01980929492508735
+    ],
+    "ci_method": "bca",
+    "ci_n_boot": 10000,
+    "comparator": "allometry_class",
+    "mean_abs_log10_diff": -0.11230817121544003,
+    "n_clusters": 9,
+    "n_pairs": 13,
+    "n_tied_drugs": 3,
+    "n_tied_pairs": 3,
+    "per_drug_mean_d": {
+     "amikacin": 0.0,
+     "ampicillin": -0.43029107270303474,
+     "ceftazidime": 0.1260037091886243,
+     "clindamycin": -0.08591227189644507,
+     "gentamicin": 0.0,
+     "meropenem": -0.22950183697723114,
+     "tobramycin": 0.0,
+     "vancomycin": -0.27076091865097296,
+     "zidovudine": -0.12031114989990058
+    },
+    "small_sample": {
+     "n_drugs": 9,
+     "n_tied_drugs": 3,
+     "ratio": 0.77213249281764,
+     "sign_flip_p": 0.125,
+     "t_ci95_ratio": [
+      0.5699692170725058,
+      1.0460013779813335
+     ]
+    },
+    "wilcoxon_p_drug_level": 0.15625
+   },
+   "H2": {
+    "aafe_ratio": 0.7767972412046975,
+    "ci95": [
+     -0.20297065776560205,
+     -0.029098589720296022
+    ],
+    "ci_method": "bca",
+    "ci_n_boot": 10000,
+    "comparator": "allometry_class",
+    "mean_abs_log10_diff": -0.10969232549410944,
+    "n_clusters": 15,
+    "n_pairs": 23,
+    "n_tied_drugs": 3,
+    "n_tied_pairs": 4,
+    "per_drug_mean_d": {
+     "acyclovir": -0.25717348476841395,
+     "amikacin": 0.0,
+     "ampicillin": -0.43029107270303474,
+     "ceftazidime": 0.1260037091886243,
+     "clindamycin": -0.08591227189644507,
+     "daptomycin": 0.012385091449010427,
+     "fluconazole": 0.1676808465146439,
+     "gentamicin": 0.0,
+     "levetiracetam": -0.14653019305006698,
+     "meropenem": -0.10394580056712005,
+     "morphine": -0.4335842083677247,
+     "piperacillin_tazobactam": -0.10294542966024131,
+     "tobramycin": 0.0,
+     "vancomycin": -0.27076091865097296,
+     "zidovudine": -0.12031114989990058
+    },
+    "small_sample": {
+     "n_drugs": 15,
+     "n_tied_drugs": 3,
+     "ratio": 0.7767972412046975,
+     "sign_flip_p": 0.0302734375,
+     "t_ci95_ratio": [
+      0.619473584003524,
+      0.9740753593454217
+     ]
+    },
+    "wilcoxon_p_drug_level": 0.06396484375
+   },
+   "H3": {
+    "aafe_ratio": 0.9138056961429722,
+    "ci95": [
+     -0.09542932295336248,
+     0.0001634545918778548
+    ],
+    "ci_method": "bca",
+    "ci_n_boot": 10000,
+    "comparator": "allometry_class",
+    "mean_abs_log10_diff": -0.03914613912803667,
+    "n_clusters": 21,
+    "n_pairs": 46,
+    "n_tied_drugs": 3,
+    "n_tied_pairs": 7,
+    "per_drug_mean_d": {
+     "acyclovir": -0.10626035854035215,
+     "amikacin": 0.0,
+     "ampicillin": -0.3478978843662935,
+     "aztreonam": 0.01018162819920521,
+     "cefepime": 0.06388572683034877,
+     "cefoxitin": 0.04805415680667145,
+     "ceftazidime": 0.11017531344176076,
+     "cefuroxime": 0.05075363195229858,
+     "clindamycin": 0.005339623546737608,
+     "daptomycin": 0.0035464305534888517,
+     "famotidine": -0.006540864805306867,
+     "fluconazole": 0.12670408458201185,
+     "gentamicin": 0.0,
+     "levetiracetam": -0.05735618879529042,
+     "meropenem": -0.08694917368437255,
+     "morphine": -0.22201476114043622,
+     "penicillin_g": -0.06066965718088091,
+     "piperacillin_tazobactam": -0.04613704667221343,
+     "tobramycin": 0.0,
+     "vancomycin": -0.18657243251624644,
+     "zidovudine": -0.12031114989990058
+    },
+    "small_sample": {
+     "n_drugs": 21,
+     "n_tied_drugs": 3,
+     "ratio": 0.9138056961429722,
+     "sign_flip_p": 0.12808990478515625,
+     "t_ci95_ratio": [
+      0.8122412949696493,
+      1.0280699288190522
+     ]
+    },
+    "wilcoxon_p_drug_level": 0.24620819091796875
+   }
+  },
+  "original_coprimary": {
+   "all": {
+    "allometry": {
+     "aafe_ratio": 0.8580275619281885,
+     "ci95": [
+      -0.14918692263574004,
+      -0.010508568849164004
+     ],
+     "ci_method": "bca",
+     "comparator": "allometry",
+     "mean_abs_log10_diff": -0.06649876133419873,
+     "n_clusters": 21,
+     "n_pairs": 46,
+     "weight": "pair",
+     "wilcoxon_p_pair_level": 0.058260834314950216
+    },
+    "bsa": {
+     "aafe_ratio": 0.7833026602511578,
+     "ci95": [
+      -0.20274039030842844,
+      -0.03875199450594028
+     ],
+     "ci_method": "bca",
+     "comparator": "bsa",
+     "mean_abs_log10_diff": -0.10607039850471035,
+     "n_clusters": 21,
+     "n_pairs": 46,
+     "weight": "pair",
+     "wilcoxon_p_pair_level": 0.005524888980772857
+    },
+    "weight_linear": {
+     "aafe_ratio": 0.9313781221960963,
+     "ci95": [
+      -0.05998097229037848,
+      0.0019817197977655544
+     ],
+     "ci_method": "bca",
+     "comparator": "weight_linear",
+     "mean_abs_log10_diff": -0.030873967735801297,
+     "n_clusters": 21,
+     "n_pairs": 46,
+     "weight": "pair",
+     "wilcoxon_p_pair_level": 0.034664640719711315
+    }
+   },
+   "under2": {
+    "allometry": {
+     "aafe_ratio": 0.708003634649626,
+     "ci95": [
+      -0.26825095477383903,
+      -0.050005682206210315
+     ],
+     "ci_method": "bca",
+     "comparator": "allometry",
+     "mean_abs_log10_diff": -0.1499645127844902,
+     "n_clusters": 15,
+     "n_pairs": 23,
+     "weight": "pair",
+     "wilcoxon_p_pair_level": 0.006032705307006836
+    },
+    "bsa": {
+     "aafe_ratio": 0.5936502940731174,
+     "ci95": [
+      -0.3537962548254389,
+      -0.12911850391151866
+     ],
+     "ci_method": "bca",
+     "comparator": "bsa",
+     "mean_abs_log10_diff": -0.22646931272708334,
+     "n_clusters": 15,
+     "n_pairs": 23,
+     "weight": "pair",
+     "wilcoxon_p_pair_level": 0.0002980232238769531
+    },
+    "weight_linear": {
+     "aafe_ratio": 0.9852843781169147,
+     "ci95": [
+      -0.04642341245713627,
+      0.04606700594597122
+     ],
+     "ci_method": "bca",
+     "comparator": "weight_linear",
+     "mean_abs_log10_diff": -0.006438402982530078,
+     "n_clusters": 15,
+     "n_pairs": 23,
+     "weight": "pair",
+     "wilcoxon_p_pair_level": 0.7982521057128906
+    }
+   }
+  }
+ },
+ "provenance": {
+  "engine_commit": "7f979392e0776ff729967d492991fd5c15e5f6f9",
+  "n_boot": 10000,
+  "seed": 20261127,
+  "versions": {
+   "matplotlib": "3.11.2",
+   "numpy": "2.5.5",
+   "python": "3.15.2",
+   "scipy": "1.18.1"
+  },
+  "working_tree_dirty": false
+ }
+}

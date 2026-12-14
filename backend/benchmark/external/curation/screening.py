@@ -25,16 +25,17 @@ def adult_open(decisions: list[dict]) -> bool:
     return sum(d["decision"] == "include" for d in decisions) < ADULT_ABSTRACTS
 
 
-def replay(record: dict) -> list[dict]:
+def replay(record: dict, per_stratum: int = STUDIES_PER_STRATUM) -> list[dict]:
     """The observations the analysis uses, in screening order: an included study adds its
-    observations in strata that were still open when it was read (Amendment 1 §1)."""
+    observations in strata that were still open when it was read (Amendment 1 §1). A larger
+    `per_stratum` is only for the post hoc uncapped analysis (Amendment 27)."""
     from benchmark.external.curation.extraction import central, gestational_weeks, stratum
     counts = {s: 0 for s in STRATA}
     used = []
     for study in record["pediatric"]:
         if study["decision"] != "include":
             continue
-        open_now = {s for s, n in counts.items() if n < STUDIES_PER_STRATUM}
+        open_now = {s for s, n in counts.items() if n < per_stratum}
         contributed = set()
         for o in study.get("observations") or []:
             ga = gestational_weeks(o)

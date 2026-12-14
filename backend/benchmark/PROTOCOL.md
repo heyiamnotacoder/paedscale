@@ -282,6 +282,21 @@ A code review of the Amendment 2 commit found the defects below. This amendment 
     * Meropenem fe is the midpoint of the label's stated range, 50–75% (0.625), per the protocol's range rule, even though the same sentence says "approximately 70%".
 12. **Erratum to Amendment 2 §3.** The piperacillin–tazobactam child band's upper bound of 16 years comes from the protocol's rule for an open upper bound (21 CFR 201.57). The label itself says only "older than 9 months", not 16 years.
 
+### Amendment 4 — 2026-12-14, after scoring (every output, and a peer review of the manuscript, had been read)
+
+A structured peer review of the manuscript asked for analyses that this protocol did not specify. They are added here as **post hoc, descriptive** analyses. None changes H1–H3, their decision rule (the drug-clustered BCa interval of Amendment 1), the reference set or any committed output. The code is `benchmark/posthoc.py`; its output is `output/posthoc/results.json` (10,000 replicates, seed 20261127). The clearance validation's Amendment 27 defines the matching analyses there.
+
+1. **Small-sample checks of H1–H3.** H1 rests on 9 drugs, 3 of them aminoglycosides, which give identical predictions under PaedScale and A1 by construction (Amendment 1 §3; tied, Amendment 3 §6). For each hypothesis, a Student-t interval and an exact two-sided sign-flip p-value are computed on the drug-level mean differences, tied drugs kept as zeros as in the bootstrap. They are reported beside the pre-specified interval, not instead of it.
+2. **The original co-primary comparisons.** Amendment 1 §1 replaced this protocol's co-primary endpoints ("Endpoints": AAFE over all pairs and under 2 years, PaedScale against each comparator, unadjusted) after the reference set had been curated and before scoring. They are now computed as first written: PaedScale against allometry, body surface area and weight-linear scaling, under 2 years and at all ages, with the drug-weighted paired difference and its 95% BCa cluster-bootstrap interval, the t-interval and the sign-flip p, and no multiplicity adjustment. The all-ages rows repeat the secondary comparisons of Amendment 1 with their intervals.
+3. **Code change with no effect on any output.** `sign_flip_p` moved from `external/score.py` to `metrics.py` unchanged, and `metrics.py` gained `t_interval`. `benchmark.run` and `benchmark.external.score` were re-run after the change and reproduced every committed number (Scoring record).
+4. **Results** (read after `output/posthoc/` was written, commit 656c210). Ratio of typical fold errors, PaedScale ÷ comparator; BCa interval, t-interval, sign-flip p.
+   * H1 0.77 (0.58–0.96); t 0.57–1.05; p 0.125. H2 0.78 (0.63–0.94); t 0.62–0.97; p 0.030. H3 0.91 (0.80–1.0004); t 0.81–1.03; p 0.13. H1 meets its pre-specified rule but not the other two tests; H2 meets all three.
+   * Original co-primaries under 2 years (15 drugs): against allometry 0.71 (0.57–0.88), BSA 0.61 (0.48–0.76), weight-linear 1.01 (0.89–1.17; p 0.86). At all ages (21 drugs): 0.89 (0.78–0.99), 0.82 (0.70–0.93), 0.94 (0.87–1.04).
+
+5. **Erratum to §2 and §4, and a presentation change** (2026-12-14, after a re-review of the manuscript and a code review had been read).
+   * §2 said the original co-primaries were "computed as first written", but it used the drug-weighted difference of Amendment 1 §5. As first written ("Endpoints", "Inference"), they are pair-weighted: the mean paired difference in |log10 FE| over pairs, with its 95% BCa drug-clustered bootstrap interval and a Wilcoxon signed-rank test on the paired |log10 FE|. `posthoc.pair_weighted_compare` now computes them so; `run._paired` became the public `run.paired`, a rename with no effect on any output. The §4 results for the original co-primaries are replaced by (commit 7f97939): under 2 years (15 drugs, 23 pairs) against allometry 0.71 (0.54–0.89; Wilcoxon p 0.006), BSA 0.59 (0.44–0.74; p 0.0003), weight-linear 0.985 (0.90–1.11; p 0.80); at all ages (21 drugs, 46 pairs) 0.86 (0.71–0.98; p 0.058), 0.78 (0.63–0.91; p 0.006), 0.93 (0.87–1.005; p 0.035). The H1–H3 results of §4 are unchanged.
+   * The stratum list ("Endpoints") names the adolescent stratum 12–16 years, but `methods.ich_stratum` assigns every band whose midpoint is 12 years or older, and the one adolescent band (daptomycin) spans 12–17 years. Tables now label it "Adolescent 12–17 y", as in the clearance validation. No assignment changes.
+
 ## Scoring record
 
 - **2026-11-27, first scoring.** `python3 -m benchmark.run` (10,000 bootstrap replicates, seed
@@ -312,3 +327,4 @@ A code review of the Amendment 2 commit found the defects below. This amendment 
   hepatic class or target, so none is an input. `benchmark.run` re-run at cb46c2c and again after 38966c1, from a clean tree,
   matched every number in `output/results.json`; only provenance differed. Outputs were not
   re-committed (see the clearance validation's Amendment 26).
+- **2026-12-14, post hoc analyses (Amendment 4).** `benchmark/posthoc.py` added; `output/posthoc/` committed from a clean tree. `benchmark.run` was re-run after the shared code moved (Amendment 4 §3) and matched every number in `output/results.json`; only provenance differed, and the outputs were not re-committed.

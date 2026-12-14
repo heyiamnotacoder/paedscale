@@ -6,6 +6,7 @@ Aggregation is drug-weighted by default (each drug counts once; Amendment 1 §5)
 
 from __future__ import annotations
 
+import itertools
 import math
 import random
 from statistics import NormalDist
@@ -107,6 +108,28 @@ def cluster_bootstrap_ci(rows: list[dict], stat: Callable[[list[dict]], float], 
         lo, hi = pct(alpha), pct(1 - alpha)
     return {"estimate": theta, "lo": lo, "hi": hi, "level": level, "method": method,
             "n_boot": n_boot, "n_clusters": k, "seed": seed}
+
+
+def sign_flip_p(diffs: list[float]) -> Optional[float]:
+    """Exact two-sided sign-flip permutation p on drug-level differences (clearance
+    Amendment 1 §8). A tied (zero) difference does not change the p-value."""
+    if not diffs:
+        return None
+    obs = abs(sum(diffs))
+    hits = sum(abs(sum(s * d for s, d in zip(signs, diffs))) >= obs - 1e-12
+               for signs in itertools.product((1, -1), repeat=len(diffs)))
+    return hits / 2 ** len(diffs)
+
+
+def t_interval(xs: list[float], level: float = 0.95) -> tuple[float, float, float]:
+    """Mean and Student-t interval of drug-level differences (post hoc sensitivity, label
+    Amendment 4 / clearance Amendment 27)."""
+    from scipy import stats
+    n = len(xs)
+    m = sum(xs) / n
+    se = math.sqrt(sum((x - m) ** 2 for x in xs) / (n - 1) / n)
+    half = stats.t.ppf(0.5 + level / 2, n - 1) * se
+    return float(m), float(m - half), float(m + half)
 
 
 def holm_adjust(ps: dict[str, Optional[float]]) -> dict[str, Optional[float]]:

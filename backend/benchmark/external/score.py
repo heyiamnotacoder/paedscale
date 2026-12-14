@@ -13,7 +13,6 @@ primary plus `extension`. `extension_all` and `pooled` are descriptive only.
 """
 from __future__ import annotations
 
-import itertools
 import json
 import math
 import os
@@ -22,10 +21,10 @@ from typing import Optional
 
 from benchmark.external.curation import extraction as ex
 from benchmark.external.curation import trees
-from benchmark.external.curation.screening import replay
+from benchmark.external.curation.screening import STUDIES_PER_STRATUM, replay
 from benchmark.growth import median_weight_kg
 from benchmark.methods import REF_KG, STRATA, bsa_costeff, pathway_fractions
-from benchmark.metrics import SEED, by_drug, cluster_bootstrap_ci, holm_adjust, summarize
+from benchmark.metrics import SEED, by_drug, cluster_bootstrap_ci, holm_adjust, sign_flip_p, summarize
 from engine.pk_engine import compute_pediatric_dose
 
 OUT = trees.PRIMARY.output
@@ -196,16 +195,6 @@ def drug_mean_d(prs: list[dict], by_study: bool = False) -> float:
     return _mean(drug_means(prs, by_study).values())
 
 
-def sign_flip_p(diffs: list[float]) -> Optional[float]:
-    """Exact two-sided sign-flip permutation p on drug-level differences (Amendment 1 §8)."""
-    if not diffs:
-        return None
-    obs = abs(sum(diffs))
-    hits = sum(abs(sum(s * d for s, d in zip(signs, diffs))) >= obs - 1e-12
-               for signs in itertools.product((1, -1), repeat=len(diffs)))
-    return hits / 2 ** len(diffs)
-
-
 def _wilcoxon(diffs: list[float]) -> Optional[float]:
     diffs = [x for x in diffs if abs(x) > 1e-12]
     if len(diffs) < 2:
@@ -323,8 +312,9 @@ def study_authors(authors: dict, pmid: str) -> list[str]:
 
 
 def rows_for(ds: dict, *, adult: str = "median_l_h", keep=lambda u: True,
-             adult_keep=lambda s: True) -> tuple[list[dict], dict]:
-    """One row per (observation, method). `keep` filters used observations (sensitivities)."""
+             adult_keep=lambda s: True, per_stratum: int = STUDIES_PER_STRATUM) -> tuple[list[dict], dict]:
+    """One row per (observation, method). `keep` filters used observations (sensitivities);
+    `per_stratum` lifts the screening cap for the post hoc uncapped analysis (Amendment 27)."""
     rows, adults = [], {}
     for name, d in sorted(ds.items()):
         ref = adult_reference(d["record"]["adult"], keep=adult_keep)
@@ -333,7 +323,7 @@ def rows_for(ds: dict, *, adult: str = "median_l_h", keep=lambda u: True,
         if cl_adult is None:                       # no adult reference: drug excluded
             continue
         flags_by_pmid = {s["pmid"]: s.get("flags") or [] for s in d["record"]["pediatric"]}
-        for i, u in enumerate(replay(d["record"])):
+        for i, u in enumerate(replay(d["record"], per_stratum=per_stratum)):
             obs = observed(u["obs"], flags_by_pmid[u["pmid"]])
             u = {**u, "drug": name, "observed": obs, "year": study_year(d["years"], u["pmid"]),
                  "authors": study_authors(d["authors"], u["pmid"])}

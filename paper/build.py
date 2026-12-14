@@ -25,6 +25,9 @@ OUTPUT = os.path.join(BENCH, "output")
 EXT = os.path.join(BENCH, "external")
 EXT_OUTPUT = os.path.join(EXT, "output")
 EXTENSION = os.path.join(EXT, "extension")
+MIN_DRUGS_FOR_INTERVAL = 5     # a stratum interval needs this many drugs (clearance Amendment 12; label tables follow it)
+POSTHOC = os.path.join(OUTPUT, "posthoc")      # post hoc analyses (label Amendment 4, clearance Amendment 27)
+LABELS = os.path.join(BENCH, "labels")
 HERE = os.path.dirname(os.path.abspath(__file__))
 BUILD = os.path.join(HERE, "build")
 with open(os.path.join(HERE, "gtop_terms.json")) as _f:
@@ -37,7 +40,7 @@ METHOD_ORDER = ["weight_linear", "bsa", "allometry", "allometry_class", "paedsca
 POPULATION_LABEL = {"newborn": "Newborns (<28 d)", "under2": "Under 2 years", "all": "All ages"}
 STRATUM_LABEL = {"preterm_newborn": "Preterm newborn", "term_newborn": "Term newborn",
                  "infant_toddler": "Infant/toddler", "child": "Child 2–11 y",
-                 "adolescent": "Adolescent 12–16 y"}
+                 "adolescent": "Adolescent 12–17 y"}
 SENSITIVITY_LABEL = {
     "S1_exclude_mgkg_shared": "S1 Exclude pairs with the same adult and child mg/kg",
     "S2_exclude_mismatch_qualitative_upto": "S2 Exclude indication-mismatch, qualitative-fe and up-to pairs",
@@ -74,8 +77,13 @@ def ratio_with_ci(h: dict, label: bool = True) -> str:
     return f"{_ratio(10 ** h['mean_abs_log10_diff'])} ({'95% CI ' if label else ''}{_ratio(lo)}–{_ratio(hi)})"
 
 
-def _fold(x: float, ci: list | None) -> str:
-    return f"{_ratio(x)} ({_ratio(ci[0])}–{_ratio(ci[1])})" if ci else _ratio(x)
+def _fold(x: float, ci: list | None, label: bool = False) -> str:
+    return f"{_ratio(x)} ({'95% CI ' if label else ''}{_ratio(ci[0])}–{_ratio(ci[1])})" if ci else _ratio(x)
+
+
+def _t_range(ss: dict) -> str:
+    lo, hi = ss["t_ci95_ratio"]
+    return f"{_ratio(lo)}–{_ratio(hi)}"
 
 
 def _pct(x: float, ci: list | None) -> str:
@@ -100,23 +108,31 @@ def method_table(results: dict, population: str) -> str:
     return "\n".join(rows)
 
 
-def _h_row(study, key, pop, h, drugs, n, supported, sign_p=None):
+def _h_row(study, key, pop, h, drugs, n, supported, sign_p: str = "—"):
     return (f"| {study} | {key} | {pop} | {drugs} | {n} | {ratio_with_ci(h, label=False)} | "
-            f"{_p(h.get('wilcoxon_p_drug_level'))} | {_p(sign_p)} | {'Yes' if supported else 'No'} |")
+            f"{_p(h.get('wilcoxon_p_drug_level'))} | {sign_p} | {'Yes' if supported else 'No'} |")
 
 
-def hypothesis_table(results: dict, ext: dict) -> str:
-    """Both studies' pre-specified hypotheses in one table (label: H1–H3, external: HE1–HE2)."""
+def _with_ties(n: int, ties: int | None) -> str:
+    return f"{n} ({ties} tied)" if ties else str(n)
+
+
+def hypothesis_table(results: dict, ext: dict, ph: dict | None = None) -> str:
+    """Both studies' pre-specified hypotheses in one table (label: H1–H3, external: HE1–HE2).
+    The label rows' sign-flip p is post hoc (Amendment 4) and marked †."""
+    ph = ph if ph is not None else load_posthoc()
     rows = ["| Study | Hypothesis | Population | Drugs | Pairs or observations | Ratio of typical fold error (95% CI) | "
             "Wilcoxon p (drug level) | Sign-flip p | Supported |",
             "|---|---|---|---|---|---|---|---|---|"]
     pops = {"H1": "Newborns (<28 days)", "H2": "Children under 2 years", "H3": "All ages"}
     for k in ("H1", "H2", "H3"):
         h = results["hypotheses"][k]
-        rows.append(_h_row("Label", k, pops[k], h, h["n_clusters"], h["n_pairs"], h["significant"]))
+        sign = ph["label"]["hypotheses"][k]["small_sample"]["sign_flip_p"]
+        rows.append(_h_row("Label", k, pops[k], h, _with_ties(h["n_clusters"], h.get("n_tied_drugs")),
+                           _with_ties(h["n_pairs"], h.get("n_tied_pairs")), h["significant"], f"{_p(sign)}†"))
     for k, key, pop in (("HE1_under2", "HE1", "Children under 2 years"), ("HE2_all_ages", "HE2", "All ages")):
         h = ext["hypotheses"][k]
-        rows.append(_h_row("Clearance", key, pop, h, h["n_drugs"], h["n_obs"], h["success"], h.get("sign_flip_p")))
+        rows.append(_h_row("Clearance", key, pop, h, h["n_drugs"], h["n_obs"], h["success"], _p(h.get("sign_flip_p"))))
     return "\n".join(rows)
 
 
@@ -125,12 +141,14 @@ EXT_METHOD_LABEL = {**METHOD_LABEL, "allometry": "Allometry (primary comparator)
 
 
 def external_method_table(ext: dict) -> str:
-    rows = ["| Method | Under 2 years: AAFE (95% CI) | Under 2 years: AFE (95% CI) | All ages: AAFE (95% CI) | "
+    rows = ["| Method | Under 2 years: AAFE (95% CI) | Under 2 years: AFE (95% CI) | "
+            "Under 2 years: within 0.67–1.5× (95% CI) | Under 2 years: within 0.5–2× (95% CI) | All ages: AAFE (95% CI) | "
             "All ages: AFE (95% CI) | All ages: within 0.67–1.5× (95% CI) | All ages: within 0.5–2× (95% CI) |",
-            "|---|---|---|---|---|---|---|"]
+            "|---|---|---|---|---|---|---|---|---|"]
     for m in EXT_METHODS:
         u, a = ext["by_method"]["under2"][m], ext["by_method"]["all"][m]
         rows.append(f"| {EXT_METHOD_LABEL[m]} | {_fold(u['aafe'], u.get('aafe_ci95'))} | {_fold(u['afe'], u.get('afe_ci95'))} | "
+                    f"{_pct(u['within_1_5'], u.get('within_1_5_ci95'))} | {_pct(u['within_2'], u.get('within_2_ci95'))} | "
                     f"{_fold(a['aafe'], a.get('aafe_ci95'))} | {_fold(a['afe'], a.get('afe_ci95'))} | "
                     f"{_pct(a['within_1_5'], a.get('within_1_5_ci95'))} | {_pct(a['within_2'], a.get('within_2_ci95'))} |")
     return "\n".join(rows)
@@ -291,14 +309,16 @@ def exclusion_table(results: dict) -> str:
 
 
 def stratum_table(results: dict) -> str:
-    rows = ["| ICH E11 stratum | Drugs | Pairs | PaedScale AAFE | A1 AAFE | Weight-linear AAFE |",
+    rows = ["| ICH E11 stratum | Drugs | Pairs | PaedScale AAFE (95% CI) | A1 AAFE (95% CI) | Weight-linear AAFE (95% CI) |",
             "|---|---|---|---|---|---|"]
     for st, label in STRATUM_LABEL.items():
         s = results["by_stratum"].get(st)
         if not s:
             continue
         p, a, w = s["paedscale"], s["allometry_class"], s["weight_linear"]
-        rows.append(f"| {label} | {p['n_drugs']} | {p['n_pairs']} | {p['aafe']:.2f} | {a['aafe']:.2f} | {w['aafe']:.2f} |")
+        shown = p["n_drugs"] >= MIN_DRUGS_FOR_INTERVAL
+        cell = lambda x: _fold(x["aafe"], x.get("aafe_ci95") if shown else None)
+        rows.append(f"| {label} | {p['n_drugs']} | {p['n_pairs']} | {cell(p)} | {cell(a)} | {cell(w)} |")
     return "\n".join(rows)
 
 
@@ -310,27 +330,36 @@ def drug_name(d: str) -> str:
 
 
 EXT_STRATA = ["preterm_newborn", "term_newborn", "infant_toddler", "child", "adolescent"]
-EXT_STRATUM_LABEL = {**STRATUM_LABEL, "adolescent": "Adolescent 12–17 y"}     # clearance protocol strata
 
 
 def external_stratum_table(ext: dict) -> str:
-    rows = ["| ICH E11 stratum | Drugs | Observations | PaedScale AAFE (AFE) | Allometry AAFE (AFE) | "
-            "Weight-linear AAFE (AFE) | Ratio, PaedScale ÷ allometry (95% CI) |", "|---|---|---|---|---|---|---|"]
+    rows = ["| ICH E11 stratum | Drugs | Observations | PaedScale AAFE (95% CI); AFE | Allometry AAFE (95% CI); AFE | "
+            "Weight-linear AAFE (95% CI); AFE | Ratio, PaedScale ÷ allometry (95% CI) |", "|---|---|---|---|---|---|---|"]
     for st in EXT_STRATA:
         v = ext["by_stratum"].get(st)
         if not v:
             continue
         bm, h = v["by_method"], v["paedscale_vs_allometry"]
-        cell = lambda m: f"{bm[m]['aafe']:.2f} ({bm[m]['afe']:.2f})"
+        cell = lambda m: f"{_fold(bm[m]['aafe'], bm[m].get('aafe_ci95'))}; {bm[m]['afe']:.2f}"
         ratio = ratio_with_ci(h, label=False) if h.get("ci95") else "fewer than 5 drugs"
-        rows.append(f"| {EXT_STRATUM_LABEL[st]} | {bm['paedscale']['n_drugs']} | {bm['paedscale']['n_pairs']} | "
+        rows.append(f"| {STRATUM_LABEL[st]} | {bm['paedscale']['n_drugs']} | {bm['paedscale']['n_pairs']} | "
                     f"{cell('paedscale')} | {cell('allometry')} | {cell('weight_linear')} | {ratio} |")
     return "\n".join(rows)
 
 
-def external_drug_table(ext: dict, ext_dir: str) -> str:
+def scored_counts(ext_output: str) -> dict[str, int]:
+    """Scored observations per drug, from the committed observations.csv."""
+    rows = _read_csv(os.path.join(ext_output, "observations.csv"))
+    out: dict[str, set] = {}
+    for r in rows:
+        out.setdefault(r["drug"], set()).add((r["pmid"], r["obs"]))
+    return {d: len(v) for d, v in out.items()}
+
+
+def external_drug_table(ext: dict, ext_dir: str, scored_n: dict[str, int] | None = None) -> str:
+    scored_n = scored_n if scored_n is not None else scored_counts(EXT_OUTPUT)
     rows = ["| Drug | Qualifying adult abstracts | Adult reference clearance, L/h at 70 kg | Pediatric studies included | "
-            "Observations | Scored |", "|---|---|---|---|---|---|"]
+            "Observations in included studies | Scored observations | Scored |", "|---|---|---|---|---|---|---|"]
     for d, a in sorted(ext["adult_reference"].items(), key=lambda kv: drug_name(kv[0])):
         with open(os.path.join(ext_dir, "extraction", "final", f"{d}.json")) as f:
             fin = json.load(f)
@@ -340,7 +369,7 @@ def external_drug_table(ext: dict, ext_dir: str) -> str:
         scored = ("Yes" if d in ext["hypotheses"]["HE2_all_ages"]["per_drug_mean_d"]
                   else "No adult reference" if a["median_l_h"] is None else "No observations")
         rows.append(f"| {drug_name(d)} | {a['n_abstracts']} | {cl} | "
-                    f"{len(inc)} | {n_obs} | {scored} |")
+                    f"{len(inc)} | {n_obs} | {scored_n.get(d, 0)} | {scored} |")
     return "\n".join(rows)
 
 
@@ -363,6 +392,7 @@ def external_values(ext: dict, agreement: dict, flow: dict) -> dict:
             v[f"ext_{pop}_{m}_aafe"] = _fold(s["aafe"], s.get("aafe_ci95"))
             v[f"ext_{pop}_{m}_afe"] = _fold(s["afe"], s.get("afe_ci95"))
             v[f"ext_{pop}_{m}_w2"] = _pct(s["within_2"], s.get("within_2_ci95"))
+            v[f"ext_{pop}_{m}_w2_pct"] = f"{100 * s['within_2']:.0f}%"
             v[f"ext_{pop}_{m}_w15"] = _pct(s["within_1_5"], s.get("within_1_5_ci95"))
     for m in ("weight_linear", "bsa"):
         v[f"ext_sec_{m}"] = ratio_with_ci(ext["secondary"][m])
@@ -374,6 +404,7 @@ def external_values(ext: dict, agreement: dict, flow: dict) -> dict:
         for m in EXT_METHODS:
             bm = (st_v.get("by_method") or {}).get(m)
             v[f"ext_st_{st}_{m}_afe"] = f"{bm['afe']:.2f}" if bm else "—"
+            v[f"ext_st_{st}_{m}_afe_ci"] = _fold(bm["afe"], bm.get("afe_ci95"), label=True) if bm else "—"
             v[f"ext_st_{st}_{m}_aafe"] = f"{bm['aafe']:.2f}" if bm else "—"
     adult = ext["adult_reference"]
     no_adult = sorted(d for d, a in adult.items() if a["median_l_h"] is None)
@@ -734,15 +765,16 @@ def extension_table(x: dict, ext: dict) -> str:
 
 
 def all_values(results: dict, refset: dict, ext: dict, agreement: dict, flow: dict,
-               x: dict | None = None) -> dict:
+               x: dict | None = None, ph: dict | None = None) -> dict:
     x = x if x is not None else load_extension()
+    ph = ph if ph is not None else load_posthoc()
     provs = [results["provenance"], ext["provenance"], *(x[s]["provenance"] for s in EXT_SETS)]
-    for prov in provs:
+    for prov in [*provs, ph["provenance"]]:     # post hoc outputs: clean tree, own versions (Methods)
         check_provenance(prov)
     if any(p["versions"] != results["provenance"]["versions"] for p in provs):
         raise ValueError("the evaluations' outputs were made with different software versions")
     v = {**values(results, refset), **external_values(ext, agreement, flow)}
-    v["table_hypotheses"] = hypothesis_table(results, ext)
+    v["table_hypotheses"] = hypothesis_table(results, ext, ph)
     v["table_sensitivity"] = sensitivity_table(results, ext)
     v["table_ext_methods"] = external_method_table(ext)
     v["table_ext_strata"] = external_stratum_table(ext)
@@ -752,7 +784,216 @@ def all_values(results: dict, refset: dict, ext: dict, agreement: dict, flow: di
     v["table_extension"] = extension_table(x, ext)
     for pop in ("newborn", "under2", "all"):
         v[f"table_label_methods_{pop}"] = method_table(results, pop)
+    v.update(posthoc_values(ph))
+    obs_flow = observation_flow(flow, ext, ph, EXT)
+    v["table_flow"] = flow_table(obs_flow, flow)
+    v["ext_obs_no_adult"], v["ext_obs_beyond_cap"] = obs_flow["no_adult"], obs_flow["beyond_cap"]
+    v["table_observations"] = observation_table(EXT, EXT_OUTPUT)
+    v["table_label_sources"] = label_sources_table(refset, LABELS)
+    v["xt_engine_commit"] = x["extension"]["provenance"]["engine_commit"][:7]
+    v["ph_engine_commit"] = ph["provenance"]["engine_commit"][:7]
+    pv = ph["provenance"]["versions"]
+    v["ph_python_version"], v["ph_numpy_version"] = pv["python"], pv["numpy"]
+    v["ext_circularity_sentence"] = circularity_sentence(ext)
+    s9 = results["sensitivity"]["S9_gfr_only_renal"]["newborn"]
+    v["s9_newborn"], v["s9_newborn_drugs"] = ratio_with_ci(s9), s9["n_clusters"]
     return v
+
+
+# ---------------------------------------------------------------- post hoc (label Amendment 4, clearance Amendment 27)
+
+def load_posthoc() -> dict:
+    with open(os.path.join(POSTHOC, "results.json")) as f:
+        return json.load(f)
+
+
+def observation_flow(flow: dict, ext: dict, ph: dict, ext_dir: str) -> dict:
+    """Included observations down to scored ones: drugs without an adult reference, groups with no
+    usable age, and observations beyond the two-studies-per-stratum cap (Amendment 27 §4)."""
+    no_adult = 0
+    for d, a in ext["adult_reference"].items():
+        if a["median_l_h"] is None:
+            with open(os.path.join(ext_dir, "extraction", "final", f"{d}.json")) as f:
+                fin = json.load(f)
+            no_adult += sum(len(s["observations"]) for s in fin["pediatric"] if s["decision"] == "include")
+    included, uncapped, scored = flow["ped_obs"], ph["clearance"]["uncapped"]["n_obs"], ext["n_obs"]
+    out = {"included": included, "no_adult": no_adult, "no_age": included - no_adult - uncapped,
+           "beyond_cap": uncapped - scored, "scored": scored}
+    if min(out.values()) < 0:
+        raise ValueError(f"the observation flow does not reconcile: {out}")
+    return out
+
+
+def flow_table(f: dict, flow: dict) -> str:
+    rows = ["| Step | Number |", "|---|---|",
+            f"| Paediatric records retrieved | {flow['ped_hits']:,} |",
+            f"| Passed the pre-filter (numeric clearance with units) | {flow['ped_prefilter']:,} |",
+            f"| Screened | {flow['ped_screened']:,} |",
+            f"| Studies included | {flow['ped_included']:,} |",
+            f"| Observations in included studies | {f['included']} |",
+            f"| Excluded: drug had no qualifying adult abstract | {f['no_adult']} |",
+            f"| Excluded: no usable age | {f['no_age']} |",
+            f"| Not scored: beyond two studies per age stratum (screening cap) | {f['beyond_cap']} |",
+            f"| Scored observations | {f['scored']} |"]
+    return "\n".join(rows)
+
+
+def _snapshot_years(ext_dir: str) -> dict[str, str]:
+    years = {}
+    for fn in os.listdir(os.path.join(ext_dir, "search")):
+        if fn.endswith(".json"):
+            with open(os.path.join(ext_dir, "search", fn)) as f:
+                years.update({r["pmid"]: r["year"] for r in json.load(f)["pediatric"]})
+    return years
+
+
+def _age(days: float) -> str:
+    if days < 28:
+        return f"{days:.0f} d"
+    return f"{days / 30.4375:.1f} mo" if days < 730.5 else f"{days / 365.25:.1f} y"
+
+
+def observation_table(ext_dir: str, ext_output: str) -> str:
+    """Every scored observation, with its source and each method's fold error."""
+    years = _snapshot_years(ext_dir)
+    groups: dict[tuple, dict] = {}
+    for r in _read_csv(os.path.join(ext_output, "observations.csv")):
+        groups.setdefault((r["drug"], r["pmid"], r["obs"]), {})[r["method"]] = r
+    rows = ["| Drug | PMID | Year | ICH E11 stratum | Central postnatal age | Observed CL (L/h) | "
+            "FE PaedScale | FE allometry | FE weight-linear | Flags |", "|---|---|---|---|---|---|---|---|---|---|"]
+    for (drug, pmid, _), m in sorted(groups.items(), key=lambda kv: (drug_name(kv[0][0]), float(kv[1]["paedscale"]["pna_days"]))):
+        p = m["paedscale"]
+        flags = ", ".join(x.replace("_", " ") for x in p["flags"].split(";") if x) or "—"
+        rows.append(f"| {drug_name(drug)} | {pmid} | {years.get(pmid, '—')} | {STRATUM_LABEL[p['stratum']]} | "
+                    f"{_age(float(p['pna_days']))} | {float(p['obs_l_h']):.3g} | {float(p['fe']):.2f} | "
+                    f"{float(m['allometry']['fe']):.2f} | {float(m['weight_linear']['fe']):.2f} | {flags} |")
+    return "\n".join(rows)
+
+
+def label_sources_table(refset: dict, labels_dir: str) -> str:
+    rows = ["| Drug | SPL set ID | Version | Effective date |", "|---|---|---|---|"]
+    for name, d in sorted(refset["drugs"].items(), key=lambda kv: drug_name(kv[0])):
+        if not d.get("included"):
+            continue
+        with open(os.path.join(labels_dir, d["label"])) as f:
+            lab = json.load(f)
+        t = lab["effective_time"]
+        rows.append(f"| {drug_name(name)} | {lab['set_id']} | {lab['version']} | {t[:4]}-{t[4:6]}-{t[6:8]} |")
+    return "\n".join(rows)
+
+
+def _t_cell(h: dict) -> str:
+    ss = h.get("small_sample")
+    return _t_range(ss) if ss else "—"
+
+
+def _sign_cell(h: dict) -> str:
+    ss = h.get("small_sample") or {}
+    return _p(ss.get("sign_flip_p", h.get("sign_flip_p")))
+
+
+def _ph_row(analysis: str, population: str, h: dict) -> str:
+    n = h.get("n_drugs", h.get("n_clusters"))
+    test = f"{_p(h['wilcoxon_p_pair_level'])}‡" if h.get("weight") == "pair" else _sign_cell(h)
+    return f"| {analysis} | {population} | {n} | {ratio_with_ci(h, label=False)} | {_t_cell(h)} | {test} |"
+
+
+def posthoc_table(ph: dict) -> str:
+    L, C = ph["label"], ph["clearance"]
+    rows = ["| Analysis | Population | Drugs | Ratio of typical fold error (95% BCa CI) | 95% t-interval | p |",
+            "|---|---|---|---|---|---|",
+            "| **Label benchmark** | | | | | |"]
+    for k, pop in (("H1", "Newborns"), ("H2", "Under 2 years"), ("H3", "All ages")):
+        rows.append(_ph_row(f"{k}: PaedScale ÷ A1", pop, L["hypotheses"][k]))
+    for pop, label in (("under2", "Under 2 years"), ("all", "All ages")):
+        for c in ("allometry", "bsa", "weight_linear"):
+            rows.append(_ph_row(f"Original co-primary (pair-weighted): PaedScale ÷ {METHOD_LABEL[c].lower()}", label,
+                                L["original_coprimary"][pop][c]))
+    rows.append("| **Clearance validation** | | | | | |")
+    rows.append(_ph_row("HE1: PaedScale ÷ allometry", "Under 2 years", C["hypotheses"]["HE1_under2"]))
+    rows.append(_ph_row("HE2: PaedScale ÷ allometry", "All ages", C["hypotheses"]["HE2_all_ages"]))
+    for st in STRATUM_LABEL:
+        if st in C["strata"]:
+            rows.append(_ph_row("PaedScale ÷ allometry", STRATUM_LABEL[st], C["strata"][st]))
+    rows.append(_ph_row("PaedScale ÷ weight-linear", "Under 2 years", C["vs_weight_linear_under2"]))
+    fe1 = C["fe_one"]
+    rows.append(_ph_row("fe = 1 (24-hour recovery drugs): PaedScale ÷ allometry", "Under 2 years", fe1["hypotheses"]["HE1_under2"]))
+    rows.append(_ph_row("fe = 1 (24-hour recovery drugs): PaedScale ÷ allometry", "All ages", fe1["hypotheses"]["HE2_all_ages"]))
+    rows.append(_ph_row("fe = 1 (24-hour recovery drugs): PaedScale ÷ weight-linear", "Under 2 years", fe1["vs_weight_linear_under2"]))
+    un = C["uncapped"]
+    rows.append(_ph_row("No stratum cap: PaedScale ÷ allometry", "Under 2 years", un["hypotheses"]["HE1_under2"]))
+    rows.append(_ph_row("No stratum cap: PaedScale ÷ allometry", "All ages", un["hypotheses"]["HE2_all_ages"]))
+    rows.append(_ph_row("No stratum cap: PaedScale ÷ weight-linear", "All ages", un["vs_weight_linear_all"]))
+    return "\n".join(rows)
+
+
+def posthoc_newborn_table(ph: dict) -> str:
+    """PaedScale's newborn bias (AFE) under the post hoc input and population changes."""
+    C = ph["clearance"]
+    ill, fe1 = C["newborn_illness"], C["fe_one"]
+    rows = ["| Analysis | Drugs | Observations | PaedScale newborn AFE |", "|---|---|---|---|"]
+
+    def row(name: str, nb: dict) -> None:
+        rows.append(f"| {name} | {nb['n_drugs']} | {nb['n_obs']} | {nb['all']:.2f} |")
+
+    row("Primary inputs, all newborn groups", ill["with_ill"])
+    row("Primary inputs, all groups, same drugs as the next row", ill["with_ill_same_drugs"])
+    row("Primary inputs, critically ill groups excluded", ill["without_ill"])
+    row("fe = 1 for every drug whose label fe is a 24-hour recovery", fe1["newborn_bias"])
+    for d in fe1["drugs"]:
+        if d in fe1["newborn_bias"]["by_drug"]:
+            rows.append(f"| {drug_name(d)[:1].upper() + drug_name(d)[1:]}: primary inputs → fe = 1 | 1 | — | "
+                        f"{fe1['newborn_bias_primary']['by_drug'][d]:.2f} → {fe1['newborn_bias']['by_drug'][d]:.2f} |")
+    return "\n".join(rows)
+
+
+def posthoc_values(ph: dict) -> dict:
+    L, C = ph["label"], ph["clearance"]
+    v = {}
+    for k in ("H1", "H2", "H3"):
+        ss = L["hypotheses"][k]["small_sample"]
+        v[f"ph_{k}_t"], v[f"ph_{k}_signp"] = _t_range(ss), _p(ss["sign_flip_p"])
+    for c in ("allometry", "weight_linear"):
+        v[f"ph_orig_under2_{c}"] = ratio_with_ci(L["original_coprimary"]["under2"][c])
+    wl = C["vs_weight_linear_under2"]
+    v["ph_wl_under2"], v["ph_wl_under2_signp"] = ratio_with_ci(wl), _p(wl["small_sample"]["sign_flip_p"])
+    v["ph_infant_drugs"] = C["strata"]["infant_toddler"]["n_drugs"]
+    it = C["strata"]["infant_toddler"]["small_sample"]
+    v["ph_infant_t"], v["ph_infant_signp"] = _t_range(it), _p(it["sign_flip_p"])
+    fe1 = C["fe_one"]
+    v["ph_fe1_drugs"] = _and([drug_name(d) for d in fe1["drugs"]])
+    v["ph_fe1_wl_under2"] = ratio_with_ci(fe1["vs_weight_linear_under2"])
+    v["ph_fe1_wl_under2_signp"] = _p(fe1["vs_weight_linear_under2"]["sign_flip_p"])
+    v["ph_newborn_afe"] = f"{fe1['newborn_bias_primary']['all']:.2f}"
+    v["ph_newborn_afe_fe1"] = f"{fe1['newborn_bias']['all']:.2f}"
+    ill = C["newborn_illness"]
+    v["ph_newborn_afe_not_ill"] = f"{ill['without_ill']['all']:.2f}"
+    v["ph_newborn_afe_same_drugs"] = f"{ill['with_ill_same_drugs']['all']:.2f}"
+    v["ph_newborn_same_drugs_n"] = _word(ill["without_ill"]["n_drugs"])
+    v["ph_n_ill_newborn"] = ill["with_ill_same_drugs"]["n_obs"] - ill["without_ill"]["n_obs"]
+    v["ph_fe1_n_drugs"] = _word(len(fe1["drugs"]))
+    for d in (d for d in fe1["drugs"] if d in fe1["newborn_bias"]["by_drug"]):
+        v[f"ph_{d}_newborn_afe"] = f"{fe1['newborn_bias_primary']['by_drug'][d]:.2f}"
+        v[f"ph_{d}_newborn_afe_fe1"] = f"{fe1['newborn_bias']['by_drug'][d]:.2f}"
+    un = C["uncapped"]
+    v["ph_uncapped_he1"] = ratio_with_ci(un["hypotheses"]["HE1_under2"])
+    v["ph_uncapped_n_obs_under2"] = un["n_obs_under2"]
+    v["table_posthoc"] = posthoc_table(ph)
+    v["table_posthoc_newborn"] = posthoc_newborn_table(ph)
+    return v
+
+
+def _removed(ext: dict, key: str, hyp: str) -> int:
+    return ext["hypotheses"][hyp]["n_obs"] - ext["sensitivity"][key][hyp]["n_obs"]
+
+
+def circularity_sentence(ext: dict) -> str:
+    """What the circularity analyses E3 and E7 removed; one that removes nothing tests nothing."""
+    e3 = _removed(ext, "E3_exclude_standardized_or_fixed", "HE1_under2")
+    e7 = _removed(ext, "E7_exclude_curve_source_authors", "HE2_all_ages")
+    obs = lambda n: "no observation" if n == 0 else _n_of(n, "observation")
+    out = f"The circularity analyses removed {obs(e3)} under 2 years (E3) and {obs(e7)} at any age (E7)"
+    return out + (", so they do not test circularity." if e3 == 0 and e7 == 0 else ".")
 
 
 def print_pdf(html_path: str, pdf_path: str) -> None:

@@ -62,7 +62,7 @@ def _newborn(rows: list[dict]) -> list[dict]:
     return [r for r in rows if r["stratum"] in NEWBORN_STRATA]
 
 
-def _paired(rows: list[dict], a: str, b: str) -> list[dict]:
+def paired(rows: list[dict], a: str, b: str) -> list[dict]:
     """Per (drug, band): d = |log10 FE_a| - |log10 FE_b|. Negative favours `a`."""
     idx = {(r["drug"], r["band"], r["method"]): r for r in rows}
     out = []
@@ -96,7 +96,7 @@ def _wilcoxon_p(prs: list[dict]) -> Optional[float]:
 
 
 def compare(rows: list[dict], a: str, b: str, n_boot: int) -> dict:
-    prs = _paired(rows, a, b)
+    prs = paired(rows, a, b)
     if not prs:
         return {"comparator": b, "n_pairs": 0, "n_clusters": 0}
     ci = cluster_bootstrap_ci(prs, _drug_mean_d, n_boot=n_boot, seed=SEED)
@@ -201,7 +201,7 @@ def sensitivity(refset: dict, n_boot: int) -> dict:
     for n in sorted(k for k, d in refset.items() if d.get("included")):
         rows = score({k: v for k, v in refset.items() if k != n}, methods=("paedscale", PRIMARY_COMPARATOR))
         for pop, rs in (("newborn", _newborn(rows)), ("all", rows)):
-            prs = _paired(rs, "paedscale", PRIMARY_COMPARATOR)
+            prs = paired(rs, "paedscale", PRIMARY_COMPARATOR)
             if prs:
                 s6[pop][n] = _drug_mean_d(prs)
     s["S6_leave_one_drug_out"] = {pop: {"min": min(v.values()), "max": max(v.values()), "by_left_out_drug": v}

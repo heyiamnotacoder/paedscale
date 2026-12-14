@@ -331,3 +331,88 @@ def test_links_are_not_put_inside_code_math_urls_or_other_links():
 def test_a_term_the_guide_names_differently_is_said_so():
     s = build.nomenclature_statement(["morphine"], {**GTOP, "guide_names": {"morphine": "morphia"}}, "")
     assert "Morphine is listed in the Guide as morphia." in s
+
+
+# ---------------------------------------------------------------- peer-review fixes (Amendments 4 and 27)
+
+def test_the_screening_flow_reconciles_included_observations_with_scored_ones():
+    """92 included observations -> no adult reference -> beyond the stratum cap -> 54 scored."""
+    ext, _, flow = build.load_external()
+    f = build.observation_flow(flow, ext, build.load_posthoc(), build.EXT)
+    assert f["included"] == flow["ped_obs"]
+    assert f["included"] - f["no_adult"] - f["no_age"] - f["beyond_cap"] == f["scored"] == ext["n_obs"]
+    assert f["beyond_cap"] == 20
+    table = build.flow_table(f, flow)
+    assert "| Scored observations |" in table and "| 54 |" in table
+
+
+def test_the_observation_table_lists_every_scored_observation_with_its_pmid():
+    ext = _ext()
+    table = build.observation_table(build.EXT, build.EXT_OUTPUT)
+    rows = [r for r in table.splitlines()[2:] if r.startswith("|")]
+    assert len(rows) == ext["n_obs"]
+    assert "| 20385872 |" in table                      # vancomycin, PMA 30 wk typical value
+
+
+def test_the_label_sources_table_gives_every_included_label_its_set_id():
+    results, refset = _committed()
+    table = build.label_sources_table(refset, build.LABELS)
+    assert table.count("\n") == 1 + results["n_included_drugs"]
+    assert "84f6eb1c-a287-489a-8c3e-aa5954cf1992" in table          # gentamicin
+
+
+def test_the_hypothesis_table_shows_ties_and_the_post_hoc_label_sign_flip():
+    results, _ = _committed()
+    table = build.hypothesis_table(results, _ext(), build.load_posthoc())
+    h1 = next(r for r in table.splitlines() if "| H1 |" in r)
+    assert "9 (3 tied)" in h1 and "13 (3 tied)" in h1 and "0.125†" in h1
+
+
+def test_the_posthoc_table_has_a_row_for_each_post_hoc_analysis():
+    table = build.posthoc_table(build.load_posthoc())
+    for row in ("H1", "H2", "H3", "HE1", "HE2", "weight-linear", "fe = 1", "No stratum cap", "Original co-primary"):
+        assert row in table, row
+
+
+def test_stratum_tables_print_their_prespecified_intervals():
+    results, _ = _committed()
+    rows = {r.split(" | ")[0][2:]: r for r in build.stratum_table(results).splitlines()[2:]}
+    assert "(" in rows["Term newborn"]                   # 8 drugs: interval shown
+    assert "(" not in rows["Preterm newborn"]            # 2 drugs: too few for a cluster bootstrap
+    ext_rows = build.external_stratum_table(_ext()).splitlines()
+    preterm = next(r for r in ext_rows if r.startswith("| Preterm newborn"))
+    assert preterm.count("(") >= 4                       # AAFE intervals, not just point estimates
+
+
+def test_one_adolescent_label_is_used_in_both_evaluations():
+    assert build.STRATUM_LABEL["adolescent"] == "Adolescent 12–17 y"     # one map serves both evaluations
+
+
+def test_dirty_posthoc_outputs_stop_the_build():
+    results, refset = _committed()
+    ph = build.load_posthoc()
+    ph = {**ph, "provenance": {**ph["provenance"], "working_tree_dirty": True}}
+    with pytest.raises(ValueError, match="dirty"):
+        build.all_values(results, refset, *build.load_external(), ph=ph)
+
+
+def test_a_circularity_analysis_that_removes_nothing_is_said_to_test_nothing():
+    ext = _ext()
+    sentence = build.circularity_sentence(ext)
+    assert "E3" in sentence and "E7" in sentence
+    same = {**ext, "sensitivity": {**ext["sensitivity"],
+                                   "E3_exclude_standardized_or_fixed": ext["hypotheses"] | {},
+                                   "E7_exclude_curve_source_authors": ext["hypotheses"] | {}}}
+    assert build.circularity_sentence(same).endswith("so they do not test circularity.")
+
+
+def test_posthoc_newborn_bias_table_compares_illness_like_for_like():
+    t = build.posthoc_newborn_table(build.load_posthoc())
+    assert "same drugs" in t and "critically ill" in t
+    assert "Gentamicin" in t or "gentamicin" in t
+
+
+def test_original_coprimary_rows_carry_the_pair_level_wilcoxon_as_first_written():
+    t = build.posthoc_table(build.load_posthoc())
+    row = next(r for r in t.splitlines() if r.startswith("| Original co-primary") and "weight-linear" in r)
+    assert row.rstrip(" |").endswith("‡")
