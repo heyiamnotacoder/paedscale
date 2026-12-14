@@ -388,6 +388,7 @@ def external_values(ext: dict, agreement: dict, flow: dict) -> dict:
             v[f"ext_{pop}_{m}_aafe"] = _fold(s["aafe"], s.get("aafe_ci95"))
             v[f"ext_{pop}_{m}_afe"] = _fold(s["afe"], s.get("afe_ci95"))
             v[f"ext_{pop}_{m}_w2"] = _pct(s["within_2"], s.get("within_2_ci95"))
+            v[f"ext_{pop}_{m}_w2_pct"] = f"{100 * s['within_2']:.0f}%"
             v[f"ext_{pop}_{m}_w15"] = _pct(s["within_1_5"], s.get("within_1_5_ci95"))
     for m in ("weight_linear", "bsa"):
         v[f"ext_sec_{m}"] = ratio_with_ci(ext["secondary"][m])
@@ -399,6 +400,7 @@ def external_values(ext: dict, agreement: dict, flow: dict) -> dict:
         for m in EXT_METHODS:
             bm = (st_v.get("by_method") or {}).get(m)
             v[f"ext_st_{st}_{m}_afe"] = f"{bm['afe']:.2f}" if bm else "—"
+            v[f"ext_st_{st}_{m}_afe_ci"] = _fold(bm["afe"], bm.get("afe_ci95")).replace("(", "(95% CI ") if bm else "—"
             v[f"ext_st_{st}_{m}_aafe"] = f"{bm['aafe']:.2f}" if bm else "—"
     adult = ext["adult_reference"]
     no_adult = sorted(d for d, a in adult.items() if a["median_l_h"] is None)
@@ -888,20 +890,20 @@ def _sign_cell(h: dict) -> str:
 
 def _ph_row(analysis: str, population: str, h: dict) -> str:
     n = h.get("n_drugs", h.get("n_clusters"))
-    return (f"| {analysis} | {population} | {n} | {ratio_with_ci(h, label=False)} | {_t_cell(h)} | "
-            f"{_sign_cell(h)} |")
+    test = f"{_p(h['wilcoxon_p_pair_level'])}‡" if h.get("weight") == "pair" else _sign_cell(h)
+    return f"| {analysis} | {population} | {n} | {ratio_with_ci(h, label=False)} | {_t_cell(h)} | {test} |"
 
 
 def posthoc_table(ph: dict) -> str:
     L, C = ph["label"], ph["clearance"]
-    rows = ["| Analysis | Population | Drugs | Ratio of typical fold error (95% BCa CI) | 95% t-interval | Sign-flip p |",
+    rows = ["| Analysis | Population | Drugs | Ratio of typical fold error (95% BCa CI) | 95% t-interval | p |",
             "|---|---|---|---|---|---|",
             "| **Label benchmark** | | | | | |"]
     for k, pop in (("H1", "Newborns"), ("H2", "Under 2 years"), ("H3", "All ages")):
         rows.append(_ph_row(f"{k}: PaedScale ÷ A1", pop, L["hypotheses"][k]))
     for pop, label in (("under2", "Under 2 years"), ("all", "All ages")):
         for c in ("allometry", "bsa", "weight_linear"):
-            rows.append(_ph_row(f"Original co-primary: PaedScale ÷ {METHOD_LABEL[c].lower()}", label,
+            rows.append(_ph_row(f"Original co-primary (pair-weighted): PaedScale ÷ {METHOD_LABEL[c].lower()}", label,
                                 L["original_coprimary"][pop][c]))
     rows.append("| **Clearance validation** | | | | | |")
     rows.append(_ph_row("HE1: PaedScale ÷ allometry", "Under 2 years", C["hypotheses"]["HE1_under2"]))
@@ -911,14 +913,30 @@ def posthoc_table(ph: dict) -> str:
             rows.append(_ph_row("PaedScale ÷ allometry", STRATUM_LABEL[st], C["strata"][st]))
     rows.append(_ph_row("PaedScale ÷ weight-linear", "Under 2 years", C["vs_weight_linear_under2"]))
     fe1 = C["fe_one"]
-    drugs = _and([drug_name(d) for d in fe1["drugs"]])
-    rows.append(_ph_row(f"fe = 1 for {drugs}: PaedScale ÷ allometry", "Under 2 years", fe1["hypotheses"]["HE1_under2"]))
-    rows.append(_ph_row(f"fe = 1 for {drugs}: PaedScale ÷ allometry", "All ages", fe1["hypotheses"]["HE2_all_ages"]))
-    rows.append(_ph_row(f"fe = 1 for {drugs}: PaedScale ÷ weight-linear", "Under 2 years", fe1["vs_weight_linear_under2"]))
+    rows.append(_ph_row("fe = 1 (24-hour recovery drugs): PaedScale ÷ allometry", "Under 2 years", fe1["hypotheses"]["HE1_under2"]))
+    rows.append(_ph_row("fe = 1 (24-hour recovery drugs): PaedScale ÷ allometry", "All ages", fe1["hypotheses"]["HE2_all_ages"]))
+    rows.append(_ph_row("fe = 1 (24-hour recovery drugs): PaedScale ÷ weight-linear", "Under 2 years", fe1["vs_weight_linear_under2"]))
     un = C["uncapped"]
     rows.append(_ph_row("No stratum cap: PaedScale ÷ allometry", "Under 2 years", un["hypotheses"]["HE1_under2"]))
     rows.append(_ph_row("No stratum cap: PaedScale ÷ allometry", "All ages", un["hypotheses"]["HE2_all_ages"]))
     rows.append(_ph_row("No stratum cap: PaedScale ÷ weight-linear", "All ages", un["vs_weight_linear_all"]))
+    return "\n".join(rows)
+
+
+def posthoc_newborn_table(ph: dict) -> str:
+    """PaedScale's newborn bias (AFE) under the post hoc input and population changes."""
+    C = ph["clearance"]
+    ill, fe1 = C["newborn_illness"], C["fe_one"]
+    rows = ["| Analysis | Drugs | Observations | PaedScale newborn AFE |", "|---|---|---|---|"]
+    row = lambda name, nb: rows.append(f"| {name} | {nb['n_drugs']} | {nb['n_obs']} | {nb['all']:.2f} |")
+    row("Primary inputs, all newborn groups", ill["with_ill"])
+    row("Primary inputs, all groups, same drugs as the next row", ill["with_ill_same_drugs"])
+    row("Primary inputs, critically ill groups excluded", ill["without_ill"])
+    row("fe = 1 for every drug whose label fe is a 24-hour recovery", fe1["newborn_bias"])
+    for d in fe1["drugs"]:
+        if d in fe1["newborn_bias"]["by_drug"]:
+            rows.append(f"| {drug_name(d)[:1].upper() + drug_name(d)[1:]}: primary inputs → fe = 1 | 1 | — | "
+                        f"{fe1['newborn_bias_primary']['by_drug'][d]:.2f} → {fe1['newborn_bias']['by_drug'][d]:.2f} |")
     return "\n".join(rows)
 
 
@@ -943,16 +961,21 @@ def posthoc_values(ph: dict) -> dict:
     v["ph_fe1_wl_under2"] = ratio_with_ci(fe1["vs_weight_linear_under2"])
     v["ph_newborn_afe"] = f"{fe1['newborn_bias_primary']['all']:.2f}"
     v["ph_newborn_afe_fe1"] = f"{fe1['newborn_bias']['all']:.2f}"
-    v["ph_newborn_afe_not_ill"] = f"{fe1['newborn_bias_primary_not_critically_ill']['all']:.2f}"
-    v["ph_n_ill_newborn"] = fe1["newborn_bias_primary"]["n_obs"] - fe1["newborn_bias_primary_not_critically_ill"]["n_obs"]
-    for d in fe1["drugs"]:
+    ill = C["newborn_illness"]
+    v["ph_newborn_afe_not_ill"] = f"{ill['without_ill']['all']:.2f}"
+    v["ph_newborn_afe_same_drugs"] = f"{ill['with_ill_same_drugs']['all']:.2f}"
+    v["ph_newborn_same_drugs_n"] = _word(ill["without_ill"]["n_drugs"])
+    v["ph_n_ill_newborn"] = ill["with_ill_same_drugs"]["n_obs"] - ill["without_ill"]["n_obs"]
+    v["ph_fe1_n_drugs"] = _word(len(fe1["drugs"]))
+    for d in (d for d in fe1["drugs"] if d in fe1["newborn_bias"]["by_drug"]):
         v[f"ph_{d}_newborn_afe"] = f"{fe1['newborn_bias_primary']['by_drug'][d]:.2f}"
         v[f"ph_{d}_newborn_afe_fe1"] = f"{fe1['newborn_bias']['by_drug'][d]:.2f}"
     un = C["uncapped"]
     v["ph_uncapped_he1"] = ratio_with_ci(un["hypotheses"]["HE1_under2"])
-    v["ph_uncapped_n_obs"] = un["n_obs"]
+    v["ph_uncapped_n_obs_under2"] = un["n_obs_under2"]
     v["ph_uncapped_wl_all"] = ratio_with_ci(un["vs_weight_linear_all"])
     v["table_posthoc"] = posthoc_table(ph)
+    v["table_posthoc_newborn"] = posthoc_newborn_table(ph)
     return v
 
 

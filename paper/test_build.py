@@ -404,3 +404,15 @@ def test_a_circularity_analysis_that_removes_nothing_is_said_to_test_nothing():
                                    "E3_exclude_standardized_or_fixed": ext["hypotheses"] | {},
                                    "E7_exclude_curve_source_authors": ext["hypotheses"] | {}}}
     assert build.circularity_sentence(same).endswith("so they do not test circularity.")
+
+
+def test_posthoc_newborn_bias_table_compares_illness_like_for_like():
+    t = build.posthoc_newborn_table(build.load_posthoc())
+    assert "same drugs" in t and "critically ill" in t
+    assert "Gentamicin" in t or "gentamicin" in t
+
+
+def test_original_coprimary_rows_carry_the_pair_level_wilcoxon_as_first_written():
+    t = build.posthoc_table(build.load_posthoc())
+    row = next(r for r in t.splitlines() if r.startswith("| Original co-primary") and "weight-linear" in r)
+    assert row.rstrip(" |").endswith("‡")
