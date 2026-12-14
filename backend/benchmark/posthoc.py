@@ -108,6 +108,8 @@ def clearance_analyses(n_boot: int) -> dict:
             "vs_weight_linear_under2": score.compare([r for r in fe_rows if r["under2"]], "paedscale",
                                                      "weight_linear", n_boot),
             "newborn_bias": newborn_bias(fe_rows), "newborn_bias_primary": newborn_bias(rows),
+            "newborn_bias_primary_not_critically_ill": newborn_bias(
+                [r for r in rows if "critically_ill" not in r["flags"]]),
         },
         "uncapped": {
             "hypotheses": score.two_hypotheses(uncapped_rows, n_boot, descriptive=True),
