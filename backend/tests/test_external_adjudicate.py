@@ -1,6 +1,4 @@
 """Building the final record from two passes and the adjudication log (PROTOCOL.md, Amendment 12 §9)."""
-import pytest
-
 from benchmark.external.curation import adjudicate as adj
 
 

@@ -5,7 +5,6 @@ Deterministic, no API key, no network: label text is snapshotted in benchmark/la
 Run:  python3 -m pytest -q tests/test_benchmark.py
 """
 
-import math
 
 from benchmark.growth import median_weight_kg
 
@@ -288,7 +287,6 @@ def test_s9_keeps_only_drugs_whose_label_names_filtration_without_secretion():
 def test_s2_excludes_exactly_the_flags_the_protocol_lists():
     from benchmark.run import SUBSETS
     keep = SUBSETS["S2_exclude_mismatch_qualitative_upto"]
-    d = _drug_with()
     for flag_kw in ({"band_flags": ["indication_mismatch"]}, {"fe_flags": ["fe_qualitative"]},
                     {"band_flags": ["up_to"]}, {"adult_flags": ["adult_up_to"]}):
         dd = _drug_with(**flag_kw)
