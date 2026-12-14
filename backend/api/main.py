@@ -30,7 +30,7 @@ from engine.child_pugh import hi_gate_error  # noqa: E402
 from engine.uncertainty import INTERACTIVE_DRAWS, dose_uncertainty_interval  # noqa: E402
 from engine.pk_engine import compute_pediatric_dose, result_to_dict  # noqa: E402
 from engine.ages import age_refusal, resolve_case_ages  # noqa: E402
-from engine.renal import renal_assessment_for_case  # noqa: E402
+from engine.renal import renal_assessment_for_case, renal_safety_stop_reason  # noqa: E402
 
 # Chat follow-ups are a single cheap call; default to the orchestrator model so it always works,
 # override with CHAT_MODEL (e.g. claude-sonnet-5) to make them cheaper/faster.
@@ -285,8 +285,9 @@ def pk(case: Case):
         raise HTTPException(404, f"'{case.drug}' not in eval oracle {sorted(oracle)}")
     # Same renal mapping as agent._normalize_case. None when no labs; abstained → OF 1.0.
     renal = renal_assessment_for_case(case.model_dump())
-    if renal and renal.safety_stop:
-        raise HTTPException(400, " ".join(renal.notes))
+    stop = renal_safety_stop_reason(renal)
+    if stop:
+        raise HTTPException(400, stop)
     # Unusable ages are the caller's fault (400); anything the engine raises after this is a bug.
     refusal = age_refusal(resolve_case_ages(case.model_dump()))
     if refusal:

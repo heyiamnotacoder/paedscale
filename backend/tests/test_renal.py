@@ -597,3 +597,44 @@ def test_edge_case_wording_does_not_say_a_capped_fraction_was_used_as_given():
     from engine.edge_cases import assess_edge_cases
     flags = " ".join(assess_edge_cases(_supplied(None, 1.5))["flags"])
     assert "capped" in flags
+
+
+# ---- which renal fraction the dose uses (engine policy, shared by every caller) ----
+
+def _school_age_with_low_egfr():
+    return assess_renal_function(weight_kg=20, height_cm=120, serum_creatinine_mg_dl=1.5,
+                                 age_years=6)                  # lab fraction ~0.37
+
+
+def test_the_lower_of_a_supplied_and_an_estimated_fraction_is_used():
+    from engine.renal import renal_fraction_for_dose
+    r = renal_fraction_for_dose(_school_age_with_low_egfr(), 0.8)
+    assert r.fraction == pytest.approx(0.37, abs=0.01) and r.supplied == 0.8 and r.note is None
+    assert renal_fraction_for_dose(_school_age_with_low_egfr(), 0.2).fraction == 0.2
+
+
+def test_without_a_supplied_fraction_the_lab_fraction_or_1_is_used():
+    from engine.renal import renal_fraction_for_dose
+    assert renal_fraction_for_dose(_school_age_with_low_egfr(), None).fraction == \
+        pytest.approx(0.37, abs=0.01)
+    none = renal_fraction_for_dose(None, "")
+    assert none.fraction == 1.0 and none.supplied is None and none.note is None
+
+
+def test_a_supplied_fraction_is_never_above_1_or_below_the_floor_and_says_so():
+    from engine.renal import OF_FLOOR, renal_fraction_for_dose
+    high = renal_fraction_for_dose(None, 1.4)
+    assert high.fraction == 1.0 and "capped" in high.note
+    low = renal_fraction_for_dose(None, 0.01)
+    assert low.fraction == OF_FLOOR and "floor" in low.note
+    junk = renal_fraction_for_dose(None, True)
+    assert junk.fraction == 1.0 and junk.supplied is None and "ignored" in junk.note
+
+
+def test_the_safety_stop_reason_comes_from_the_assessment():
+    from engine.renal import renal_safety_stop_reason
+    stop = assess_renal_function(weight_kg=20, height_cm=120, serum_creatinine_mg_dl=12,
+                                 age_years=6)
+    assert stop.safety_stop and renal_safety_stop_reason(stop) == " ".join(stop.notes)
+    assert renal_safety_stop_reason(_school_age_with_low_egfr()) is None
+    assert renal_safety_stop_reason(None) is None

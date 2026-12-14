@@ -75,6 +75,57 @@ def renal_reduction_applied(fraction) -> bool:
         return False
 
 
+@dataclass(frozen=True)
+class RenalFraction:
+    """The renal fraction the dose uses, and what the case supplied."""
+    fraction: float                 # OF passed to the engine for renal pathways
+    supplied: Optional[float]       # the usable supplied fraction (after cap/floor), else None
+    note: Optional[str] = None      # set when a supplied value was capped, floored or ignored
+
+
+def _usable_supplied_fraction(raw) -> tuple[Optional[float], Optional[str]]:
+    """A supplied renal fraction made safe to use, and a note when it was changed or ignored.
+
+    Never above 1 (the starting dose is never raised for kidney function), never below the
+    engine floor; blank means not supplied; anything else unusable is ignored, with a note.
+    """
+    if raw is None or raw == "":
+        return None, None
+    value = None if isinstance(raw, bool) else non_negative(raw)
+    if value is None:
+        return None, (f"RENAL function: the renal fraction supplied with the case ({raw!r}) "
+                      "was ignored because it is not a number from 0 to 1.")
+    if value > 1.0:
+        return 1.0, (f"RENAL function: the supplied renal fraction {value:g} was capped at "
+                     "1.0; the starting dose is never raised for kidney function.")
+    if value < OF_FLOOR:
+        return OF_FLOOR, (f"RENAL function: the supplied renal fraction {value:g} was raised "
+                          f"to the engine floor of {OF_FLOOR:g}. Severe impairment or "
+                          "dialysis needs a specialist regimen; dose by TDM.")
+    return value, None
+
+
+def renal_fraction_for_dose(assessment: Optional[RenalAssessment], supplied_raw) -> RenalFraction:
+    """The renal fraction for the dose, from the creatinine assessment and any supplied value.
+
+    A usable supplied fraction is used, except that a lower creatinine estimate wins
+    (conservative starting dose). With nothing supplied, the lab fraction (1.0 without labs).
+    """
+    supplied, note = _usable_supplied_fraction(supplied_raw)
+    lab = assessment.renal_function_fraction if assessment else 1.0
+    if not supplied:
+        return RenalFraction(lab, None, note)
+    estimated = assessment is not None and assessment.status == "estimated"
+    return RenalFraction(min(supplied, lab) if estimated else supplied, supplied, note)
+
+
+def renal_safety_stop_reason(assessment: Optional[RenalAssessment]) -> Optional[str]:
+    """Why the dose must be held for the creatinine safety stop, else None."""
+    if assessment is None or not assessment.safety_stop:
+        return None
+    return " ".join(assessment.notes) or "SAFETY STOP — implausible serum creatinine."
+
+
 def mosteller_bsa_m2(height_cm: float, weight_kg: float) -> float:
     """Mosteller RD, N Engl J Med 1987;317:1098 (PMID 3657876)."""
     return math.sqrt(height_cm * weight_kg / 3600.0)
