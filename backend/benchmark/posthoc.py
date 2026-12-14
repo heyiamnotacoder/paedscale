@@ -32,7 +32,6 @@ from benchmark.metrics import by_drug, cluster_bootstrap_ci, sign_flip_p, t_inte
 OUT = os.path.join(run.OUT, "posthoc")
 TIMED_24H = re.compile(r"\b24[- ]hours?\b", re.I)    # label fe stated as urinary recovery over 24 h
 UNCAPPED = 999
-TIE = 1e-12
 MAX_EXACT_DRUGS = 21     # 2^21 sign assignments: every analysis here has at most 21 drugs
 SIZE_METHODS = ("allometry", "bsa", "weight_linear")
 
@@ -42,7 +41,7 @@ def small_sample(per_drug_mean_d: dict[str, float]) -> dict:
     of typical fold errors. Tied drugs stay in as zeros, as in the bootstrap."""
     xs = list(per_drug_mean_d.values())
     m, lo, hi = t_interval(xs)
-    return {"n_drugs": len(xs), "n_tied_drugs": sum(abs(x) <= TIE for x in xs),
+    return {"n_drugs": len(xs), "n_tied_drugs": sum(abs(x) <= run.TIE for x in xs),
             "ratio": 10 ** m, "t_ci95_ratio": [10 ** lo, 10 ** hi],
             "sign_flip_p": sign_flip_p(xs) if len(xs) <= MAX_EXACT_DRUGS else None}
 
@@ -67,9 +66,9 @@ def fe_one_drugs(ds: dict) -> list[str]:
 def pair_weighted_compare(rows: list[dict], a: str, b: str, n_boot: int) -> dict:
     """The label protocol's original co-primary inference: mean paired difference in |log10 FE|
     over pairs (not drugs), a drug-clustered bootstrap interval and a pair-level Wilcoxon test."""
-    prs = run._paired(rows, a, b)
+    prs = run.paired(rows, a, b)
     ci = cluster_bootstrap_ci(prs, lambda ps: sum(p["d"] for p in ps) / len(ps), n_boot=n_boot, seed=run.SEED)
-    diffs = [p["d"] for p in prs if abs(p["d"]) > TIE]
+    diffs = [p["d"] for p in prs if abs(p["d"]) > run.TIE]
     from scipy.stats import wilcoxon
     return {"comparator": b, "weight": "pair", "n_pairs": len(prs), "n_clusters": ci["n_clusters"],
             "mean_abs_log10_diff": ci["estimate"], "ci95": [ci["lo"], ci["hi"]], "ci_method": ci["method"],
@@ -127,7 +126,6 @@ def clearance_analyses(n_boot: int) -> dict:
 
     fe_one = fe_one_drugs(ds)
     fe_rows, _ = score.rows_for(with_fe(ds, {d: 1.0 for d in fe_one}))
-    capped_rows = rows
     uncapped_rows, _ = score.rows_for(ds, per_stratum=UNCAPPED)
     return {
         "hypotheses": {k: _with_small_sample(h) for k, h in hyp.items()},
@@ -146,7 +144,7 @@ def clearance_analyses(n_boot: int) -> dict:
             "vs_weight_linear_all": score.compare(uncapped_rows, "paedscale", "weight_linear", n_boot),
             "n_obs": len(uncapped_rows) // len(score.METHODS),
             "n_obs_under2": len([r for r in uncapped_rows if r["under2"]]) // len(score.METHODS),
-            "obs_by_drug": _counts(uncapped_rows), "obs_by_drug_capped": _counts(capped_rows),
+            "obs_by_drug": _counts(uncapped_rows), "obs_by_drug_capped": _counts(rows),
         },
     }
 

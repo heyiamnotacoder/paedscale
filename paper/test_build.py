@@ -365,7 +365,7 @@ def test_the_hypothesis_table_shows_ties_and_the_post_hoc_label_sign_flip():
     results, _ = _committed()
     table = build.hypothesis_table(results, _ext(), build.load_posthoc())
     h1 = next(r for r in table.splitlines() if "| H1 |" in r)
-    assert "9 (3 tied)" in h1 and "0.125†" in h1
+    assert "9 (3 tied)" in h1 and "13 (3 tied)" in h1 and "0.125†" in h1
 
 
 def test_the_posthoc_table_has_a_row_for_each_post_hoc_analysis():
@@ -385,7 +385,7 @@ def test_stratum_tables_print_their_prespecified_intervals():
 
 
 def test_one_adolescent_label_is_used_in_both_evaluations():
-    assert build.STRATUM_LABEL["adolescent"] == build.EXT_STRATUM_LABEL["adolescent"] == "Adolescent 12–17 y"
+    assert build.STRATUM_LABEL["adolescent"] == "Adolescent 12–17 y"     # one map serves both evaluations
 
 
 def test_dirty_posthoc_outputs_stop_the_build():
