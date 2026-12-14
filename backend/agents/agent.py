@@ -11,6 +11,7 @@ Detail lives in lean skills (backend/skills/) via load_skill — keep SYSTEM sho
 from __future__ import annotations
 
 import json
+import logging
 import math
 from dataclasses import asdict
 from typing import Optional
@@ -30,6 +31,8 @@ from engine.concordance import CONCORDANCE_LABEL, within_concordance
 from engine.renal import (renal_assessment_for_case, renal_fraction_for_dose,
                           renal_reduction_applied, renal_safety_stop_reason)
 from skills import load_skill, list_skills
+
+log = logging.getLogger(__name__)
 
 ORCHESTRATOR_MODEL = os.environ.get("ORCHESTRATOR_MODEL", "claude-opus-4-8")
 MAX_TOKENS = int(os.environ.get("PAEDSCALE_MAX_TOKENS", "4000"))
@@ -677,6 +680,7 @@ def _build_compute(case: dict, state: dict):
                 try:
                     pu = dose_uncertainty_interval(n_draws=INTERACTIVE_DRAWS, **merged)
                 except Exception:
+                    log.exception("parameter-uncertainty interval failed; dose kept without it")
                     pu = None
                 out["parameter_uncertainty"] = pu
                 state["last_parameter_uncertainty"] = pu

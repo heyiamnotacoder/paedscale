@@ -11,6 +11,7 @@ Then open http://localhost:8000
 from __future__ import annotations
 
 import json
+import logging
 import os
 import queue
 import threading
@@ -31,6 +32,8 @@ from engine.uncertainty import INTERACTIVE_DRAWS, dose_uncertainty_interval  # n
 from engine.pk_engine import compute_pediatric_dose, result_to_dict  # noqa: E402
 from engine.ages import age_refusal, resolve_case_ages  # noqa: E402
 from engine.renal import renal_assessment_for_case, renal_safety_stop_reason  # noqa: E402
+
+log = logging.getLogger(__name__)
 
 # Chat follow-ups are a single cheap call; default to the orchestrator model so it always works,
 # override with CHAT_MODEL (e.g. claude-sonnet-5) to make them cheaper/faster.
@@ -315,5 +318,6 @@ def pk(case: Case):
         try:
             out["parameter_uncertainty"] = dose_uncertainty_interval(n_draws=INTERACTIVE_DRAWS, **kwargs)
         except Exception:
+            log.exception("parameter-uncertainty interval failed; dose kept without it")
             out["parameter_uncertainty"] = None
     return out

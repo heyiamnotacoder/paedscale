@@ -82,13 +82,15 @@ def test_engine_hard_stop_gets_no_interval():
     assert state["last_parameter_uncertainty"] is None
 
 
-def test_an_interval_failure_never_discards_a_valid_engine_dose():
+def test_an_interval_failure_never_discards_a_valid_engine_dose(caplog):
     from unittest.mock import patch
     state = _state()
     with patch("agents.agent.dose_uncertainty_interval", side_effect=RuntimeError("boom")):
         out = _build_compute(_neonate(), state)({"drug": "vancomycin", "weight_kg": 3.4, "pma_weeks": 41})
     assert out.get("recommended_dose_mg_per_kg_per_day") and "error" not in out, out
     assert out["parameter_uncertainty"] is None and state["last_parameter_uncertainty"] is None
+    # Dropped, but not silently: the failure is logged with its traceback.
+    assert any(r.exc_info and "boom" in str(r.exc_info[1]) for r in caplog.records), caplog.records
 
 
 def test_no_interval_when_the_recommendation_withholds_a_dose():
