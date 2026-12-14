@@ -5,6 +5,7 @@ Deterministic, no API key, no network: label text is snapshotted in benchmark/la
 Run:  python3 -m pytest -q tests/test_benchmark.py
 """
 
+import pytest
 
 from benchmark.growth import median_weight_kg
 
@@ -479,3 +480,28 @@ def test_figures_keep_every_point_visible_and_use_plain_ratio_ticks(tmp_path, mo
     saved["fig3_paired_difference_by_drug"].canvas.draw()
     labels = [t.get_text() for t in ax3.get_xticklabels() + ax3.get_xticklabels(minor=True) if t.get_text()]
     assert labels and not any("10^" in s or "times" in s or "{" in s for s in labels)
+
+
+def test_the_engine_reproduces_the_committed_label_pairs(tmp_path):
+    """Evaluation 1 was scored once (PROTOCOL.md). An engine change that moves any committed
+    prediction fails here, so re-scoring is a deliberate act, not something CI hides."""
+    import csv
+    import os
+
+    from benchmark.run import OUT, load_reference_set, write_pairs_csv
+    from benchmark.run import score as score_refset
+    path = tmp_path / "pairs.csv"
+    write_pairs_csv(score_refset(load_reference_set()), str(path),
+                    {"engine_commit": "test", "working_tree_dirty": False})
+
+    def read(p):
+        with open(p, encoding="utf-8") as f:
+            return list(csv.DictReader(line for line in f if not line.startswith("#")))
+    got, want = read(path), read(os.path.join(OUT, "pairs.csv"))
+    assert len(got) == len(want)
+    for g, w in zip(got, want):
+        for k in w:                              # pred/fe are written to 6 significant figures
+            if k in ("pred", "fe"):
+                assert float(g[k]) == pytest.approx(float(w[k]), rel=1e-5), (k, w)
+            else:
+                assert g[k] == w[k], (k, w)
