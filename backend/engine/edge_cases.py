@@ -69,7 +69,6 @@ def assess_edge_cases(
 
     # ---- prodrug ----
     prodrug_note = _PRODRUGS.get(drug)
-    enzymes = [str(e).upper() for e in (dossier.get("enzymes") or [])]
     actives = [str(a).lower() for a in (dossier.get("active_metabolites") or [])]
     conf = (dossier.get("confidence") or "").lower()
     if prodrug_note:

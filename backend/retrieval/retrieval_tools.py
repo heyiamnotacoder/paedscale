@@ -265,7 +265,6 @@ TOOL_SCHEMAS = [
 
 
 if __name__ == "__main__":
-    import json
     print("pubmed_search('gentamicin pediatric clearance pharmacokinetics'):")
     s = pubmed_search("gentamicin pediatric clearance pharmacokinetics", retmax=3)
     print(" ", s)

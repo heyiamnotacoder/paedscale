@@ -117,6 +117,7 @@ cd backend                         # backend/ is the package root — run everyt
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python3 -m tests.test_pk           # deterministic core + scorers — NO key needed
+pip install -r requirements-dev.txt && ruff check . && python3 -m pytest -q   # what CI runs (offline)
 cp .env.example .env               # ANTHROPIC_API_KEY (+ optional OPENFDA_API_KEY / NCBI_API_KEY)
 uvicorn api.main:app --reload --port 8000
 # open http://localhost:8000
