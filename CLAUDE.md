@@ -141,7 +141,7 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python3 -m tests.test_pk           # deterministic core + scorers — NO key needed
 pip install -r requirements-dev.txt -r benchmark/requirements.txt
-python3 -m pytest -q tests --ignore=tests/test_agent.py   # what CI runs (no key)
+ruff check . && python3 -m pytest -q   # lint + deterministic tests, as CI runs them (no key)
 python3 -m benchmark.run           # regenerate every benchmark number + figure (benchmark/output/)
 cp .env.example .env               # ANTHROPIC_API_KEY (+ optional OPENFDA_API_KEY / NCBI_API_KEY)
 uvicorn api.main:app --reload --port 8000
@@ -154,15 +154,35 @@ python3 -m api.mcp_server          # optional: run the retrieval MCP server (std
 **Budget note:** live retrieval on every query is real — expect ~60–95 s/query (retrieval
 subagent + orchestrator + guideline search). The <60 s target is the tuning goal, not yet met.
 
+## Workflow
+How every change in this repo is made:
+
+1. **Architecture first.** For a new feature, agree on the design before writing code
+   (`/grill-with-docs`, `/codebase-design`). If it can't be built cleanly, propose the refactor
+   and stop; don't bolt it on.
+2. **Ticket it.** Larger work goes `/to-spec` → `/to-tickets` into GitHub Issues.
+3. **Branch** off `master`.
+4. **Test first** (`/tdd`, red → green → refactor). Test what matters, not everything: prefer
+   small focused tests in `backend/tests/` over end-to-end runs. Run `tests/test_agent.py`
+   (key + network, slow) only when the agent or retrieval path changed.
+5. **Check** from `backend/`: `ruff check . && python3 -m pytest -q` (same as CI).
+   `deslop-please` is a suggestion tool, not a gate.
+6. **PR → review → fix → merge.** Open a PR (body via `/pr`), run `/code-review` on it, fix the
+   findings, wait for CI to pass, then merge.
+7. Nothing in **Rules that must not regress** may regress.
+
 ## Budget / scope
 Target < $1 and < 60 s per query. Default model `claude-opus-4-8` (override via
 `ORCHESTRATOR_MODEL`; `claude-sonnet-5` is the cheaper option). 
 
 ## Agent skills
 
+Matt Pocock's engineering skills are installed in `.claude/skills/`, pinned in `skills-lock.json`
+(restore with `npx skills install`, update with `npx skills update -p`).
+
 ### Issue tracker
 
-Issues live in heyiamnotacoder/dosagecalc GitHub Issues (gh CLI). See `docs/agents/issue-tracker.md`.
+Issues live in heyiamnotacoder/paedscale GitHub Issues (gh CLI). See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
@@ -170,4 +190,4 @@ Default roles: needs-triage, needs-info, ready-for-agent, ready-for-human, wontf
 
 ### Domain docs
 
-Single-context: CONTEXT.md + docs/adr/ at the repo root. See `docs/agents/domain.md`.
+Single-context: GLOSSARY.md + docs/adr/ at the repo root. See `docs/agents/domain.md`.
