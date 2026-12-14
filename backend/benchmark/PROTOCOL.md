@@ -282,6 +282,14 @@ A code review of the Amendment 2 commit found the defects below. This amendment 
     * Meropenem fe is the midpoint of the label's stated range, 50–75% (0.625), per the protocol's range rule, even though the same sentence says "approximately 70%".
 12. **Erratum to Amendment 2 §3.** The piperacillin–tazobactam child band's upper bound of 16 years comes from the protocol's rule for an open upper bound (21 CFR 201.57). The label itself says only "older than 9 months", not 16 years.
 
+### Amendment 4 — 2026-12-14, after scoring (every output, and a peer review of the manuscript, had been read)
+
+A structured peer review of the manuscript asked for analyses that this protocol did not specify. They are added here as **post hoc, descriptive** analyses. None changes H1–H3, their decision rule (the drug-clustered BCa interval of Amendment 1), the reference set or any committed output. The code is `benchmark/posthoc.py`; its output is `output/posthoc/results.json` (10,000 replicates, seed 20261127). The clearance validation's Amendment 27 defines the matching analyses there.
+
+1. **Small-sample checks of H1–H3.** H1 rests on 9 drugs, 3 of them aminoglycosides, which give identical predictions under PaedScale and A1 by construction (Amendment 1 §3; tied, Amendment 3 §6). For each hypothesis, a Student-t interval and an exact two-sided sign-flip p-value are computed on the drug-level mean differences, tied drugs kept as zeros as in the bootstrap. They are reported beside the pre-specified interval, not instead of it.
+2. **The original co-primary comparisons.** Amendment 1 §1 replaced this protocol's co-primary endpoints ("Endpoints": AAFE over all pairs and under 2 years, PaedScale against each comparator, unadjusted) after the reference set had been curated and before scoring. They are now computed as first written: PaedScale against allometry, body surface area and weight-linear scaling, under 2 years and at all ages, with the drug-weighted paired difference and its 95% BCa cluster-bootstrap interval, the t-interval and the sign-flip p, and no multiplicity adjustment. The all-ages rows repeat the secondary comparisons of Amendment 1 with their intervals.
+3. **Code change with no effect on any output.** `sign_flip_p` moved from `external/score.py` to `metrics.py` unchanged, and `metrics.py` gained `t_interval`. `benchmark.run` and `benchmark.external.score` were re-run after the change and reproduced every committed number (Scoring record).
+
 ## Scoring record
 
 - **2026-11-27, first scoring.** `python3 -m benchmark.run` (10,000 bootstrap replicates, seed
@@ -312,3 +320,4 @@ A code review of the Amendment 2 commit found the defects below. This amendment 
   hepatic class or target, so none is an input. `benchmark.run` re-run at cb46c2c and again after 38966c1, from a clean tree,
   matched every number in `output/results.json`; only provenance differed. Outputs were not
   re-committed (see the clearance validation's Amendment 26).
+- **2026-12-14, post hoc analyses (Amendment 4).** `benchmark/posthoc.py` added; `output/posthoc/` committed from a clean tree. `benchmark.run` was re-run after the shared code moved (Amendment 4 §3) and matched every number in `output/results.json`; only provenance differed, and the outputs were not re-committed.
