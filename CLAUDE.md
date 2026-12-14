@@ -129,11 +129,31 @@ python3 -m api.mcp_server          # optional: run the retrieval MCP server (std
 **Budget note:** live retrieval on every query is real — expect ~60–95 s/query (retrieval
 subagent + orchestrator + guideline search). The <60 s target is the tuning goal, not yet met.
 
+## Workflow
+How every change in this repo is made:
+
+1. **Architecture first.** For a new feature, agree on the design before writing code
+   (`/grill-with-docs`, `/codebase-design`). If it can't be built cleanly, propose the refactor
+   and stop; don't bolt it on.
+2. **Ticket it.** Larger work goes `/to-spec` → `/to-tickets` into GitHub Issues.
+3. **Branch** off `master`.
+4. **Test first** (`/tdd`, red → green → refactor). Test what matters, not everything: prefer
+   small focused tests in `backend/tests/` over end-to-end runs. Run `tests/test_agent.py`
+   (key + network, slow) only when the agent or retrieval path changed.
+5. **Check** from `backend/`: `ruff check . && python3 -m pytest -q` (same as CI).
+   `deslop-please` is a suggestion tool, not a gate.
+6. **PR → review → fix → merge.** Open a PR (body via `/pr`), run `/code-review` on it, fix the
+   findings, wait for CI to pass, then merge.
+7. Nothing in **Rules that must not regress** may regress.
+
 ## Budget / scope
 Target < $1 and < 60 s per query. Default model `claude-opus-4-8` (override via
 `ORCHESTRATOR_MODEL`; `claude-sonnet-5` is the cheaper option). 
 
 ## Agent skills
+
+Matt Pocock's engineering skills are installed in `.claude/skills/`, pinned in `skills-lock.json`
+(restore with `npx skills install`, update with `npx skills update -p`).
 
 ### Issue tracker
 
