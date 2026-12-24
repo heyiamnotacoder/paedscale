@@ -6,7 +6,7 @@ cited, auditable rationale. **Decision support, not prescribing.**
 
 
 ## RULES:
-1. If you want to check a generated or local site, use the `playwright-web-check` skill (global Playwright).
+1. If you want to check a generated or local site, use the browser tools available in the session.
 4. Do not re-add `validation_set/` or `result*.md`. They are completed harness artifacts
    (gitignored). Backend product code must never import, open, or mention `validation_set`.
 5. Before making changes to any branches ask user which branch would be suited for changes.
@@ -100,7 +100,7 @@ abstain → 3. call the engine → 4. web_search the guideline + concordance (0.
 5. grade (A/B/C/D) → 6. flags (NTI/TDM, active metabolite, time>MIC, oral-F, data gaps,
 "assumed term", PD-target assumption).
 
-**Retrieval subagent** (`retrieval.py`, Sonnet): tight-budget loop over `pubmed_search` /
+**Retrieval subagent** (`backend/retrieval/`, Sonnet): tight-budget loop over `pubmed_search` /
 `pubmed_fetch` (NCBI E-utilities) + `openfda_label` → cited PK+mechanism dossier. openFDA label
 is pre-fetched; `submit_dossier` is forced on the final turn. On failure it returns a **null
 dossier** (`source_mode="unavailable"`) — never a fabricated fallback. Same tools are exposed
@@ -150,25 +150,25 @@ python3 -m tests.test_agent        # end-to-end eval (needs key + network); --fu
 python3 -m api.mcp_server          # optional: run the retrieval MCP server (stdio)
 ```
 `/pk` and `test_pk.py` run without a key (they read the `eval_data/` oracle). `/calculate`,
-`agent.py`, `retrieval.py` need the key **and network** (live PubMed/openFDA).
+`agent.py`, `retrieval/` need the key **and network** (live PubMed/openFDA).
 **Budget note:** live retrieval on every query is real — expect ~60–95 s/query (retrieval
 subagent + orchestrator + guideline search). The <60 s target is the tuning goal, not yet met.
 
 ## Workflow
 How every change in this repo is made:
 
-1. **Architecture first.** For a new feature, agree on the design before writing code
-   (`/grill-with-docs`, `/codebase-design`). If it can't be built cleanly, propose the refactor
+1. **Architecture first.** For a feature that adds a service, module or data model, agree on the
+   design before writing code (`/codebase-design`; the user can type `/grill-with-docs`). If it can't be built cleanly, propose the refactor
    and stop; don't bolt it on.
-2. **Ticket it.** Larger work goes `/to-spec` → `/to-tickets` into GitHub Issues.
-3. **Branch** off `master`.
+2. **Ticket it.** Larger work goes into GitHub Issues; the user types `/to-spec`, then `/to-tickets`.
+3. **Branch.** Ask the user which branch to work from (rule 5); suggest a new one off `master`.
 4. **Test first** (`/tdd`, red → green → refactor). Test what matters, not everything: prefer
    small focused tests in `backend/tests/` over end-to-end runs. Run `tests/test_agent.py`
    (key + network, slow) only when the agent or retrieval path changed.
 5. **Check** from `backend/`: `ruff check . && python3 -m pytest -q` (same as CI).
    `deslop-please` is a suggestion tool, not a gate.
 6. **PR → review → fix → merge.** Open a PR (body via `/pr`), run `/code-review` on it, fix the
-   findings, wait for CI to pass, then merge.
+   findings and wait for CI to pass. Merge only when the user says so.
 7. Nothing in **Rules that must not regress** may regress.
 
 ## Budget / scope
